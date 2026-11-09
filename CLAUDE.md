@@ -146,8 +146,8 @@ disposable scratch space, not something to be precious about.
 
 Other scratch builds next to it (frenchpeas names): `build-gcc14` (own pixi environment; the minimums build: gcc 14,
 Boost 1.84, python 3.13), `build-newest` (own pixi environment; the canary: gcc 16, the newest Boost, nanobind and numpy
-from conda-forge, python pinned to 3.14 because the conda-forge python 3.15 has no libpython and `ax_python_devel.m4`
-wants to link it; run `pixi update` before each use, since its point is to move; a failure there is a finding to look at
+from conda-forge, python 3.15, which has no libpython: `config/m4/ax_python_devel.m4` now accepts the headers alone when the link test
+fails, 2026-11-09, to be pushed upstream to `general-autoconf` separately; run `pixi update` before each use, since its point is to move; a failure there is a finding to look at
 and record, not a broken tree), `build-noserial`
 (`--without-boost-serialization`), `build-nostdtrace` (`--without-std-stacktrace`, in the `build` environment), `build-asan` (`--enable-sanitizers`, in the `build-rpath` environment),
 `build-clang` (clang 22 with conda gcc's libstdc++; configured by its `configure_clang.sh`), `build-cmake`. Run

@@ -23250,6 +23250,33 @@ esac
 fi
 rm -f core conftest.err conftest.$ac_objext conftest.beam \
     conftest$ac_exeext conftest.$ac_ext
+	   # Some python builds have no libpython at all (conda-forge's python
+	   # 3.15 has none; the interpreter provides the symbols to extension
+	   # modules, and only a program embedding python needs the library).
+	   # Then the header is all an extension module needs: accept it if it
+	   # compiles, and drop the library that isn't there from PYTHON_LIBS.
+	   if test "x$pythonexists" = "xno"; then
+	      cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+		#include <Python.h>
+int
+main (void)
+{
+Py_Initialize();
+  ;
+  return 0;
+}
+
+_ACEOF
+if ac_fn_c_try_compile "$LINENO"
+then :
+  pythonexists=yes
+		   PYTHON_LIBS=""
+		   ax_python_devel_no_libpython=yes
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext
+	   fi
 	   ac_ext=c
 ac_cpp='$CPP $CPPFLAGS'
 ac_compile='$CC -c $CFLAGS $CPPFLAGS conftest.$ac_ext >&5'
@@ -23261,8 +23288,13 @@ ac_compiler_gnu=$ac_cv_c_compiler_gnu
 	   LIBS="$ac_save_LIBS"
 	   LDFLAGS="$ac_save_LDFLAGS"
 
-	   { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $pythonexists" >&5
+	   if test "x$ax_python_devel_no_libpython" = "xyes"; then
+	      { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: yes (headers only: no libpython to link, enough for extension modules)" >&5
+printf "%s\n" "yes (headers only: no libpython to link, enough for extension modules)" >&6; }
+	   else
+	      { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $pythonexists" >&5
 printf "%s\n" "$pythonexists" >&6; }
+	   fi
 
 	   if test ! "x$pythonexists" = "xyes"; then
 	      { printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING:
@@ -24223,6 +24255,33 @@ esac
 fi
 rm -f core conftest.err conftest.$ac_objext conftest.beam \
     conftest$ac_exeext conftest.$ac_ext
+	   # Some python builds have no libpython at all (conda-forge's python
+	   # 3.15 has none; the interpreter provides the symbols to extension
+	   # modules, and only a program embedding python needs the library).
+	   # Then the header is all an extension module needs: accept it if it
+	   # compiles, and drop the library that isn't there from PYTHON_LIBS.
+	   if test "x$pythonexists" = "xno"; then
+	      cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+		#include <Python.h>
+int
+main (void)
+{
+Py_Initialize();
+  ;
+  return 0;
+}
+
+_ACEOF
+if ac_fn_c_try_compile "$LINENO"
+then :
+  pythonexists=yes
+		   PYTHON_LIBS=""
+		   ax_python_devel_no_libpython=yes
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext
+	   fi
 	   ac_ext=c
 ac_cpp='$CPP $CPPFLAGS'
 ac_compile='$CC -c $CFLAGS $CPPFLAGS conftest.$ac_ext >&5'
@@ -24234,8 +24293,13 @@ ac_compiler_gnu=$ac_cv_c_compiler_gnu
 	   LIBS="$ac_save_LIBS"
 	   LDFLAGS="$ac_save_LDFLAGS"
 
-	   { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $pythonexists" >&5
+	   if test "x$ax_python_devel_no_libpython" = "xyes"; then
+	      { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: yes (headers only: no libpython to link, enough for extension modules)" >&5
+printf "%s\n" "yes (headers only: no libpython to link, enough for extension modules)" >&6; }
+	   else
+	      { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $pythonexists" >&5
 printf "%s\n" "$pythonexists" >&6; }
+	   fi
 
 	   if test ! "x$pythonexists" = "xyes"; then
 	      { printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING:

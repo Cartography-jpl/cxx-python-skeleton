@@ -434,13 +434,30 @@ print(sitedir)"`
 		AC_LANG_PROGRAM([[#include <Python.h>]],
 				[[Py_Initialize();]])
 		],[pythonexists=yes],[pythonexists=no])
+	   # Some python builds have no libpython at all (conda-forge's python
+	   # 3.15 has none; the interpreter provides the symbols to extension
+	   # modules, and only a program embedding python needs the library).
+	   # Then the header is all an extension module needs: accept it if it
+	   # compiles, and drop the library that isn't there from PYTHON_LIBS.
+	   if test "x$pythonexists" = "xno"; then
+	      AC_COMPILE_IFELSE([
+		AC_LANG_PROGRAM([[#include <Python.h>]],
+				[[Py_Initialize();]])
+		],[pythonexists=yes
+		   PYTHON_LIBS=""
+		   ax_python_devel_no_libpython=yes],[])
+	   fi
 	   AC_LANG_POP([C])
 	   # turn back to default flags
 	   CPPFLAGS="$ac_save_CPPFLAGS"
 	   LIBS="$ac_save_LIBS"
 	   LDFLAGS="$ac_save_LDFLAGS"
 
-	   AC_MSG_RESULT([$pythonexists])
+	   if test "x$ax_python_devel_no_libpython" = "xyes"; then
+	      AC_MSG_RESULT([yes (headers only: no libpython to link, enough for extension modules)])
+	   else
+	      AC_MSG_RESULT([$pythonexists])
+	   fi
 
 	   if test ! "x$pythonexists" = "xyes"; then
 	      AC_MSG_WARN([
