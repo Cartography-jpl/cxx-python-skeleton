@@ -38,7 +38,7 @@ C++20 (now C++23), Boost → std, `std::shared_ptr`, and replacing SWIG with nan
   minimum and the newest toolchain, macros that keep Boost's name out of class code, the decisions written down,
   `std::stacktrace` with a fallback, the last SWIG names), is being executed (2026-11-09, maintainer: "execute the plan",
   committing as it goes for this plan only, for the maintainer to review as a block; decisions D19–D30 taken as the plan
-  recommends); progress log at its end. E5 (the Blitz package) is in another repository and is not done here.
+  recommends); progress log at its end. E5 (the Blitz package, in `../afids-conda-package`) is done in that repository's working tree, untested as a recipe build.
 - The sqlite shelve (`SQLiteShelf`, `file:key` names) is deprecated (2026-11-09) and gives a `FutureWarning`; use
   `.xml` or `.bin`. Don't fix it and don't add uses. The build stays on autotools (maintainer, 2026-11-09); `python/setup.py` was
   replaced by `[project]` in `python/pyproject.toml` the same day.
