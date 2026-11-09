@@ -11,7 +11,6 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
-#include <vector>
 
 namespace Skeleton {
 
@@ -67,9 +66,15 @@ template<class... Args> struct ExceptionFormat {
     plain exception class. It is bound to python (as cpp_exception on
     the python exception), and every bound class has to be a
     GenericObject for the type registry (register_type).
-  * The stack trace uses Boost.Stacktrace rather than C++23
-    std::stacktrace: gcc 14, the minimum, still needs -lstdc++exp for
-    std::stacktrace.
+  * The stack trace is a std::stacktrace where the standard library has
+    one (gcc: in libstdc++exp, which configure finds), and
+    Boost.Stacktrace's addresses and exported names (no file and line)
+    where it doesn't (libc++). Which one is private to
+    skeleton_exception.cc, so this header names neither. The first
+    stacktrace() in a process loads the debug information of the
+    libraries in it and keeps it: tens of megabytes for a build with
+    debug information. capture_stacktrace(false), or not asking for the
+    text, avoids it.
 
   Thread safety: copies can be used on any thread (they share the data,
   copy on write). Don't change one Exception (operator<<) from two
@@ -173,7 +178,8 @@ public:
   /// The stack trace captured when the exception was created, one
   /// frame per line. Empty if capturing was turned off. Turning the
   /// addresses into function names is only done here, so it costs
-  /// nothing unless it is asked for.
+  /// nothing unless it is asked for (but the first call loads debug
+  /// information, see the class description).
   //-----------------------------------------------------------------------
 
   [[nodiscard]] std::string stacktrace() const;
@@ -193,7 +199,10 @@ private:
     }
     std::string msg;
     std::source_location loc;
-    std::vector<void*> trace;
+    // The captured trace; what it points to (a std::stacktrace or the
+    // addresses) is known only to skeleton_exception.cc. Null if capturing
+    // was off. Never changes after capture, so copies share it.
+    std::shared_ptr<const void> trace;
     // Stream state carried between operator<< calls.
     std::ios_base::fmtflags flags = std::ios_base::dec | std::ios_base::skipws;
     std::streamsize precision = 6;

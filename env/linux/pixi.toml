@@ -52,8 +52,6 @@ ninja = "*"
 # Test coverage ("make coverage")
 gcovr = "*"
 pytest-cov = "*"
-# addr2line, for function names and file:line in Exception::stacktrace()
-binutils = "*"
 
 [pypi-dependencies]
 mkinit = "*"

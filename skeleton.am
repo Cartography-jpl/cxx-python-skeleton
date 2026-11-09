@@ -22,8 +22,13 @@ libskeleton_la_LDFLAGS+= $(BOOST_SERIALIZATION_LIB)
 
 # Include blitz in builds
 libskeleton_la_LDFLAGS+= $(BLITZ_LIBS)
-# Boost.Stacktrace (header only, in skeleton_exception.cc) uses dladdr,
-# which is in libdl for glibc before 2.34 (e.g. the conda sysroot).
+# Exception::stacktrace() (skeleton_exception.cc): std::stacktrace, which gcc
+# has in libstdc++exp (configure sets STACKTRACE_LIBS, with the flag that keeps
+# that static library's symbols out of libskeleton's exports), or the
+# Boost.Stacktrace fallback.
+libskeleton_la_LDFLAGS+= $(STACKTRACE_LIBS)
+# Boost.Stacktrace (header only) uses dladdr, which is in libdl for glibc
+# before 2.34 (e.g. the conda sysroot).
 libskeleton_la_LDFLAGS+= -ldl
 
 EXTRA_DIST+= README.md bootstrap

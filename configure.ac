@@ -133,5 +133,6 @@ LOC_MSG([  CXX compiler:                  ${CXX} ${CXXFLAGS}])
 LOC_MSG()
 LOC_MSG([  Build python bindings:         ${build_python_bindings} (nanobind ${NANOBIND_VERSION})])
 LOC_MSG([  Install documentation:         ${with_documentation}])
+LOC_MSG([  Stack traces:                  ${skeleton_stacktrace}])
 
 

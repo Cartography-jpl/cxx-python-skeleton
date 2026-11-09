@@ -169,6 +169,28 @@ Archives and shelves can hold pickles (python subclass objects, python
 objects in a shelve), and Boost.Serialization doesn't validate what it
 reads, so loading one can run arbitrary code. Load only files you trust.
 
+Stack traces
+------------
+The skeleton's `Exception` records a stack trace when it is created and
+turns it into text in `stacktrace()` (`lib/skeleton_exception.{h,cc}`; the
+header names no library). Where the standard library has `<stacktrace>`
+(gcc: linked from `libstdc++exp`, which `configure` or CMake finds) the
+trace is a `std::stacktrace`, with function, file and line, and the library
+name for a frame without debug information. Elsewhere (libc++, so macOS
+for now) it is Boost.Stacktrace's addresses and exported names, with no
+file and line; `--without-std-stacktrace` (CMake
+`-DSKELETON_STD_STACKTRACE=OFF`) forces that on linux, so it can be tested.
+Cost: the first `stacktrace()` in a process loads the debug information of
+the libraries in it and keeps it (measured: +87 MB for the skeleton's debug
+build and 0.4 s; later traces take under a millisecond), so a long-running
+debug build that prints a trace pays that once. `Exception::capture_stacktrace(false)`,
+or not asking for the text, avoids it. `libstdc++exp.a` is static and
+exports its `__glibcxx_backtrace_*` functions from whatever links it, so
+two libraries built by different gcc versions loaded into one python
+would share the first copy; `-Wl,--exclude-libs,libstdc++exp.a` on the
+library's own link line (put there by `configure`, in `STACKTRACE_LIBS`)
+stops the export. There is no `addr2line` any more.
+
 Why Boost.Serialization and Blitz
 ---------------------------------
 Both were reviewed again on 2026-11-09, with measurements, and kept.

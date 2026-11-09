@@ -101,8 +101,8 @@
    your system. */
 #undef PTHREAD_CREATE_JOINABLE
 
-/* Absolute path of addr2line, used for stack traces */
-#undef SKELETON_ADDR2LINE
+/* Define to 1 if Exception::stacktrace() uses std::stacktrace */
+#undef SKELETON_HAVE_STD_STACKTRACE
 
 /* Define to 1 if all of the C89 standard headers exist (not just the ones
    required in a freestanding environment). This macro is provided for

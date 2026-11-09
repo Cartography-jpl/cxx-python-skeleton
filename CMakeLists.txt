@@ -36,7 +36,6 @@ find_package(PkgConfig REQUIRED)
 find_package(Threads REQUIRED)
 pkg_check_modules(BLITZ REQUIRED IMPORTED_TARGET blitz)
 find_path(MDSPAN_INCLUDE_DIR mdspan/mdspan.hpp REQUIRED)
-find_program(ADDR2LINE addr2line)
 find_program(DOXYGEN doxygen)
 
 # The configuration headers autoconf makes: skeleton_config.h (from the
@@ -45,11 +44,47 @@ find_program(DOXYGEN doxygen)
 set(skeleton_no_serialization "")
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/lib/skeleton_config.h.in
   ${CMAKE_CURRENT_BINARY_DIR}/config/skeleton_config.h @ONLY)
-file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/skeleton_build_config.h.cmake
-  "#cmakedefine ADDR2LINE\n"
-  "#ifdef ADDR2LINE\n#undef ADDR2LINE\n#define SKELETON_ADDR2LINE ${ADDR2LINE}\n#endif\n")
-configure_file(${CMAKE_CURRENT_BINARY_DIR}/skeleton_build_config.h.cmake
-  ${CMAKE_CURRENT_BINARY_DIR}/config/skeleton_build_config.h)
+
+# Exception::stacktrace() uses std::stacktrace when it links (with
+# -lstdc++exp for gcc, and --exclude-libs so that static library's symbols stay
+# out of libskeleton's exports), else Boost.Stacktrace (addresses and exported
+# names). -DSKELETON_STD_STACKTRACE=OFF forces the fallback, as configure's
+# --without-std-stacktrace.
+option(SKELETON_STD_STACKTRACE "Use std::stacktrace for Exception::stacktrace() when it works" ON)
+set(SKELETON_STACKTRACE_LIBS "")
+set(SKELETON_STACKTRACE_LINK_OPTIONS "")
+set(SKELETON_BUILD_CONFIG "")
+if(SKELETON_STD_STACKTRACE)
+  include(CheckCXXSourceCompiles)
+  set(skeleton_stacktrace_source
+    "#include <stacktrace>\n#include <string>\nint main() { return std::to_string(std::stacktrace::current()).empty(); }\n")
+  set(CMAKE_CXX_STANDARD 23)
+  set(skeleton_stacktrace_found OFF)
+  foreach(skeleton_lib "" stdc++exp)
+    string(MAKE_C_IDENTIFIER "SKELETON_STACKTRACE_LINKS_${skeleton_lib}" skeleton_var)
+    set(CMAKE_REQUIRED_LIBRARIES ${skeleton_lib})
+    check_cxx_source_compiles("${skeleton_stacktrace_source}" ${skeleton_var})
+    if(${skeleton_var})
+      set(skeleton_stacktrace_found ON)
+      set(SKELETON_STACKTRACE_LIBS ${skeleton_lib})
+      break()
+    endif()
+  endforeach()
+  if(skeleton_stacktrace_found AND SKELETON_STACKTRACE_LIBS STREQUAL "stdc++exp")
+    set(CMAKE_REQUIRED_LINK_OPTIONS -Wl,--exclude-libs,libstdc++exp.a)
+    check_cxx_source_compiles("${skeleton_stacktrace_source}" SKELETON_STACKTRACE_EXCLUDE_LIBS)
+    if(SKELETON_STACKTRACE_EXCLUDE_LIBS)
+      set(SKELETON_STACKTRACE_LINK_OPTIONS -Wl,--exclude-libs,libstdc++exp.a)
+    endif()
+  endif()
+  unset(CMAKE_CXX_STANDARD)
+  unset(CMAKE_REQUIRED_LIBRARIES)
+  unset(CMAKE_REQUIRED_LINK_OPTIONS)
+  if(skeleton_stacktrace_found)
+    set(SKELETON_BUILD_CONFIG "#define SKELETON_HAVE_STD_STACKTRACE 1\n")
+  endif()
+endif()
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/config/skeleton_build_config.h "${SKELETON_BUILD_CONFIG}")
 
 # The C++ library: lib/*.cc and cxx_python_rules/lib/*.cc, without the tests,
 # the bindings and the golden archive generator.
@@ -88,6 +123,8 @@ target_include_directories(skeleton PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/config
   PUBLIC $<BUILD_INTERFACE:${MDSPAN_INCLUDE_DIR}>)
 target_link_libraries(skeleton PUBLIC Boost::serialization Boost::iostreams
   PkgConfig::BLITZ Threads::Threads ${CMAKE_DL_LIBS})
+target_link_libraries(skeleton PRIVATE ${SKELETON_STACKTRACE_LIBS})
+target_link_options(skeleton PRIVATE ${SKELETON_STACKTRACE_LINK_OPTIONS})
 
 # Docstrings from doxygen (an empty table without doxygen).
 file(GLOB LIB_HEADERS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lib/*.h)

@@ -2,7 +2,7 @@
 // lib/skeleton_config.h: made by configure from lib/skeleton_config.h.in.
 // Installed headers include it (through generic_object.h), so it defines
 // only SKELETON_* and CXX_PYTHON_RULES_* macros. What only the library
-// build needs (autoconf's PACKAGE, HAVE_*, the addr2line path) is in
+// build needs (autoconf's PACKAGE, HAVE_*, SKELETON_HAVE_STD_STACKTRACE) is in
 // skeleton_build_config.h, which isn't installed.
 
 // Namespace of GenericObject and of the cxx_python_rules code.

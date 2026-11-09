@@ -1,6 +1,10 @@
 # Check str() and exception text for the C++ classes. These are the
 # baseline strings later phases (C++20 Printable/Exception changes,
 # nanobind) must reproduce, see claude_notes/implementation_plan.md.
+import os
+import subprocess
+import sys
+
 import pytest
 from skeleton_cxx import Exception as SkeletonException
 
@@ -143,3 +147,46 @@ def test_raised_exception_stacktrace():
     assert "throw_skeleton_exception" in e.cpp_source
     assert e.cpp_exception.what() == "with trace"
     assert e.cpp_exception.stacktrace().startswith(" 0# ")
+
+
+_TRACE_SCRIPT = """
+from skeleton import ExceptionSample
+
+class Sub(ExceptionSample):
+    def value(self):
+        try:
+            self.throw_skeleton_exception("from sub")
+        except RuntimeError as e:
+            self.trace = e.cpp_exception.stacktrace()
+        return 1
+
+s = Sub()
+s.value_error_message()
+print(s.trace)
+"""
+
+
+def test_stacktrace_through_python_subclass():
+    """A trace taken in C++ code called from a python override of a C++
+    method has the frames on both sides: where the exception was made,
+    and the C++ function that called the override. Run in a subprocess:
+    the first trace loads the debug information of every library in the
+    process, and that shouldn't stay in the pytest worker."""
+    env = os.environ | {"PYTHONPATH": os.pathsep.join(sys.path)}
+    r = subprocess.run(
+        [sys.executable, "-c", _TRACE_SCRIPT],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+    lines = r.stdout.splitlines()
+    assert lines[0].startswith(" 0# ")
+    # A frame in the python interpreter, whatever its debug information.
+    assert any("PyEval" in ln or "python" in ln for ln in lines)
+    if " at " not in lines[0]:
+        # The Boost.Stacktrace fallback has exported names only, and a
+        # build without debug information has no file and line.
+        return
+    assert any("throw_skeleton_exception" in ln for ln in lines)
+    assert any("value_error_message" in ln for ln in lines)

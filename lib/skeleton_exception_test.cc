@@ -1,7 +1,10 @@
 #include "unit_test_support.h"
 #include <type_traits>
 #include "skeleton_exception.h"
+// SKELETON_HAVE_STD_STACKTRACE (not in the installed skeleton_config.h).
+#include "skeleton_build_config.h"
 #include <iomanip>
+#include <sstream>
 #include <string_view>
 
 using namespace Skeleton;
@@ -175,6 +178,30 @@ BOOST_AUTO_TEST_CASE(stacktrace)
   BOOST_CHECK_EQUAL(e3.stacktrace(), "");
   BOOST_CHECK(!Exception("y").stacktrace().empty());
 }
+
+#ifdef SKELETON_HAVE_STD_STACKTRACE
+// Only std::stacktrace gives file and line (the Boost.Stacktrace fallback
+// has addresses and exported names), and only for code with debug
+// information. The library may have it while this program doesn't, or the
+// other way round, so each frame is checked only if it has a file.
+BOOST_AUTO_TEST_CASE(stacktrace_source_file)
+{
+  Exception e("x");
+  std::istringstream is(e.stacktrace());
+  bool found_test = false;
+  for(std::string line; std::getline(is, line);) {
+    if(line.contains("stacktrace_source_file")) {
+      found_test = true;
+      if(line.contains(" at "))
+        BOOST_CHECK_MESSAGE(line.contains("skeleton_exception_test.cc:"), line);
+    }
+    if(line.contains("Exception::Exception") && line.contains(" at "))
+      BOOST_CHECK_MESSAGE(line.contains("skeleton_exception.h:"), line);
+  }
+  // This test is on the stack, with or without a file.
+  BOOST_CHECK(found_test);
+}
+#endif
 
 BOOST_AUTO_TEST_CASE(copy_shares_message)
 {

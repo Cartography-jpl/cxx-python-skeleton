@@ -79,6 +79,9 @@ Useful `configure` options:
   sanitizer runtime links against the host's libraries. The scratch build is `build-asan`. With the undefined
   sanitizer, configure leaves out Blitz's bounds checks (`-DBZ_DEBUG`): gcc takes over half an hour on the Blitz
   serialization with both.
+- `--without-std-stacktrace` — `Exception::stacktrace()` uses Boost.Stacktrace (addresses and exported names, no file
+  and line) instead of `std::stacktrace`. The fallback for platforms without `<stacktrace>` (macOS); configure picks it
+  by itself there. The scratch build for it is `build-nostdtrace`.
 - `--enable-debug` — debug flags (conda's `DEBUG_*FLAGS` in an env with its compiler activation, without
   `-DNDEBUG`), `-DBZ_DEBUG` (Blitz bounds checks) and `-D_GLIBCXX_ASSERTIONS` (libstdc++ bounds and precondition
   checks).
@@ -143,7 +146,7 @@ Boost 1.84, python 3.13), `build-newest` (own pixi environment; the canary: gcc 
 from conda-forge, python pinned to 3.14 because the conda-forge python 3.15 has no libpython and `ax_python_devel.m4`
 wants to link it; run `pixi update` before each use, since its point is to move; a failure there is a finding to look at
 and record, not a broken tree), `build-noserial`
-(`--without-boost-serialization`), `build-asan` (`--enable-sanitizers`, in the `build-rpath` environment),
+(`--without-boost-serialization`), `build-nostdtrace` (`--without-std-stacktrace`, in the `build` environment), `build-asan` (`--enable-sanitizers`, in the `build-rpath` environment),
 `build-clang` (clang 22 with conda gcc's libstdc++; configured by its `configure_clang.sh`), `build-cmake`. Run
 the checks over several with e.g. `script/check_all.sh build@build/pixi.toml build-gcc14@build-gcc14/pixi.toml`;
 `baseline/` has the API snapshot and clang-tidy baselines of the fix plans.

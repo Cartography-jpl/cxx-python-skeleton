@@ -744,7 +744,6 @@ distcleancheck_listfiles = \
   find . \( -type f -a \! \
             \( -name .nfs* -o -name .smb* -o -name .__afs* \) \) -print
 ACLOCAL = @ACLOCAL@
-ADDR2LINE = @ADDR2LINE@
 AMTAR = @AMTAR@
 AM_DEFAULT_VERBOSITY = @AM_DEFAULT_VERBOSITY@
 AR = @AR@
@@ -857,6 +856,7 @@ SKELETON_SANITIZER_PRELOAD = @SKELETON_SANITIZER_PRELOAD@
 SKELETON_TEST_CXXFLAGS = @SKELETON_TEST_CXXFLAGS@
 SKELETON_WARN_CXXFLAGS = @SKELETON_WARN_CXXFLAGS@
 SPHINXBUILD = @SPHINXBUILD@
+STACKTRACE_LIBS = @STACKTRACE_LIBS@
 STRIP = @STRIP@
 VERSION = @VERSION@
 abs_builddir = @abs_builddir@
@@ -962,8 +962,9 @@ EXTRA_DIST = README.md bootstrap config/m4_local/README config/m4 \
 	@srcscript@/run_clang_tidy.sh @srcscript@/api_snapshot.py \
 	@srcscript@/lsan.supp @srcscript@/ubsan.supp \
 	@srcscript@/check_all.sh @srcscript@/samples.py \
-	@cxxpythonrules@/README.md CMakeLists.txt \
-	@cxxpythonrules@/lib/generic_object.cc.sample \
+	@srcscript@/check_engine_names.py \
+	@srcscript@/serialize_macros.py @cxxpythonrules@/README.md \
+	CMakeLists.txt @cxxpythonrules@/lib/generic_object.cc.sample \
 	@cxxpythonrules@/lib/generic_object.h.sample \
 	@cxxpythonrules@/lib/generic_object_map.cc.sample \
 	@cxxpythonrules@/lib/generic_object_map.h.sample \
@@ -1071,11 +1072,15 @@ NB_SRC = @srclib@/array_sample_nb.cc \
 # (config/m4/ac_boost.m4 is shared with geocal, which needs them).
 
 # Include blitz in builds
-# Boost.Stacktrace (header only, in skeleton_exception.cc) uses dladdr,
-# which is in libdl for glibc before 2.34 (e.g. the conda sysroot).
+# Exception::stacktrace() (skeleton_exception.cc): std::stacktrace, which gcc
+# has in libstdc++exp (configure sets STACKTRACE_LIBS, with the flag that keeps
+# that static library's symbols out of libskeleton's exports), or the
+# Boost.Stacktrace fallback.
+# Boost.Stacktrace (header only) uses dladdr, which is in libdl for glibc
+# before 2.34 (e.g. the conda sysroot).
 libskeleton_la_LDFLAGS = -R $(BOOST_LIBDIR) -L$(BOOST_LIBDIR) \
 	$(BOOST_IOSTREAMS_LIB) $(BOOST_SERIALIZATION_LIB) \
-	$(BLITZ_LIBS) -ldl
+	$(BLITZ_LIBS) $(STACKTRACE_LIBS) -ldl
 skeletonincdir = @includedir@/skeleton
 
 # The C++ code from cxx_python_rules/lib, compiled into the library.
