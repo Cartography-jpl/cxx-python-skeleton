@@ -1,8 +1,10 @@
 # Tests for skeleton/swig_shelve.py: read_shelve/write_shelve for every
 # format, shelve_time_after, extra python init code, and SQLiteShelf.
+import inspect
 import os
 import pickle
 import time
+import warnings
 from pathlib import Path
 
 import pytest
@@ -18,6 +20,10 @@ from skeleton import (
     shelve_time_after,
     write_shelve,
 )
+
+# The sqlite shelve ("t.db:key", SQLiteShelf) is deprecated but still
+# tested while it is kept; test_sqlite_deprecated checks the warning.
+pytestmark = pytest.mark.filterwarnings("ignore:The sqlite shelve:FutureWarning")
 
 FORMATS = [
     "t.xml",
@@ -260,3 +266,36 @@ def test_pickle_bytes(isolated_dir):
     reduce_args = GenericObjectA(1).__reduce__()[1]
     assert isinstance(reduce_args[0], bytes)
     assert pickle.loads(pickle.dumps(GenericObjectA(1))).v == 1
+
+
+def _line():
+    """Line number of the caller."""
+    return inspect.currentframe().f_back.f_lineno
+
+
+def test_sqlite_deprecated(isolated_dir):
+    """Every way into the sqlite shelve gives a FutureWarning, which
+    names the caller's line; the .xml and .bin forms give none."""
+    # Each returns the line the call is on.
+    calls = [
+        lambda: (write_shelve("t.db:key", 1), _line())[1],
+        lambda: (read_shelve("t.db:key"), _line())[1],
+        lambda: (shelve_time_after("t.db:key", "t.db:key"), _line())[1],
+        lambda: (SQLiteShelf("t.db").close(), _line())[1],
+    ]
+    for call in calls:
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            line = call()
+        dep = [x for x in w if issubclass(x.category, FutureWarning)]
+        # shelve_time_after opens the shelve once for each of its arguments.
+        assert len(dep) in (1, 2)
+        assert "sqlite shelve" in str(dep[0].message)
+        assert all(x.filename == __file__ and x.lineno == line for x in dep)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        write_shelve("t.xml", GenericObjectA(1))
+        write_shelve("t.bin", GenericObjectA(1))
+        assert read_shelve("t.xml").v == 1
+        assert read_shelve("t.bin").v == 1
+        assert shelve_time_after("t.bin", "t.xml")

@@ -4,6 +4,7 @@ import contextlib
 import os
 import pickle
 import sqlite3
+import warnings
 from collections.abc import Iterator, KeysView
 
 # The Shelve package is a very useful way to easily implement persistence.
@@ -18,6 +19,13 @@ from collections.abc import Iterator, KeysView
 #
 # In addition, we give and xml and json interface also
 # This is python 3 only, but our code already requires that so no problem
+#
+# Deprecated (2026-11-09): the sqlite shelve (SQLiteShelf, and the
+# "file_name:key" form of read_shelve, write_shelve and shelve_time_after).
+# The .xml and .bin files are what is used now; the sqlite code is kept for
+# old code that may still depend on it, gives a FutureWarning (which
+# python always shows, unlike a DeprecationWarning), and is to be removed. It is not being fixed (see its known problems in the
+# SQLiteShelf docstring).
 from collections.abc import MutableMapping as DictMixin
 from pathlib import Path
 from typing import Any
@@ -52,13 +60,22 @@ def from_db_type(value: Any) -> Any:
     return value
 
 
+_SQLITE_DEPRECATED = (
+    "The sqlite shelve (SQLiteShelf, and file names of the form "
+    '"file_name:key") is deprecated and will be removed. Use a .xml or .bin '
+    "file with read_shelve and write_shelve."
+)
+
+
 def read_shelve(f: str | os.PathLike[str]) -> Any:
     """This handles reading a value from a shelve file. Shelves can hold
     pickles, and loading a pickle can run arbitrary code: read only
     shelves you trust. The string f should
-    be of the form file_name:key, file_name.xml, file_name.xml.gz,
-    file_name.bin, file_name.bin.gz or file_name.json. We
-    open the given file, and read the value for the given key.
+    be of the form file_name.xml, file_name.xml.gz,
+    file_name.bin, file_name.bin.gz or file_name.json. The form
+    file_name:key (a sqlite shelve; we
+    open the given file, and read the value for the given key) is
+    deprecated and gives a FutureWarning.
 
     A problem with the python shelve/pickle files is that it can't
     communicate directly with a C++ program, and also the files aren't
@@ -115,7 +132,7 @@ def read_shelve(f: str | os.PathLike[str]) -> Any:
             raise RuntimeError(
                 "Use of .json file requires jsonpickle package to be installed"
             )
-        t = SQLiteShelf(fname, "r")
+        t = SQLiteShelf(fname, "r", _stacklevel=3)
         if "_extra_python_init" in list(t.keys()):
             exec(t["_extra_python_init"])  # noqa: S102
         key = str(f).split(":")[1]
@@ -139,10 +156,11 @@ def shelve_time_after(f1: str | os.PathLike[str], f2: str | os.PathLike[str]) ->
     """Compare the update time on 2 shelve objects, return if f1 update time
     >= f2 update time. Note that either f1 or f2 can be files, in which case
     we use the file modify time instead.
-    It is ok if f1 doesn't exist, in that case always return False."""
+    It is ok if f1 doesn't exist, in that case always return False.
+    The shelve form (file_name:key) is deprecated, see SQLiteShelf."""
     if ":" in str(f1):
         fname, key = str(f1).split(":")
-        t = SQLiteShelf(fname, "r")
+        t = SQLiteShelf(fname, "r", _stacklevel=3)
         if key in t:
             f1time = t.update_time_unix(key)
         else:
@@ -154,7 +172,7 @@ def shelve_time_after(f1: str | os.PathLike[str], f2: str | os.PathLike[str]) ->
             return False
     if ":" in str(f2):
         fname, key = str(f2).split(":")
-        t = SQLiteShelf(fname, "r")
+        t = SQLiteShelf(fname, "r", _stacklevel=3)
         f2time = t.update_time_unix(key)
     else:
         f2time = os.path.getmtime(f2)
@@ -164,8 +182,10 @@ def shelve_time_after(f1: str | os.PathLike[str], f2: str | os.PathLike[str]) ->
 def write_shelve(f: str | os.PathLike[str], val: Any) -> None:
     """This handles writing a value to a shelve file, possibly creating the
     file is it doesn't exist. The string f should be of the form
-    file_name:key. We open/create the given file and write the value for
-    the given key.
+    file_name.xml or file_name.bin (see below). The form
+    file_name:key (a sqlite shelve: we open/create the given file and write
+    the value for the given key) is deprecated and gives a
+    FutureWarning.
 
     A problem with the shelve files is that it can't communicate directly
     with a C++ program, and also the files aren't human readable or portable.
@@ -193,18 +213,31 @@ def write_shelve(f: str | os.PathLike[str], val: Any) -> None:
                 "Use of .json file requires jsonpickle package to be installed"
             )
     fname, key = str(f).split(":")
-    d = SQLiteShelf(fname)
+    d = SQLiteShelf(fname, _stacklevel=3)
     d[key] = val
     d.close()
 
 
 class SQLiteShelf(DictMixin):
-    """Shelf implementation using an SQLite3 database."""
+    """Shelf implementation using an SQLite3 database.
 
-    def __init__(self, filename: str, mode: str = "r+") -> None:
+    Deprecated: use a .xml or .bin file with read_shelve and write_shelve.
+    Making one gives a FutureWarning. The class is kept for old code
+    and is to be removed, so its known problems are not being fixed:
+    opening a file that doesn't exist with mode "r" creates it; "r" only
+    stops writes made through this class; len() and iteration (so also
+    items() and values()) raise RuntimeError; a file name with a ":" in it
+    can't be used with read_shelve and write_shelve."""
+
+    def __init__(
+        self, filename: str, mode: str = "r+", *, _stacklevel: int = 2
+    ) -> None:
         """Open an existing file, or create a new one if it doesn't exist.
         The mode can be "r+" for read/write or "r" for read only.
         """
+        # _stacklevel is for the functions in this module, so the warning
+        # names the line of their caller.
+        warnings.warn(_SQLITE_DEPRECATED, FutureWarning, stacklevel=_stacklevel)
         self._database: None | sqlite3.Connection = sqlite3.connect(filename)
         self._database.execute(
             "CREATE TABLE IF NOT EXISTS Shelf "

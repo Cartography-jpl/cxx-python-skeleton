@@ -1,14 +1,31 @@
-# Newer versions of pip prefer a pyproject.toml file. All this does is say
-# we are using setup tools. Note that this also triggers "build isolation"
-# We don't actually need or want this, instead we want to use the packages we
-# have already installed with conda. So we use --no-build-isolation when
-# we install this with pip:
+# The skeleton python package (pure python; the C++ extension modules are
+# installed by the autotools build). "make install" installs it with pip,
+# see python.am.
+#
+# pip builds it in an isolated environment by default, getting setuptools
+# from PyPI. To use the setuptools of the current environment instead
+# (no network needed), install it there and use:
 #
 # pip install . --no-build-isolation
 
 [build-system]
-requires = ["setuptools >= 61.0"]
+# 77: the first version that takes the license as an SPDX expression.
+requires = ["setuptools >= 77.0"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "skeleton"
+# The same as AC_INIT in configure.ac and project() in CMakeLists.txt.
+version = "0.10"
+description = "Skeleton"
+# The terms in LICENSE at the top of the repository (BSD 3-clause). COPYING
+# there is the copyright notice JPL required; the software is copyrighted
+# and released for use under the BSD license.
+license = "BSD-3-Clause"
+requires-python = ">=3.13"
+
+[tool.setuptools]
+packages = ["skeleton"]
 
 [[tool.mypy.overrides]]
 module = [

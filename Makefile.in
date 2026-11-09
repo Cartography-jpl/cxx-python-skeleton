@@ -1162,7 +1162,7 @@ FORMAT_FILES = 'lib/*.h' 'lib/*.cc' 'cxx_python_rules/lib/*.h' 'cxx_python_rules
 installskeleton_DATA = @srcscript@/setup_skeleton.csh @srcscript@/setup_skeleton.sh
 
 # The skeleton python package is installed via pip rather than being
-# listed file by file here - see python/setup.py and python/pyproject.toml.
+# listed file by file here - see python/pyproject.toml.
 # Set to a non-empty value to install the python code in editable mode.
 # Default comes from configure (--enable-python-editable-mode), and can be
 # overridden for a single run with "make install PYTHON_EDITABLE_MODE=t"

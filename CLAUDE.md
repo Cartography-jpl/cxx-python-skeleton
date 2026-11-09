@@ -30,6 +30,13 @@ C++20 (now C++23), Boost → std, `std::shared_ptr`, and replacing SWIG with nan
   errors dropped, archive write errors lost or a gzip hang, python minimum, drifted samples, star import). Its fix
   plan (`claude_notes/code_review_2026-11-07_third_fix_plan.md`, phases T0–T9, progress log at its end) is done
   (2026-11-07).
+- A fresh review on 2026-11-09 (`claude_notes/code_review_2026-11-09_fresh_look.md`) confirmed keeping
+  Boost.Serialization and Blitz. Its plan, `claude_notes/serialization_blitz_plan.md` (phases E0–E9: builds at the
+  minimum and the newest toolchain, macros that keep Boost's name out of class code, the decisions written down,
+  `std::stacktrace` with a fallback, the last SWIG names), is proposed and not started; decisions D19–D30 are open.
+- The sqlite shelve (`SQLiteShelf`, `file:key` names) is deprecated (2026-11-09) and gives a `FutureWarning`; use
+  `.xml` or `.bin`. Don't fix it and don't add uses. The build stays on autotools (maintainer, 2026-11-09); `python/setup.py` was
+  replaced by `[project]` in `python/pyproject.toml` the same day.
 
 ## What this repo is
 
@@ -177,8 +184,8 @@ python/test.sh [pytest-args]                  # sets PYTHONPATH, runs py.test -r
 The pure-python side of `python/` is laid out like a normal pip package rather than being listed file-by-file
 in `.am` files: source lives in `python/skeleton/` (the importable `skeleton` package — glob-imports its own
 `*.py` siblings plus `from skeleton_cxx.all import *`), and tests live in `python/tests/` (`unit/` for the test
-files, `fixtures/` for pytest fixtures wired in via `tests/conftest.py`'s `pytest_plugins`). `python/setup.py` +
-`python/pyproject.toml` make `skeleton` pip-installable (`INSTALL_EXEC_HOOK` in `python.am` runs
+files, `fixtures/` for pytest fixtures wired in via `tests/conftest.py`'s `pytest_plugins`). `python/pyproject.toml`
+makes `skeleton` pip-installable (`INSTALL_EXEC_HOOK` in `python.am` runs
 `pip install --prefix=@prefix@ python` as part of `make install`); `python/Makefile` has dev-convenience
 targets (`install`, `check`, `lint`, `format`, `mypy`) for working on the python code directly with pip/pytest
 instead of going through the top-level autotools build.
