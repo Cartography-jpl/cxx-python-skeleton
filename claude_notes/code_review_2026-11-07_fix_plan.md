@@ -61,7 +61,7 @@ Everything else must stay the same, which the F0 snapshot checks.
   F7.2, each skipped if it turns out not to be simple. F7.3 lists what is left for a later free-threading phase, so
   the list isn't lost.
 - **D10. Comment sweep (§5.6). Decided: in this plan (F9),** before geocal next copies `cxx_python_rules/`.
-- **D11. CI (§6.4). Decided: yes, on the CI runner at JPL, but deferred** (maintainer, 2026-11-07): it is easier to set
+- **D11. CI (§6.4). Decided: yes, on the CI runner at JPL, but deferred. Superseded 2026-11-09: a local script run by hand, no runner (`local_ci.md`)** (maintainer, 2026-11-07): it is easier to set
   up at JPL with access to the runner and GitHub. This plan writes `script/check_all.sh` (F2.4), run by hand for now;
   the workflow itself is in "Deferred: CI on the JPL runner".
 - **D12. CMake reference build (§6.5). Decided: fix now (F8).**
@@ -452,6 +452,8 @@ pass with 0 warnings. Then:
 Last, a fresh read of the changed files, and the result in the progress log.
 
 ## Deferred: CI on the JPL runner (was F2.5)
+
+**Superseded 2026-11-09 by `claude_notes/local_ci.md`** (maintainer, after rifle checked what github.jpl.nasa.gov offers): no GitHub Actions or self-hosted runner for cxx-python-skeleton and geocal; a script `script/ci_local.sh` that the maintainer runs. The list below is kept for its content (what a CI run must check), not as the plan.
 
 Set aside by the maintainer on 2026-11-07, to be done at JPL with access to the runner and GitHub. Everything it
 needs from this plan is in place by then: `script/check_all.sh` and `make golden-check` (F2.4), `--enable-sanitizers`

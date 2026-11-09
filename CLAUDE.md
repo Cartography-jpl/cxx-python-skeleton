@@ -26,8 +26,9 @@ C++20 (now C++23), Boost → std, `std::shared_ptr`, and replacing SWIG with nan
   local checkouts and scratch build directories were renamed to match (paths below).
 - Code work starts only when the maintainer says so.
 - The second code review (`claude_notes/code_review_2026-11-07.md`) and its fix plan
-  (`claude_notes/code_review_2026-11-07_fix_plan.md`, phases F0–F10, progress log at its end) followed S7. CI on the
-  JPL runner is planned there but deferred.
+  (`claude_notes/code_review_2026-11-07_fix_plan.md`, phases F0–F10, progress log at its end) followed S7. CI is
+  now planned as a local script run by hand, `script/ci_local.sh`, not written yet (`claude_notes/local_ci.md`; it replaces
+  the JPL runner of that plan).
 - A third review (`claude_notes/code_review_2026-11-07_third.md`) found five bugs at the boundaries (python file
   errors dropped, archive write errors lost or a gzip hang, python minimum, drifted samples, star import). Its fix
   plan (`claude_notes/code_review_2026-11-07_third_fix_plan.md`, phases T0–T9, progress log at its end) is done

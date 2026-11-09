@@ -152,13 +152,13 @@ compiler check them. (clang-tidy's `misc-use-internal-linkage` points at the sam
 
 - **Debug lines in tests**: `if(false) std::cerr << d1 << d2;` in `generic_object_map_test.cc` (4 places) and
   `blitz_array_serialize_support_test.cc` (1).
-- **SWIG-era names** (planned for removal, `serialization_blitz_plan.md` E8; API breaks are allowed) that the
+- **SWIG-era names** (**done**, `serialization_blitz_plan.md` E8, 2026-11-09; API breaks were allowed) that the
   2026-11-06 rename left: `lib/iostream_swig.{h,cc}`, `iostream_swig_nb.cc`,
   `iostream_swig_test.py`, `swig_shelve.py` and its test, `cxx_python_rules/all.py` ("kept from the SWIG bindings").
   If `swig_shelve` is kept because geocal and framework import it by that name, a line saying so in the file would
   stop the next reader from asking. The `SwigDirector_` class names inside archives must stay.
 - **`config/m4/ax_pkg_swig.m4`, `ax_swig_enable_cxx.m4`, `ax_swig_python.m4`** are unused here now; they come with
-  the shared m4 subtree.
+  the shared m4 subtree. (Left in place on purpose, noted in the README: E8 step 5.)
 - **`script/setup_skeleton.sh`** puts the same `site-packages` directory on `PYTHONPATH` twice.
 - **`IostreamSwig::read`** could be `const`.
 
@@ -166,7 +166,7 @@ compiler check them. (clang-tidy's `misc-use-internal-linkage` points at the sam
 
 None of these is wrong. Each is where a design from scratch would likely differ, with my view on whether to act.
 
-### 5.1 The stack trace code could be `std::stacktrace` now
+### 5.1 The stack trace code could be `std::stacktrace` now (done in `serialization_blitz_plan.md` E7, 2026-11-09)
 
 `skeleton_exception.cc` spends about 130 lines on reading ELF headers, `dladdr`, and running `addr2line` through
 `popen`, because Boost.Stacktrace's own backend gives wrong answers for shared libraries. The class comment says
@@ -336,7 +336,7 @@ class of every printable class and the type registry's view of them, for no gain
 | §5.3 | With real docstrings, a test for misspelled `doc("...")` names is worth having |
 | §5.4 | Look at the callers of `const_pointer` |
 
-## 9. Boost.Serialization and Blitz: are they still the right choices? (added 2026-11-09)
+## 9. Boost.Serialization and Blitz: are they still the right choices? (added 2026-11-09; the actions are done in `serialization_blitz_plan.md` E0 to E4 and E9, except E5, the Blitz package, in the other repository)
 
 Asked after the review: both were kept by earlier decisions (`serialization_options.md`, `modernization_ideas.md`
 §3 and §10). Short answer: **yes to both, and the case is stronger than "nothing better exists"**, because the two
