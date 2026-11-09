@@ -19,7 +19,7 @@
        the static type as if it were the derived one, which crashes for a
        virtual base). If the dynamic type isn't registered (a C++ only
        subclass), the static type is used.
-    3. from_python: None gives an empty shared_ptr (as SWIG did), and if
+    3. from_python: None gives an empty shared_ptr, and if
        nanobind can't convert the object (a parameter typed as a secondary
        or virtual base, or as GenericObject), the registry converts it
        through shared_ptr<GenericObject> and a dynamic_pointer_cast.

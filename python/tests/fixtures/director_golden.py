@@ -1,7 +1,6 @@
 """Python subclass used by the golden shelves with a python director object
 (unit_test_data/golden/director_python_*.xml). Those were written with the
-SWIG bindings (phase S5, 2026-11-06); the nanobind bindings must still read
-them. The class has to stay importable under this name."""
+SWIG bindings (2026-11-06) and the nanobind bindings must still read them. The class has to stay importable under this name."""
 
 from skeleton import DirectorExample
 

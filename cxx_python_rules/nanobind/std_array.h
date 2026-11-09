@@ -1,5 +1,5 @@
 #pragma once
-// std::array<T, N> of numbers <-> numpy, as the SWIG typemaps did: in,
+// std::array<T, N> of numbers <-> numpy: in,
 // anything numpy converts to a 1-D array of
 // length N (list, tuple, any dtype or strides; always a copy); out, a new
 // numpy array (a copy). Use this instead of nanobind/stl/array.h, which
@@ -16,7 +16,7 @@ namespace CXX_PYTHON_RULES_NAMESPACE::nbblitz {
 //-----------------------------------------------------------------------
 /// Python object -> std::array, throwing std::runtime_error (python
 /// RuntimeError) if it isn't N numbers. For property setters, where
-/// SWIG gave a RuntimeError for the wrong size.
+/// the wrong size is a RuntimeError.
 //-----------------------------------------------------------------------
 
 template<class T, std::size_t N> std::array<T, N> to_std_array(nb::handle src)

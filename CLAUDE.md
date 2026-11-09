@@ -20,7 +20,9 @@ C++20 (now C++23), Boost → std, `std::shared_ptr`, and replacing SWIG with nan
   has (no range formatting, no `std::mdspan`: use `Skeleton::md`).
 - Renamed 2026-11-06 from the SWIG-era names (plan §0 "Naming"): repository `swig-rules-skeleton` →
   `cxx-python-skeleton`, `swig_rules/` → `cxx_python_rules/` (upstream `swig-rules` → `cxx-python-rules`), python
-  package `skeleton_swig._swig_wrap` → `skeleton_cxx._bindings`. Older notes in `claude_notes/` use the old names. The
+  package `skeleton_swig._swig_wrap` → `skeleton_cxx._bindings`. On 2026-11-09 the last SWIG names went too:
+  `skeleton.swig_shelve` → `skeleton.cxx_shelve`, `IostreamSwig` → `IostreamSample`, `skeleton_cxx.all` removed (import
+  from `skeleton_cxx`). Older notes in `claude_notes/` use the old names. The
   local checkouts and scratch build directories were renamed to match (paths below).
 - Code work starts only when the maintainer says so.
 - The second code review (`claude_notes/code_review_2026-11-07.md`) and its fix plan
@@ -192,7 +194,7 @@ python/test.sh [pytest-args]                  # sets PYTHONPATH, runs py.test -r
 
 The pure-python side of `python/` is laid out like a normal pip package rather than being listed file-by-file
 in `.am` files: source lives in `python/skeleton/` (the importable `skeleton` package — glob-imports its own
-`*.py` siblings plus `from skeleton_cxx.all import *`), and tests live in `python/tests/` (`unit/` for the test
+`*.py` siblings plus `from skeleton_cxx import *`), and tests live in `python/tests/` (`unit/` for the test
 files, `fixtures/` for pytest fixtures wired in via `tests/conftest.py`'s `pytest_plugins`). `python/pyproject.toml`
 makes `skeleton` pip-installable (`INSTALL_EXEC_HOOK` in `python.am` runs
 `pip install --prefix=@prefix@ python` as part of `make install`); `python/Makefile` has dev-convenience
@@ -245,7 +247,7 @@ instead of going through the top-level autotools build.
 - Relative file names inside an archive resolve against the archive's directory through a per-thread archive base
   directory (`resolve_archive_path`, `ArchiveBaseDirectory` in `serialize_function.h`; python
   `archive_base_directory_scope`); the C++ readers don't change the current directory. `read_shelve`
-  (`python/skeleton/swig_shelve.py`) also changes to the shelve's directory while reading, so code that doesn't use
+  (`python/skeleton/cxx_shelve.py`) also changes to the shelve's directory while reading, so code that doesn't use
   the resolver (python `__setstate__`, C++ classes not converted yet) still finds its files.
 
 ## Python subclasses of C++ classes

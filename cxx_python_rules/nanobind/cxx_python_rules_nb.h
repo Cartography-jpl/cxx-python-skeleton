@@ -140,8 +140,8 @@ private:
 
 //-----------------------------------------------------------------------
 /// Classes the rules need: blitz::Range (for std::optional<blitz::Range>)
-/// and boost::rational<int> ("rational_int"), the names the SWIG bindings
-/// used.
+/// and boost::rational<int> ("rational_int"), under the names they have had
+/// since the SWIG bindings.
 //-----------------------------------------------------------------------
 
 void bind_common_types(nb::module_& m);
@@ -154,7 +154,7 @@ void bind_common_types(nb::module_& m);
 void init_module(nb::module_& m);
 
 //-----------------------------------------------------------------------
-/// Exception translation, the same as the SWIG bindings had:
+/// Exception translation (the same as the SWIG bindings had):
 ///  * a python exception raised in an override (nb::python_error) comes
 ///    back unchanged (nanobind does this);
 ///  * TypeErrorT (a library exception type, so the C++ library doesn't
@@ -163,7 +163,7 @@ void init_module(nb::module_& m);
 ///    TypeError;
 ///  * any other std::exception -> RuntimeError with what(). (nanobind's
 ///    default maps some std exceptions to ValueError/IndexError; we keep
-///    RuntimeError, as SWIG did.)
+///    RuntimeError.)
 ///  * ExceptionT (the library's exception base, bound to python)
 ///    additionally gets attributes cpp_exception (a copy of the C++
 ///    exception, e.g. cpp_exception.stacktrace()) and cpp_source (where it
@@ -303,8 +303,8 @@ template<class C> void printable(C& cls)
 /// Director serialization: a python subclass
 /// of a C++ class, inside a boost archive. The C++ part is written as
 /// the C++ base class, plus "python_object", a pickle of the python
-/// class and __dict__ (in the same form SWIG wrote, so archives written
-/// with SWIG still load). Reading it makes the python object first, and
+/// class and __dict__ (in the form the SWIG bindings wrote, so archives
+/// written by them still load). Reading it makes the python object first, and
 /// the C++ object in place (the python object owns it); director_hook
 /// then gives the archive's shared_ptr ownership of the python object.
 //-----------------------------------------------------------------------
@@ -342,7 +342,7 @@ void director_load(const std::string& Python_object, Tramp* D,
 /// python override got a copy (for an Observable, with a copy of its
 /// observer list), not the object, and a class that can't be copied
 /// aborts. This passes the object itself (rv_policy::reference, the
-/// existing python object if it has one), as SWIG did. As with any
+/// existing python object if it has one). As with any
 /// reference, python must not keep it after the call returns unless the
 /// object is owned elsewhere.
 //-----------------------------------------------------------------------
@@ -360,9 +360,9 @@ void director_load(const std::string& Python_object, Tramp* D,
 
 //-----------------------------------------------------------------------
 /// Boost serialization of the trampoline TRAMP for BASE (NAME is BASE
-/// without the namespace). Written as SWIG did: class name
-/// "SwigDirector_" NAME, the base part as element NAME, so archives
-/// written with SWIG load. TRAMP needs a public default constructor. Use
+/// without the namespace). The class name in the archive is
+/// "SwigDirector_" NAME and the base part is element NAME, as the SWIG
+/// bindings wrote them, so their archives load. TRAMP needs a public default constructor. Use
 /// at namespace scope in a .cc file.
 //-----------------------------------------------------------------------
 

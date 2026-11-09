@@ -1,4 +1,4 @@
-# Tests for skeleton/swig_shelve.py: read_shelve/write_shelve for every
+# Tests for geocal/cxx_shelve.py: read_shelve/write_shelve for every
 # format, shelve_time_after, extra python init code, and SQLiteShelf.
 import inspect
 import os
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from skeleton import (
+from geocal import (
     FileReferenceSample,
     GenericObjectA,
     GenericObjectC,
@@ -179,15 +179,15 @@ def test_extra_python_init_file(isolated_dir):
     xml, bin or json file."""
     write_shelve("t.xml", GenericObjectA(1))
     Path("extra_python_init.py").write_text(
-        "import builtins\nbuiltins._skeleton_init_ran = True\n"
+        "import builtins\nbuiltins._geocal_init_ran = True\n"
     )
     import builtins
 
     try:
         read_shelve("t.xml")
-        assert builtins._skeleton_init_ran
+        assert builtins._geocal_init_ran
     finally:
-        del builtins._skeleton_init_ran
+        del builtins._geocal_init_ran
 
 
 def test_extra_python_init_key(isolated_dir):
@@ -196,15 +196,15 @@ def test_extra_python_init_key(isolated_dir):
     write_shelve("t.db:key", 1)
     write_shelve(
         "t.db:_extra_python_init",
-        "import builtins\nbuiltins._skeleton_init_ran = True\n",
+        "import builtins\nbuiltins._geocal_init_ran = True\n",
     )
     import builtins
 
     try:
         assert read_shelve("t.db:key") == 1
-        assert builtins._skeleton_init_ran
+        assert builtins._geocal_init_ran
     finally:
-        del builtins._skeleton_init_ran
+        del builtins._geocal_init_ran
 
 
 def test_shelve_time_after(isolated_dir):

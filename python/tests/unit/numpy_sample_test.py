@@ -98,11 +98,10 @@ def test_lifetime_round_trip_array():
 
 
 def test_maybe_range():
-    """Regression test for the boost::optional<blitz::Range> out typemap
-    in swig_boost_optional.i. This used to check "if (&$1)" (the address
-    of a local, which is never null) instead of "if ($1)" (whether the
-    optional is engaged), so a disengaged optional would call .get() on
-    itself, invoking undefined behavior, instead of returning None."""
+    """Regression test for an optional<blitz::Range> returned to python: a
+    disengaged optional gives None. (The typemap of the earlier SWIG
+    bindings tested the address of a local, which is never null, so it
+    called .get() on a disengaged optional: undefined behavior.)"""
     t = NumpySample()
     r = t.maybe_range(False)
     assert r is not None

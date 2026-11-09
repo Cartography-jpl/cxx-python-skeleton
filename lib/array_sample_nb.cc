@@ -17,7 +17,7 @@ void init_array_sample(nb::module_& m)
     c.def("position", &ArraySample::position, doc("position"));
     c.def("position_ref", &ArraySample::position_ref, doc("position_ref"));
     // A std::array member: the setter takes anything numpy converts to
-    // 3 numbers (RuntimeError for the wrong size, as with SWIG).
+    // 3 numbers (RuntimeError for the wrong size).
     c.def_prop_rw(
         "position_", [](const ArraySample& self) { return self.position_; },
         [](ArraySample& self, nb::handle v) {

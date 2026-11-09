@@ -13,7 +13,7 @@ void init_with_parameter_like(nb::module_& m)
   c.def("parameter_sum", &WithParameterLike::parameter_sum,
         doc("parameter_sum"));
   // The property goes through the _v_parameter methods, which a python
-  // subclass can override (the SWIG %python_attribute_virtual pattern).
+  // subclass can override.
   c.def("_v_parameter",
         nb::overload_cast<>(&WithParameterLike::parameter, nb::const_));
   c.def("_v_parameter",

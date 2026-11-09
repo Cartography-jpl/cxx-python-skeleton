@@ -1,7 +1,7 @@
 # Multiple inheritance and virtual diamonds (lib/multi_base_example.h,
 # lib/virtual_diamond_example.h), the downcast and argument matrices of
-# claude_notes/implementation_plan.md §12. Phase S5: recorded under SWIG,
-# pass under nanobind (S6).
+# claude_notes/implementation_plan.md §12. Phase S5 recorded them with the
+# SWIG bindings; they pass with nanobind (S6).
 import pickle
 
 import numpy as np
@@ -59,7 +59,7 @@ def test_isinstance(cam):
 
 def test_isinstance_secondary_base(cam):
     """nanobind binds one base, so the secondary base isn't a python base
-    class (it was under SWIG). Its methods are bound on the class, and the
+    class (it was with the SWIG bindings). Its methods are bound on the class, and the
     object can be passed for it (test_argument)."""
     assert not isinstance(cam, WithParameterLike)
     assert cam.parameter_sum() == 10
@@ -134,7 +134,7 @@ def test_diamond_pickle(diamond):
 
 def test_identity(cam):
     """The same C++ object returned twice is the same python object, also
-    through another base (under SWIG each return was a new wrapper)."""
+    through another base (the SWIG bindings made a new wrapper for each return)."""
     m = MultiBaseExample(cam)
     assert m.camera is m.camera
     assert m.camera is cam

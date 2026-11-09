@@ -44,7 +44,7 @@ void init_array_typemap_sample(nb::module_& m)
   c.def("sum_double_2", &Sample::sum_double_2, "A"_a, doc("sum_double_2"));
   c.def("element", &Sample::element, "A"_a, "I"_a, "J"_a, doc("element"));
   c.def("set_value", &Sample::set_value, "A"_a, "V"_a, doc("set_value"));
-  // C++ gets a copy of the array (SWIG's FORCE_COPY), so its write isn't
+  // C++ gets a copy of the array, not a view, so its write isn't
   // seen by python.
   c.def(
       "set_value_copy",

@@ -20,7 +20,7 @@ from skeleton import (
     GenericObjectB,
     GenericObjectC,
     GenericObjectMap,
-    IostreamSwig,
+    IostreamSample,
 )
 
 
@@ -31,7 +31,7 @@ def test_str():
     assert str(GenericObjectB(a)) == "B"
     assert str(GenericObjectC(a)) == "C"
     assert str(GenericObjectMap()) == "GenericObjectMap"
-    assert str(IostreamSwig()) == "IostreamSwigTest"
+    assert str(IostreamSample()) == "IostreamSampleTest"
     assert str(DirectorExampleUser()) == "DirectorExampleUser"
     e = DirectorExample(1, "e1")
     assert str(e) == "DirectorExample:\n  name:         e1\n  value_to_add: 1"
@@ -104,9 +104,9 @@ class PythonRaises(ExceptionSample):
 
 def test_python_exception_seen_from_cpp():
     """When a python override raises and C++ catches the exception, what()
-    has the python error and traceback. (The format differs: SWIG's
-    PythonException started with "Python error occured:", nanobind's
-    python_error is the python traceback text.)"""
+    has the python error and traceback. (The text is the python
+    traceback; the SWIG bindings' PythonException started with "Python
+    error occured:".)"""
     assert ExceptionSample().value_error_message() == ""
     msg = PythonRaises().value_error_message()
     assert "ValueError: raised in python" in msg

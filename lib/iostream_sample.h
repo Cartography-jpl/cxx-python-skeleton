@@ -8,21 +8,21 @@ namespace Skeleton {
 /****************************************************************/ /**
   A simple class to test C++ functions taking a std::ostream or
   std::istream, which python calls with a file object
-  (cxx_python_rules/nanobind/iostream.h). The name is from the SWIG
-  bindings, kept for geocal's python code.
+  (cxx_python_rules/nanobind/iostream.h).
 
   Thread safety: as for a standard library type: const member functions
   can be called from several threads at once; anything else needs
   exclusive access.
 *******************************************************************/
 
-class IostreamSwig : public Printable<IostreamSwig> {
+class IostreamSample : public Printable<IostreamSample> {
 public:
   //-----------------------------------------------------------------------
   /// Constructor
   //-----------------------------------------------------------------------
 
-  explicit IostreamSwig(std::string To_write = "hi there", int Word_to_read = 2)
+  explicit IostreamSample(std::string To_write = "hi there",
+                          int Word_to_read = 2)
     : to_write(std::move(To_write)), word_to_read(Word_to_read)
   {
   }

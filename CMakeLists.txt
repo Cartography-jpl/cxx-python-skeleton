@@ -157,7 +157,7 @@ add_custom_target(nb_docstrings DEPENDS ${NB_DOC_STAMP})
 # the python files from cxx_python_rules/.
 set(PKG ${CMAKE_CURRENT_BINARY_DIR}/python/skeleton_cxx)
 file(MAKE_DIRECTORY ${PKG})
-foreach(f __init__.py all.py _nanobind_support.py py.typed)
+foreach(f __init__.py _nanobind_support.py py.typed)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/cxx_python_rules/${f} DESTINATION ${PKG})
 endforeach()
 

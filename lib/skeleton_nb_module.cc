@@ -14,7 +14,7 @@ void init_exception_sample(nb::module_& m);
 void init_generic_object_sample(nb::module_& m);
 void init_file_reference_sample(nb::module_& m);
 void init_generic_object_map(nb::module_& m);
-void init_iostream_swig(nb::module_& m);
+void init_iostream_sample(nb::module_& m);
 void init_observer(nb::module_& m);
 void init_with_parameter_like(nb::module_& m);
 void init_multi_base_example(nb::module_& m);
@@ -46,7 +46,7 @@ NB_MODULE(_bindings, m)
   init_generic_object_sample(m);
   init_file_reference_sample(m);
   init_generic_object_map(m);
-  init_iostream_swig(m);
+  init_iostream_sample(m);
   init_observer(m);
   init_with_parameter_like(m);
   init_multi_base_example(m);

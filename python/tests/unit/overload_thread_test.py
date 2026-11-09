@@ -1,6 +1,6 @@
 # Overload dispatch (OverloadExample) and C++ worker threads
 # (ThreadExample), claude_notes/implementation_plan.md S6.1 items 7 and 11.
-# Phase S5 recorded the SWIG results; comments note where nanobind differs.
+# Phase S5 recorded the results with the SWIG bindings; comments note where nanobind differs.
 import subprocess
 import sys
 import textwrap
@@ -63,9 +63,8 @@ def run_director_script():
 
 def test_thread_python_override():
     """A python override called on C++ worker threads, and a python exception
-    raised there, reaching the caller. Under SWIG (no -threads, no GIL
-    handling) this segfaulted (recorded in S5). nanobind's trampoline takes
-    the GIL; ThreadExample.run releases it while it waits."""
+    raised there, reaching the caller. (The SWIG bindings, with no GIL
+    handling, segfaulted here.) The trampoline takes the GIL; ThreadExample.run releases it while it waits."""
     r = run_director_script()
     assert r.returncode == 0, r.stderr
     assert "sum 6" in r.stdout

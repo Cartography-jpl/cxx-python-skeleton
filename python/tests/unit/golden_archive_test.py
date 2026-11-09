@@ -17,7 +17,7 @@ from skeleton import (
     GenericObjectC,
     GenericObjectMap,
 )
-from skeleton.swig_shelve import read_shelve
+from skeleton.cxx_shelve import read_shelve
 
 golden = Path(__file__).resolve().parents[3] / "unit_test_data" / "golden"
 

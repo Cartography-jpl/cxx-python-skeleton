@@ -42,7 +42,8 @@ keeps the old names**; read them with this table:
 | `SWIG_MAPPER_NAMESPACE`, `SWIG_HAVE_BOOST_SERIALIZATION`, other `SWIG_RULES_*` macros | `CXX_PYTHON_RULES_NAMESPACE`, `CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION`, `CXX_PYTHON_RULES_*` |
 | sample `swig_rules_sample.h`, class `SwigRulesSample` | `cxx_python_rules_sample.h`, `CxxPythonRulesSample` |
 
-Not renamed: `swig_shelve` (`python/skeleton/swig_shelve.py` and its sample; a public module name in geocal) and
+Not renamed on 2026-11-06 (renamed 2026-11-09, `serialization_blitz_plan.md` E8, API breaks allowed; second table below):
+`swig_shelve` (`python/skeleton/swig_shelve.py` and its sample; a public module name in geocal) and
 `iostream_swig` (C++ classes); historical references to removed SWIG files (`swig_rules/include/...`); the
 `SwigDirector_` class names inside the golden shelves written by SWIG (data). The GitHub repositories were renamed
 on 2026-11-06 (`Cartography-jpl/swig-rules-skeleton` → `cxx-python-skeleton`, `Cartography-jpl/swig-rules` →
@@ -51,6 +52,15 @@ geocal's `swig-rules-repo` remote if it has one) can be updated with `git remote
 builds were renamed to match (Locations table). The python package is `skeleton_cxx` rather than the
 `skeleton._skeleton` suggested in chat: with `--enable-python-editable-mode`, `skeleton` is imported from the source
 tree, so an extension installed into `site-packages/skeleton/` wouldn't be found.
+
+**Second set of renames (2026-11-09, `serialization_blitz_plan.md` E8).** No old names are kept:
+
+| Old | New |
+|---|---|
+| python module `skeleton.swig_shelve` (sample `swig_shelve.py.sample`, test `swig_shelve_test.py`) | `skeleton.cxx_shelve` (`cxx_shelve.py.sample`, `cxx_shelve_test.py`); `read_shelve`, `write_shelve` and the other names imported from `skeleton` are unchanged |
+| C++ class `IostreamSwig`, `lib/iostream_swig.{h,cc}`, `iostream_swig_nb.cc` (`init_iostream_swig`), test `iostream_swig_test.py` | `IostreamSample`, `iostream_sample.*`, `init_iostream_sample`, `iostream_sample_test.py`; `str()` is `IostreamSampleTest` |
+| `skeleton_cxx/all.py` (`from skeleton_cxx.all import *`) | removed: `from skeleton_cxx import *` |
+| the module alias `skelswig` in the shelve module | removed (the functions are imported by name) |
 
 *Earlier (2026-11-06):* **Phases S5, S4 and S6 are done** (in that order, progress log), committed on `modernize` at
 the maintainer's request (the earlier phases were staged for the maintainer to commit). The python bindings are

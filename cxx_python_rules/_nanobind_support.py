@@ -74,10 +74,10 @@ def _new_vector(cls: type, version: int, lst: list[Any]) -> Any:
 
 # Python subclasses of C++ classes inside a boost archive. The archive has
 # the C++ part, plus a pickle of the python class and __dict__ (the
-# "python_object" field). SWIG wrote that as a pickle of the object with
-# its "this" set to None, i.e. copyreg._reconstructor(cls, object, None)
-# plus the __dict__ as state. We write the same form, so archives written
-# by either can be read.
+# "python_object" field). The form is a pickle of the object with its
+# "this" set to None, i.e. copyreg._reconstructor(cls, object, None) plus
+# the __dict__ as state: what the earlier SWIG bindings wrote into
+# archives, so archives written by them can still be read.
 
 
 class _DirectorState:
@@ -117,6 +117,6 @@ def director_dumps(obj: Any) -> bytes:
 def director_loads(data: bytes) -> tuple[type, dict[str, Any]]:
     p = _Unpickler(io.BytesIO(data)).load()
     state = dict(p.state or {})
-    # Written by SWIG, always None
+    # Archives written by the SWIG bindings have this entry, always None
     state.pop("this", None)
     return p.cls, state

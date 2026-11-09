@@ -12,8 +12,8 @@ EXTRA_DIST+= @cxxpythonrules@/lib/DirectorNotes.md
 EXTRA_DIST+= @cxxpythonrules@/lib/serialize_support.h.sample
 EXTRA_DIST+= @cxxpythonrules@/lib/blitz_array_serialize_support.h.sample
 EXTRA_DIST+= @cxxpythonrules@/lib/blitz_array_serialize_support.cc.sample
-EXTRA_DIST+= @cxxpythonrules@/python/swig_shelve.py.sample
-EXTRA_DIST+= @cxxpythonrules@/python/swig_shelve_test.py.sample
+EXTRA_DIST+= @cxxpythonrules@/python/cxx_shelve.py.sample
+EXTRA_DIST+= @cxxpythonrules@/python/cxx_shelve_test.py.sample
 
 AM_CPPFLAGS+= -I$(srcdir)/@cxxpythonrules@/lib
 

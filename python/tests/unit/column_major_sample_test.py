@@ -1,7 +1,6 @@
 # Column-major and strided Blitz arrays (ColumnMajorSample in
-# lib/array_sample.h), phase S5. Recorded what the SWIG typemaps in
-# swig_rules/include/swig_array.i did; the nanobind bindings (S6) give
-# the same results.
+# lib/array_sample.h), phase S5. First recorded with the typemaps of the
+# earlier SWIG bindings; the nanobind bindings give the same results.
 import numpy as np
 import pytest
 
@@ -56,8 +55,8 @@ def test_input_layout(make, layout):
 
 @pytest.mark.parametrize("make", [lambda a: a, np.asfortranarray, lambda a: a[:, ::2]])
 def test_scale_in_place(make):
-    """A non-const blitz::Array& argument shares python's memory (under SWIG
-    this was a TypeError, swig_array.i had no typemap for it)."""
+    """A non-const blitz::Array& argument shares python's memory (the SWIG
+    bindings raised a TypeError here)."""
     a = make(np.arange(12.0).reshape(3, 4))
     b = a.copy()
     ColumnMajorSample.scale_in_place(a, 2)

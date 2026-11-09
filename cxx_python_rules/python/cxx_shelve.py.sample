@@ -18,7 +18,6 @@ from collections.abc import Iterator, KeysView
 # This class gives a Shelve like interface to sqlite.
 #
 # In addition, we give and xml and json interface also
-# This is python 3 only, but our code already requires that so no problem
 #
 # Deprecated (2026-11-09): the sqlite shelve (SQLiteShelf, and the
 # "file_name:key" form of read_shelve, write_shelve and shelve_time_after).
@@ -26,11 +25,17 @@ from collections.abc import Iterator, KeysView
 # old code that may still depend on it, gives a FutureWarning (which
 # python always shows, unlike a DeprecationWarning), and is to be removed. It is not being fixed (see its known problems in the
 # SQLiteShelf docstring).
-from collections.abc import MutableMapping as DictMixin
+from collections.abc import MutableMapping
 from pathlib import Path
 from typing import Any
 
-import geocal_cxx as skelswig
+from geocal_cxx import (
+    archive_base_directory_scope,
+    serialize_read_binary_generic,
+    serialize_read_generic,
+    serialize_write,
+    serialize_write_binary,
+)
 
 # Allow jsonpickle to be used, if available.
 try:
@@ -119,11 +124,11 @@ def read_shelve(f: str | os.PathLike[str]) -> Any:
         if os.path.splitext(f2)[1] == ".xml":
             if extra_init.exists():
                 exec(extra_init.read_text())  # noqa: S102
-            return skelswig.serialize_read_generic(fname)
+            return serialize_read_generic(fname)
         if os.path.splitext(f2)[1] == ".bin":
             if extra_init.exists():
                 exec(extra_init.read_text())  # noqa: S102
-            return skelswig.serialize_read_binary_generic(fname)
+            return serialize_read_binary_generic(fname)
         if os.path.splitext(f)[1] == ".json":
             if extra_init.exists():
                 exec(extra_init.read_text())  # noqa: S102
@@ -146,7 +151,7 @@ def _shelve_directory(dirn: str) -> Iterator[None]:
     curdir = os.getcwd()
     os.chdir(dirn)
     try:
-        with skelswig.archive_base_directory_scope(dirn):
+        with archive_base_directory_scope(dirn):
             yield
     finally:
         os.chdir(curdir)
@@ -198,10 +203,10 @@ def write_shelve(f: str | os.PathLike[str], val: Any) -> None:
     if ext != ".gz":
         f2 = str(f)
     if os.path.splitext(f2)[1] == ".xml":
-        skelswig.serialize_write(str(f), val)
+        serialize_write(str(f), val)
         return
     if os.path.splitext(f2)[1] == ".bin":
-        skelswig.serialize_write_binary(str(f), val)
+        serialize_write_binary(str(f), val)
         return
     if os.path.splitext(str(f))[1] == ".json":
         if have_jsonpickle:
@@ -218,7 +223,7 @@ def write_shelve(f: str | os.PathLike[str], val: Any) -> None:
     d.close()
 
 
-class SQLiteShelf(DictMixin):
+class SQLiteShelf(MutableMapping):
     """Shelf implementation using an SQLite3 database.
 
     Deprecated: use a .xml or .bin file with read_shelve and write_shelve.
@@ -325,7 +330,7 @@ class SQLiteShelf(DictMixin):
             self._database.close()
             self._database = None
 
-    # These are needed by python 3, but not python 2
+    # Required by MutableMapping (not implemented).
     def __len__(self) -> int:
         raise RuntimeError("Not implemented yet")
 

@@ -43,10 +43,10 @@ PAIRS = [
         "lib/skeleton_serialize_support.h",
         "cxx_python_rules/lib/serialize_support.h.sample",
     ),
-    ("python/skeleton/swig_shelve.py", "cxx_python_rules/python/swig_shelve.py.sample"),
+    ("python/skeleton/cxx_shelve.py", "cxx_python_rules/python/cxx_shelve.py.sample"),
     (
-        "python/tests/unit/swig_shelve_test.py",
-        "cxx_python_rules/python/swig_shelve_test.py.sample",
+        "python/tests/unit/cxx_shelve_test.py",
+        "cxx_python_rules/python/cxx_shelve_test.py.sample",
     ),
 ]
 

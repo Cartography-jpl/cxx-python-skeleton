@@ -445,9 +445,8 @@ def test_director_example_weak_ptr(isolated_dir, serial):
     assert a2.func(10) == 5 + 10 + 2 * 6
     assert c2.a() is None
 
-    # A weak_ptr to an object owned only by python. Under SWIG
-    # (SHARED_PTR_NO_OWN) this stayed valid while a lived. With nanobind it
-    # expires at once: no C++ shared_ptr owns a, the one made for the
+    # A weak_ptr to an object owned only by python expires at once (the
+    # SWIG bindings kept it valid while a lived): no C++ shared_ptr owns a, the one made for the
     # constructor call was released when it returned
     # (claude_notes/implementation_plan.md S6.1 item 4, decision 6).
     assert c.a() is None

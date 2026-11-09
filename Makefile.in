@@ -249,10 +249,11 @@ am___bindings_la_SOURCES_DIST = @srclib@/array_sample_nb.cc \
 	@srclib@/generic_object_map_nb.cc \
 	@srclib@/generic_object_nb.cc \
 	@srclib@/generic_object_sample_nb.cc \
-	@srclib@/iostream_swig_nb.cc @srclib@/multi_base_example_nb.cc \
-	@srclib@/numpy_sample_nb.cc @srclib@/observer_example_nb.cc \
-	@srclib@/observer_nb.cc @srclib@/overload_example_nb.cc \
-	@srclib@/raster_sample_nb.cc @srclib@/serialize_function_nb.cc \
+	@srclib@/iostream_sample_nb.cc \
+	@srclib@/multi_base_example_nb.cc @srclib@/numpy_sample_nb.cc \
+	@srclib@/observer_example_nb.cc @srclib@/observer_nb.cc \
+	@srclib@/overload_example_nb.cc @srclib@/raster_sample_nb.cc \
+	@srclib@/serialize_function_nb.cc \
 	@srclib@/skeleton_exception_nb.cc \
 	@srclib@/cxx_python_rules_sample_nb.cc \
 	@srclib@/thread_example_nb.cc \
@@ -269,7 +270,7 @@ am__objects_1 = @srclib@/_bindings_la-array_sample_nb.lo \
 	@srclib@/_bindings_la-generic_object_map_nb.lo \
 	@srclib@/_bindings_la-generic_object_nb.lo \
 	@srclib@/_bindings_la-generic_object_sample_nb.lo \
-	@srclib@/_bindings_la-iostream_swig_nb.lo \
+	@srclib@/_bindings_la-iostream_sample_nb.lo \
 	@srclib@/_bindings_la-multi_base_example_nb.lo \
 	@srclib@/_bindings_la-numpy_sample_nb.lo \
 	@srclib@/_bindings_la-observer_example_nb.lo \
@@ -332,7 +333,7 @@ am_libskeleton_la_OBJECTS =  \
 	@srclib@/libskeleton_la-director_example.lo \
 	@srclib@/libskeleton_la-generic_object_map.lo \
 	@srclib@/libskeleton_la-skeleton_exception.lo \
-	@srclib@/libskeleton_la-iostream_swig.lo \
+	@srclib@/libskeleton_la-iostream_sample.lo \
 	@srclib@/libskeleton_la-blitz_array_serialize_support.lo \
 	@srclib@/libskeleton_la-file_reference_sample.lo \
 	@srclib@/libskeleton_la-array_sample.lo \
@@ -410,7 +411,7 @@ am__depfiles_remade = ./$(DEPDIR)/_bindings_la-nb_docstrings.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-generic_object_map_nb.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-generic_object_nb.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-generic_object_sample_nb.Plo \
-	@srclib@/$(DEPDIR)/_bindings_la-iostream_swig_nb.Plo \
+	@srclib@/$(DEPDIR)/_bindings_la-iostream_sample_nb.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-multi_base_example_nb.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-numpy_sample_nb.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-observer_example_nb.Plo \
@@ -432,7 +433,7 @@ am__depfiles_remade = ./$(DEPDIR)/_bindings_la-nb_docstrings.Plo \
 	@srclib@/$(DEPDIR)/libskeleton_la-generic_object.Plo \
 	@srclib@/$(DEPDIR)/libskeleton_la-generic_object_map.Plo \
 	@srclib@/$(DEPDIR)/libskeleton_la-generic_object_sample.Plo \
-	@srclib@/$(DEPDIR)/libskeleton_la-iostream_swig.Plo \
+	@srclib@/$(DEPDIR)/libskeleton_la-iostream_sample.Plo \
 	@srclib@/$(DEPDIR)/libskeleton_la-multi_base_example.Plo \
 	@srclib@/$(DEPDIR)/libskeleton_la-observer.Plo \
 	@srclib@/$(DEPDIR)/libskeleton_la-observer_example.Plo \
@@ -491,7 +492,7 @@ am__can_run_installinfo = \
     *) (install-info --version) >/dev/null 2>&1;; \
   esac
 am__pkgpythoncxx_PYTHON_DIST = @cxxpythonrules@/__init__.py \
-	@cxxpythonrules@/all.py @cxxpythonrules@/_nanobind_support.py
+	@cxxpythonrules@/_nanobind_support.py
 am__py_compile = PYTHON=$(PYTHON) $(SHELL) $(py_compile)
 am__pep3147_tweak = \
   sed -e 's|\.py$$||' -e 's|[^/]*$$|__pycache__/&.*.pyc __pycache__/&.*.pyo|'
@@ -973,8 +974,8 @@ EXTRA_DIST = README.md bootstrap config/m4_local/README config/m4 \
 	@cxxpythonrules@/lib/serialize_support.h.sample \
 	@cxxpythonrules@/lib/blitz_array_serialize_support.h.sample \
 	@cxxpythonrules@/lib/blitz_array_serialize_support.cc.sample \
-	@cxxpythonrules@/python/swig_shelve.py.sample \
-	@cxxpythonrules@/python/swig_shelve_test.py.sample \
+	@cxxpythonrules@/python/cxx_shelve.py.sample \
+	@cxxpythonrules@/python/cxx_shelve_test.py.sample \
 	@srclib@/test_all.sh @srclib@/skeleton_nb_opaque.h \
 	@srclib@/observer_nb.h @srclib@/unit_test_support.h \
 	@srclib@/global_fixture.h \
@@ -1038,7 +1039,7 @@ libskeleton_la_SOURCES = @cxxpythonrules@/lib/serialize_function.cc \
 	@cxxpythonrules@/lib/blitz_mdspan.cc \
 	@srclib@/generic_object.cc @srclib@/generic_object_sample.cc \
 	@srclib@/director_example.cc @srclib@/generic_object_map.cc \
-	@srclib@/skeleton_exception.cc @srclib@/iostream_swig.cc \
+	@srclib@/skeleton_exception.cc @srclib@/iostream_sample.cc \
 	@srclib@/blitz_array_serialize_support.cc \
 	@srclib@/file_reference_sample.cc @srclib@/array_sample.cc \
 	@srclib@/observer.cc @srclib@/observer_example.cc \
@@ -1056,10 +1057,11 @@ NB_SRC = @srclib@/array_sample_nb.cc \
 	@srclib@/generic_object_map_nb.cc \
 	@srclib@/generic_object_nb.cc \
 	@srclib@/generic_object_sample_nb.cc \
-	@srclib@/iostream_swig_nb.cc @srclib@/multi_base_example_nb.cc \
-	@srclib@/numpy_sample_nb.cc @srclib@/observer_example_nb.cc \
-	@srclib@/observer_nb.cc @srclib@/overload_example_nb.cc \
-	@srclib@/raster_sample_nb.cc @srclib@/serialize_function_nb.cc \
+	@srclib@/iostream_sample_nb.cc \
+	@srclib@/multi_base_example_nb.cc @srclib@/numpy_sample_nb.cc \
+	@srclib@/observer_example_nb.cc @srclib@/observer_nb.cc \
+	@srclib@/overload_example_nb.cc @srclib@/raster_sample_nb.cc \
+	@srclib@/serialize_function_nb.cc \
 	@srclib@/skeleton_exception_nb.cc \
 	@srclib@/cxx_python_rules_sample_nb.cc \
 	@srclib@/thread_example_nb.cc \
@@ -1099,7 +1101,7 @@ skeletoninc_HEADERS = @cxxpythonrules@/lib/serialize_function.h \
 	@srclib@/generic_object.h @srclib@/generic_object_sample.h \
 	@srclib@/director_example.h @srclib@/generic_object_map.h \
 	@srclib@/printable.h @srclib@/skeleton_exception.h \
-	@srclib@/iostream_swig.h \
+	@srclib@/iostream_sample.h \
 	@srclib@/blitz_array_serialize_support.h \
 	@srclib@/numpy_sample.h @srclib@/exception_sample.h \
 	@srclib@/array_typemap_sample.h \
@@ -1241,7 +1243,6 @@ nodist_skeletoninc_HEADERS = @srclib@/skeleton_config.h
 @BUILD_PYTHON_BINDINGS_TRUE@_bindings_la_LIBADD = libnanobind_core.la $(NB_LIBADD)
 @BUILD_PYTHON_BINDINGS_TRUE@pkgpythoncxx_PYTHON =  \
 @BUILD_PYTHON_BINDINGS_TRUE@	@cxxpythonrules@/__init__.py \
-@BUILD_PYTHON_BINDINGS_TRUE@	@cxxpythonrules@/all.py \
 @BUILD_PYTHON_BINDINGS_TRUE@	@cxxpythonrules@/_nanobind_support.py
 @BUILD_PYTHON_BINDINGS_TRUE@pkgpythoncxx_DATA = @cxxpythonrules@/py.typed
 @BUILD_PYTHON_BINDINGS_TRUE@nodist_pkgpythoncxx_DATA = nb_pyi/_bindings.pyi
@@ -1452,7 +1453,7 @@ clean-pkgpythoncxxLTLIBRARIES:
 	@srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/_bindings_la-generic_object_sample_nb.lo:  \
 	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
-@srclib@/_bindings_la-iostream_swig_nb.lo: @srclib@/$(am__dirstamp) \
+@srclib@/_bindings_la-iostream_sample_nb.lo: @srclib@/$(am__dirstamp) \
 	@srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/_bindings_la-multi_base_example_nb.lo:  \
 	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
@@ -1531,7 +1532,7 @@ libnanobind_core.la: $(libnanobind_core_la_OBJECTS) $(libnanobind_core_la_DEPEND
 	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/libskeleton_la-skeleton_exception.lo:  \
 	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
-@srclib@/libskeleton_la-iostream_swig.lo: @srclib@/$(am__dirstamp) \
+@srclib@/libskeleton_la-iostream_sample.lo: @srclib@/$(am__dirstamp) \
 	@srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/libskeleton_la-blitz_array_serialize_support.lo:  \
 	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
@@ -1695,7 +1696,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-generic_object_map_nb.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-generic_object_nb.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-generic_object_sample_nb.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-iostream_swig_nb.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-iostream_sample_nb.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-multi_base_example_nb.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-numpy_sample_nb.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-observer_example_nb.Plo@am__quote@ # am--include-marker
@@ -1717,7 +1718,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-generic_object.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-generic_object_map.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-generic_object_sample.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-iostream_swig.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-iostream_sample.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-multi_base_example.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-observer.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-observer_example.Plo@am__quote@ # am--include-marker
@@ -1828,12 +1829,12 @@ am--depfiles: $(am__depfiles_remade)
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(_bindings_la_CPPFLAGS) $(CPPFLAGS) $(_bindings_la_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/_bindings_la-generic_object_sample_nb.lo `test -f '@srclib@/generic_object_sample_nb.cc' || echo '$(srcdir)/'`@srclib@/generic_object_sample_nb.cc
 
-@srclib@/_bindings_la-iostream_swig_nb.lo: @srclib@/iostream_swig_nb.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(_bindings_la_CPPFLAGS) $(CPPFLAGS) $(_bindings_la_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/_bindings_la-iostream_swig_nb.lo -MD -MP -MF @srclib@/$(DEPDIR)/_bindings_la-iostream_swig_nb.Tpo -c -o @srclib@/_bindings_la-iostream_swig_nb.lo `test -f '@srclib@/iostream_swig_nb.cc' || echo '$(srcdir)/'`@srclib@/iostream_swig_nb.cc
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/_bindings_la-iostream_swig_nb.Tpo @srclib@/$(DEPDIR)/_bindings_la-iostream_swig_nb.Plo
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/iostream_swig_nb.cc' object='@srclib@/_bindings_la-iostream_swig_nb.lo' libtool=yes @AMDEPBACKSLASH@
+@srclib@/_bindings_la-iostream_sample_nb.lo: @srclib@/iostream_sample_nb.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(_bindings_la_CPPFLAGS) $(CPPFLAGS) $(_bindings_la_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/_bindings_la-iostream_sample_nb.lo -MD -MP -MF @srclib@/$(DEPDIR)/_bindings_la-iostream_sample_nb.Tpo -c -o @srclib@/_bindings_la-iostream_sample_nb.lo `test -f '@srclib@/iostream_sample_nb.cc' || echo '$(srcdir)/'`@srclib@/iostream_sample_nb.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/_bindings_la-iostream_sample_nb.Tpo @srclib@/$(DEPDIR)/_bindings_la-iostream_sample_nb.Plo
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/iostream_sample_nb.cc' object='@srclib@/_bindings_la-iostream_sample_nb.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(_bindings_la_CPPFLAGS) $(CPPFLAGS) $(_bindings_la_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/_bindings_la-iostream_swig_nb.lo `test -f '@srclib@/iostream_swig_nb.cc' || echo '$(srcdir)/'`@srclib@/iostream_swig_nb.cc
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(_bindings_la_CPPFLAGS) $(CPPFLAGS) $(_bindings_la_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/_bindings_la-iostream_sample_nb.lo `test -f '@srclib@/iostream_sample_nb.cc' || echo '$(srcdir)/'`@srclib@/iostream_sample_nb.cc
 
 @srclib@/_bindings_la-multi_base_example_nb.lo: @srclib@/multi_base_example_nb.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(_bindings_la_CPPFLAGS) $(CPPFLAGS) $(_bindings_la_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/_bindings_la-multi_base_example_nb.lo -MD -MP -MF @srclib@/$(DEPDIR)/_bindings_la-multi_base_example_nb.Tpo -c -o @srclib@/_bindings_la-multi_base_example_nb.lo `test -f '@srclib@/multi_base_example_nb.cc' || echo '$(srcdir)/'`@srclib@/multi_base_example_nb.cc
@@ -2017,12 +2018,12 @@ _bindings_la-nb_docstrings.lo: nb_docstrings.cc
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libskeleton_la_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/libskeleton_la-skeleton_exception.lo `test -f '@srclib@/skeleton_exception.cc' || echo '$(srcdir)/'`@srclib@/skeleton_exception.cc
 
-@srclib@/libskeleton_la-iostream_swig.lo: @srclib@/iostream_swig.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libskeleton_la_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/libskeleton_la-iostream_swig.lo -MD -MP -MF @srclib@/$(DEPDIR)/libskeleton_la-iostream_swig.Tpo -c -o @srclib@/libskeleton_la-iostream_swig.lo `test -f '@srclib@/iostream_swig.cc' || echo '$(srcdir)/'`@srclib@/iostream_swig.cc
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/libskeleton_la-iostream_swig.Tpo @srclib@/$(DEPDIR)/libskeleton_la-iostream_swig.Plo
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/iostream_swig.cc' object='@srclib@/libskeleton_la-iostream_swig.lo' libtool=yes @AMDEPBACKSLASH@
+@srclib@/libskeleton_la-iostream_sample.lo: @srclib@/iostream_sample.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libskeleton_la_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/libskeleton_la-iostream_sample.lo -MD -MP -MF @srclib@/$(DEPDIR)/libskeleton_la-iostream_sample.Tpo -c -o @srclib@/libskeleton_la-iostream_sample.lo `test -f '@srclib@/iostream_sample.cc' || echo '$(srcdir)/'`@srclib@/iostream_sample.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/libskeleton_la-iostream_sample.Tpo @srclib@/$(DEPDIR)/libskeleton_la-iostream_sample.Plo
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/iostream_sample.cc' object='@srclib@/libskeleton_la-iostream_sample.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libskeleton_la_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/libskeleton_la-iostream_swig.lo `test -f '@srclib@/iostream_swig.cc' || echo '$(srcdir)/'`@srclib@/iostream_swig.cc
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libskeleton_la_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/libskeleton_la-iostream_sample.lo `test -f '@srclib@/iostream_sample.cc' || echo '$(srcdir)/'`@srclib@/iostream_sample.cc
 
 @srclib@/libskeleton_la-blitz_array_serialize_support.lo: @srclib@/blitz_array_serialize_support.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libskeleton_la_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/libskeleton_la-blitz_array_serialize_support.lo -MD -MP -MF @srclib@/$(DEPDIR)/libskeleton_la-blitz_array_serialize_support.Tpo -c -o @srclib@/libskeleton_la-blitz_array_serialize_support.lo `test -f '@srclib@/blitz_array_serialize_support.cc' || echo '$(srcdir)/'`@srclib@/blitz_array_serialize_support.cc
@@ -3021,7 +3022,7 @@ distclean: distclean-am
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-generic_object_map_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-generic_object_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-generic_object_sample_nb.Plo
-	-rm -f @srclib@/$(DEPDIR)/_bindings_la-iostream_swig_nb.Plo
+	-rm -f @srclib@/$(DEPDIR)/_bindings_la-iostream_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-multi_base_example_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-numpy_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-observer_example_nb.Plo
@@ -3043,7 +3044,7 @@ distclean: distclean-am
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-generic_object.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-generic_object_map.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-generic_object_sample.Plo
-	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-iostream_swig.Plo
+	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-iostream_sample.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-multi_base_example.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-observer.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-observer_example.Plo
@@ -3138,7 +3139,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-generic_object_map_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-generic_object_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-generic_object_sample_nb.Plo
-	-rm -f @srclib@/$(DEPDIR)/_bindings_la-iostream_swig_nb.Plo
+	-rm -f @srclib@/$(DEPDIR)/_bindings_la-iostream_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-multi_base_example_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-numpy_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-observer_example_nb.Plo
@@ -3160,7 +3161,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-generic_object.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-generic_object_map.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-generic_object_sample.Plo
-	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-iostream_swig.Plo
+	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-iostream_sample.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-multi_base_example.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-observer.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-observer_example.Plo
@@ -3323,6 +3324,9 @@ lint:
 # site-packages so it finds the install there first. Only do this if there is an install in the prefix: otherwise pip
 # would go on to find (and remove) one somewhere else on sys.path, e.g.
 # the python environment's own site-packages.
+# A normal install builds in python/build, which setuptools reuses: a file
+# deleted or renamed in the source (swig_shelve.py) would stay in build/lib
+# and be installed again, so remove it first.
 python-install:
 	if ls -d @prefix@/@pythondir@/skeleton-*.dist-info > /dev/null 2>&1; then \
 	  PYTHONPATH=@prefix@/@pythondir@ $(PYTHON) -m pip uninstall -y -q skeleton; \
@@ -3330,6 +3334,7 @@ python-install:
 	if test -n "$(PYTHON_EDITABLE_MODE)"; then \
 	  $(PYTHON) -m pip install --prefix=@prefix@ --ignore-installed --no-deps -e $(abs_top_srcdir)/@srcpython@; \
 	else \
+	  rm -rf $(srcdir)/@srcpython@/build; \
 	  $(PYTHON) -m pip install --prefix=@prefix@ --ignore-installed --no-deps $(srcdir)/@srcpython@; \
 	fi
 
@@ -3355,7 +3360,7 @@ python-check: script/setup_skeleton.sh
 # directory's "make check", and pytest empties it when it starts.
 @BUILD_PYTHON_BINDINGS_TRUE@python-check-build: all
 @BUILD_PYTHON_BINDINGS_TRUE@	rm -rf nb_pkg && $(MKDIR_P) nb_pkg/skeleton_cxx
-@BUILD_PYTHON_BINDINGS_TRUE@	for f in __init__.py all.py _nanobind_support.py py.typed; do \
+@BUILD_PYTHON_BINDINGS_TRUE@	for f in __init__.py _nanobind_support.py py.typed; do \
 @BUILD_PYTHON_BINDINGS_TRUE@	  ln -s $(abs_top_srcdir)/@cxxpythonrules@/$$f nb_pkg/skeleton_cxx/$$f; done
 @BUILD_PYTHON_BINDINGS_TRUE@	for m in _bindings _skeleton_downstream; do \
 @BUILD_PYTHON_BINDINGS_TRUE@	  ln -s $(abs_builddir)/.libs/$$m.so nb_pkg/skeleton_cxx/$$m.so; done

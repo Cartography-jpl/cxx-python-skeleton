@@ -1,8 +1,9 @@
-# Tests for the smaller rules (cxx_python_rules/nanobind; the SWIG
-# swig_rules/include before phase S6), using lib/cxx_python_rules_sample.h:
+# Tests for the smaller rules (cxx_python_rules/nanobind), using
+# lib/cxx_python_rules_sample.h:
 # std::optional, boost::rational, std::array, properties, pickle_init,
-# pickle_vector and a bound std::vector of values. Written under SWIG and
-# kept for nanobind; comments mark details that came from SWIG.
+# pickle_vector and a bound std::vector of values. First written for the
+# SWIG bindings, which it still agrees with except where a comment says
+# otherwise.
 import pickle
 
 import numpy as np
@@ -54,9 +55,8 @@ def test_optional_range():
 def test_rational():
     """boost::rational<int> returned from C++ and passed back in.
 
-    Under SWIG python couldn't construct a rational_int (swig_rational.i
-    was never built as a module), so the test only uses values returned
-    from C++. The nanobind bindings also bind the constructor,
+    The test mostly uses values returned from C++ (the SWIG bindings
+    couldn't construct a rational_int). The constructor is bound too,
     rational_int(numerator, denominator=1) (cxx_python_rules_nb.cc)."""
     t = CxxPythonRulesSample()
     h = t.half()
@@ -82,8 +82,8 @@ def test_boost_array():
     np.testing.assert_array_equal(t.position_, [0.0, 2.0, 4.0])
     assert t.sum_array(np.arange(6.0)[::2]) == 6
     assert t.first_element(np.arange(6.0)[1::2]) == 1
-    # Wrong length. SWIG gave ValueError from the typemap for const&,
-    # TypeError (no overload matched) for by value; either is accepted.
+    # Wrong length: a ValueError for const&, a TypeError (no overload
+    # matched) for by value; either is accepted.
     with pytest.raises((ValueError, TypeError)):
         t.sum_array([1, 2])
     with pytest.raises((ValueError, TypeError)):
@@ -120,8 +120,8 @@ class PythonWeight(CxxPythonRulesSample):
 
     def _v_weight(self, *args):
         # The python override replaces the C++ virtual under the name
-        # _v_<name> (from SWIG's %python_attribute_with_set_virtual; the
-        # nanobind trampoline keeps it).
+        # _v_<name> (the convention of the SWIG bindings, kept by the
+        # trampoline).
         if len(args) == 0:
             return self._w
         self._w = args[0]

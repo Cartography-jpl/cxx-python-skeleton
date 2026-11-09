@@ -1,4 +1,4 @@
-#include "iostream_swig.h"
+#include "iostream_sample.h"
 #include <istream>
 #include <ostream>
 
@@ -8,7 +8,7 @@ using namespace Skeleton;
 /// Write our data to the given ostream.
 //-----------------------------------------------------------------------
 
-void IostreamSwig::write(std::ostream& Os) const
+void IostreamSample::write(std::ostream& Os) const
 {
   Os << to_write;
 }
@@ -17,7 +17,7 @@ void IostreamSwig::write(std::ostream& Os) const
 /// Read data from the given istream.
 //-----------------------------------------------------------------------
 
-std::string IostreamSwig::read(std::istream& In)
+std::string IostreamSample::read(std::istream& In)
 {
   std::string res;
   for(int i = 0; i < word_to_read; ++i) {
@@ -34,7 +34,7 @@ std::string IostreamSwig::read(std::istream& In)
 /// Print description of class.
 //-----------------------------------------------------------------------
 
-void IostreamSwig::print(std::ostream& Os) const
+void IostreamSample::print(std::ostream& Os) const
 {
-  Os << "IostreamSwigTest";
+  Os << "IostreamSampleTest";
 }

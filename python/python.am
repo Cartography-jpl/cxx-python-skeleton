@@ -18,6 +18,9 @@ PYTHON_EDITABLE_MODE = @python_editable_mode_default@
 # site-packages so it finds the install there first. Only do this if there is an install in the prefix: otherwise pip
 # would go on to find (and remove) one somewhere else on sys.path, e.g.
 # the python environment's own site-packages.
+# A normal install builds in python/build, which setuptools reuses: a file
+# deleted or renamed in the source (swig_shelve.py) would stay in build/lib
+# and be installed again, so remove it first.
 python-install:
 	if ls -d @prefix@/@pythondir@/skeleton-*.dist-info > /dev/null 2>&1; then \
 	  PYTHONPATH=@prefix@/@pythondir@ $(PYTHON) -m pip uninstall -y -q skeleton; \
@@ -25,6 +28,7 @@ python-install:
 	if test -n "$(PYTHON_EDITABLE_MODE)"; then \
 	  $(PYTHON) -m pip install --prefix=@prefix@ --ignore-installed --no-deps -e $(abs_top_srcdir)/@srcpython@; \
 	else \
+	  rm -rf $(srcdir)/@srcpython@/build; \
 	  $(PYTHON) -m pip install --prefix=@prefix@ --ignore-installed --no-deps $(srcdir)/@srcpython@; \
 	fi
 
@@ -67,7 +71,7 @@ INSTALLCHECK_HOOK+= python-check
 if BUILD_PYTHON_BINDINGS
 python-check-build: all
 	rm -rf nb_pkg && $(MKDIR_P) nb_pkg/skeleton_cxx
-	for f in __init__.py all.py _nanobind_support.py py.typed; do \
+	for f in __init__.py _nanobind_support.py py.typed; do \
 	  ln -s $(abs_top_srcdir)/@cxxpythonrules@/$$f nb_pkg/skeleton_cxx/$$f; done
 	for m in _bindings _skeleton_downstream; do \
 	  ln -s $(abs_builddir)/.libs/$$m.so nb_pkg/skeleton_cxx/$$m.so; done

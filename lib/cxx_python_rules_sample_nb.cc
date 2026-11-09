@@ -71,7 +71,7 @@ void init_cxx_python_rules_sample(nb::module_& m)
         nb::overload_cast<const std::optional<int>&>(&S::optional_int),
         doc("optional_int"));
     // A std::array member: the setter takes anything numpy converts to
-    // 3 numbers (RuntimeError for the wrong size, as with SWIG).
+    // 3 numbers (RuntimeError for the wrong size).
     c.def_prop_rw(
         "position_", [](const S& self) { return self.position_; },
         [](S& self, nb::handle v) {

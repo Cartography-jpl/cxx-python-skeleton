@@ -98,7 +98,7 @@ with `pickle_serialization_dir` load with the directory they were made in,
 and `archive_base_directory_scope(dir)` (python) or `ArchiveBaseDirectory`
 (C++) sets it for a block of code. This replaced changing the process's
 current directory during a load in the C++ readers, which broke relative
-file access on every other thread. `read_shelve` (`swig_shelve.py`) still
+file access on every other thread. `read_shelve` (`cxx_shelve.py`) still
 changes to the shelve's directory while it reads as well, so code that
 opens files by relative name without the resolver (a python class's
 `__setstate__`, a C++ class not converted yet) keeps working; don't read
@@ -118,7 +118,7 @@ object through `nanobind/iostream.h`. An exception from the file object's
 stream explicitly after the C++ call, so a failed last write is raised too
 (see the comment at the top of `iostream.h`).
 
-The python package files (`__init__.py`, `all.py`, `_nanobind_support.py`,
+The python package files (`__init__.py`, `_nanobind_support.py`,
 `py.typed`) are installed next to the extension module.
 
 Writing a serialized class
@@ -282,3 +282,7 @@ Build
 Autotools: `cxx_python_rules.am` (C++ support code) and `nanobind/nanobind.am`
 (the extension module), with `config/m4/ac_nanobind.m4` in configure. See
 the comment at the top of `nanobind.am` for the variables to set.
+
+`config/m4/ax_pkg_swig.m4`, `ax_swig_enable_cxx.m4` and `ax_swig_python.m4` are
+unused here. They come with the shared `config/m4` subtree, and geocal uses
+them until its bindings are converted.

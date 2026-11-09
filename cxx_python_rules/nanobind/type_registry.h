@@ -12,8 +12,8 @@
 // This registry does both: for each bound class B it has a function from
 // GenericObject* to B* (a dynamic_cast, which handles virtual bases), and
 // a function from a python object of type B to shared_ptr<GenericObject>.
-// The shared_ptr caster (gc_shared_ptr.h) uses it. It is the nanobind
-// version of SwigTypeMapperBase.
+// The shared_ptr caster (gc_shared_ptr.h) uses it. It replaces
+// SwigTypeMapperBase of the SWIG bindings.
 //
 // The registry lives in a capsule in the builtins module, so every
 // extension module of the project that uses these types (e.g. a

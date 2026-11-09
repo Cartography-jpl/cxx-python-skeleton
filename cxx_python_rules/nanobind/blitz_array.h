@@ -1,7 +1,8 @@
 #pragma once
 // numpy <-> blitz::Array<T, N> for nanobind, through an mdspan view
 // (blitz_mdspan.h has the mdspan <-> Blitz half, which doesn't depend on
-// python). The behavior is that of the SWIG typemaps it replaced:
+// python). The behavior is that of the typemaps of the earlier SWIG
+// bindings, which it replaced:
 //
 // From python (argument, by value, const& or &):
 //  * a numpy array (or anything with the buffer/DLPack protocol) of

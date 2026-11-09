@@ -39,7 +39,6 @@ _bindings_la_LDFLAGS = -module -avoid-version -shared
 _bindings_la_LIBADD = libnanobind_core.la $(NB_LIBADD)
 
 pkgpythoncxx_PYTHON = @cxxpythonrules@/__init__.py
-pkgpythoncxx_PYTHON+= @cxxpythonrules@/all.py
 pkgpythoncxx_PYTHON+= @cxxpythonrules@/_nanobind_support.py
 pkgpythoncxx_DATA = @cxxpythonrules@/py.typed
 

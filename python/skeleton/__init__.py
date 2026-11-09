@@ -2,18 +2,18 @@
 # mkinit, see make update-init; mkinit keeps the rest of the file.
 
 # The C++ classes, from the nanobind extension module.
-from skeleton_cxx.all import *
+from skeleton_cxx import *
 
 # <AUTOGEN_INIT>
-from .dummy import (
-    dummy_func,
-)
-from .swig_shelve import (
+from .cxx_shelve import (
     SQLiteShelf,
     have_jsonpickle,
     read_shelve,
     shelve_time_after,
     write_shelve,
+)
+from .dummy import (
+    dummy_func,
 )
 
 __all__ = [
@@ -28,6 +28,6 @@ __all__ = [
 
 # The C++ classes too: mkinit's __all__ above lists only the python names,
 # so "from skeleton import *" would leave them out.
-import skeleton_cxx.all as _cxx_all
+import skeleton_cxx as _cxx
 
-__all__ += [n for n in dir(_cxx_all) if not n.startswith("_")]
+__all__ += [n for n in dir(_cxx) if not n.startswith("_")]

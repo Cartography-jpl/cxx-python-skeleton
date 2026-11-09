@@ -11,7 +11,7 @@
 //        })
 //
 // Input is unbuffered (one byte per read call), so after the C++ read the
-// python file position is just past what C++ consumed, as with SWIG.
+// python file position is just past what C++ consumed.
 // Output is buffered. Flush it explicitly at the end, as above: then an
 // error in the last write (e.g. a full disk) comes out of the call. The
 // destructor flushes too, but it can't throw, so there an error is only

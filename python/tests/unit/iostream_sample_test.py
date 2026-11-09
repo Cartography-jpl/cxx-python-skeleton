@@ -2,30 +2,30 @@ from io import BytesIO
 
 import pytest
 
-from skeleton import IostreamSwig
+from skeleton import IostreamSample
 
 
 def test_iostream_write():
     """Test writing to a python file handle like an iostream. This checks the
-    handling by swig of the mapping between the two."""
-    iostream_swig = IostreamSwig("hello world")
+    bindings' mapping between the two."""
+    iostream_sample = IostreamSample("hello world")
     fh = BytesIO()
     fh.write(b"start string ")
-    iostream_swig.write(fh)
+    iostream_sample.write(fh)
     fh.write(b" end string")
     assert fh.getvalue() == b"start string hello world end string"
 
 
 def test_iostream_read():
     """Test reading from a python file handle like an iostream. This checks the
-    handling by swig of the mapping between the two."""
-    iostream_swig = IostreamSwig("hello world", 2)
+    bindings' mapping between the two."""
+    iostream_sample = IostreamSample("hello world", 2)
     start_string = b"start string "
     content = b"hello world"
     end_string = b"end string"
     fh = BytesIO(start_string + content + b" " + end_string)
     fh.read(len(start_string))
-    assert iostream_swig.read(fh).encode("utf-8") == content
+    assert iostream_sample.read(fh).encode("utf-8") == content
     assert fh.tell() == len(start_string) + len(content + b" ")
     assert fh.read() == end_string
 
@@ -37,10 +37,10 @@ def test_iostream_read_to_eof():
     which could feed garbage bytes into the stream or leave the C++ side
     unable to see EOF at all. This reads a stream with no trailing
     content, so the last extraction has to read right up against EOF."""
-    iostream_swig = IostreamSwig("hello world", 2)
+    iostream_sample = IostreamSample("hello world", 2)
     content = b"hello world"
     fh = BytesIO(content)
-    assert iostream_swig.read(fh).encode("utf-8") == content
+    assert iostream_sample.read(fh).encode("utf-8") == content
     assert fh.read() == b""
 
 
@@ -57,29 +57,29 @@ class _FailingFile:
 def test_iostream_write_text_file(tmp_path):
     """A text-mode file wants str, not bytes: the TypeError from its write
     comes out of the C++ call (review 2026-11-07 third, section 3.1)."""
-    iostream_swig = IostreamSwig("hello world")
+    iostream_sample = IostreamSample("hello world")
     with open(tmp_path / "out.txt", "w") as fh:
         with pytest.raises(TypeError):
-            iostream_swig.write(fh)
+            iostream_sample.write(fh)
 
 
 def test_iostream_write_error():
-    iostream_swig = IostreamSwig("hello world")
+    iostream_sample = IostreamSample("hello world")
     with pytest.raises(OSError, match="disk full"):
-        iostream_swig.write(_FailingFile())
+        iostream_sample.write(_FailingFile())
 
 
 def test_iostream_read_error():
-    iostream_swig = IostreamSwig("hello world", 2)
+    iostream_sample = IostreamSample("hello world", 2)
     with pytest.raises(OSError, match="read failed"):
-        iostream_swig.read(_FailingFile())
+        iostream_sample.read(_FailingFile())
 
 
 def test_iostream_write_raw_file(tmp_path):
     """A raw file (buffering=0) returns the count it wrote."""
     content = "x" * 100_000
     with open(tmp_path / "out.bin", "wb", buffering=0) as fh:
-        IostreamSwig(content).write(fh)
+        IostreamSample(content).write(fh)
     assert (tmp_path / "out.bin").read_bytes() == content.encode()
 
 
@@ -93,7 +93,7 @@ class _ShortWriteFile(BytesIO):
 def test_iostream_write_short_writes():
     content = "".join(chr(ord("a") + i % 26) for i in range(10_000))
     fh = _ShortWriteFile()
-    IostreamSwig(content).write(fh)
+    IostreamSample(content).write(fh)
     assert fh.getvalue() == content.encode()
 
 
@@ -105,4 +105,4 @@ class _ZeroWriteFile:
 def test_iostream_write_nothing_written():
     """A write that writes nothing raises instead of looping forever."""
     with pytest.raises(RuntimeError, match="wrote 0 of"):
-        IostreamSwig("hello world").write(_ZeroWriteFile())
+        IostreamSample("hello world").write(_ZeroWriteFile())
