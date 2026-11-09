@@ -23,7 +23,7 @@
     SKELETON_GENERIC_BASE(Observer##NAME);                                     \
     std::string p = "empty";                                                   \
     ar& SKELETON_NVP2("placeholder", p);                                       \
-    boost::serialization::split_member(ar, *this, version);                    \
+    SKELETON_SPLIT_SAVE_LOAD(ar, version);                                     \
   }                                                                            \
   template<>                                                                   \
   template<class Archive>                                                      \
@@ -41,7 +41,7 @@
   void Observable##NAME::serialize(Archive& ar, const unsigned int version)    \
   {                                                                            \
     SKELETON_GENERIC_BASE(Observable##NAME);                                   \
-    boost::serialization::split_member(ar, *this, version);                    \
+    SKELETON_SPLIT_SAVE_LOAD(ar, version);                                     \
   }                                                                            \
   template<>                                                                   \
   template<class Archive>                                                      \

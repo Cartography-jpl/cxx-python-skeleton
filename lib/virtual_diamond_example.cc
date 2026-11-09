@@ -7,7 +7,7 @@ using namespace Skeleton;
 template<class Archive>
 void NestedLike::serialize(Archive& ar, const unsigned int)
 {
-  ar& BOOST_SERIALIZATION_BASE_OBJECT_NVP(WithParameterLike);
+  ar& SKELETON_BASE_OBJECT_NVP(WithParameterLike);
 }
 
 template<class Archive> void RootLike::serialize(Archive&, const unsigned int)
@@ -18,8 +18,8 @@ template<class Archive> void RootLike::serialize(Archive&, const unsigned int)
 template<class Archive> void Diamond::serialize(Archive& ar, const unsigned int)
 {
   SKELETON_GENERIC_BASE(Diamond);
-  ar& BOOST_SERIALIZATION_BASE_OBJECT_NVP(RootLike) &
-      BOOST_SERIALIZATION_BASE_OBJECT_NVP(NestedLike) & SKELETON_NVP_(name) &
+  ar& SKELETON_BASE_OBJECT_NVP(RootLike) &
+      SKELETON_BASE_OBJECT_NVP(NestedLike) & SKELETON_NVP_(name) &
       SKELETON_NVP2("parameter", p_);
 }
 

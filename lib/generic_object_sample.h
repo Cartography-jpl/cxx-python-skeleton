@@ -21,9 +21,7 @@ public:
   void v(int V) { v_ = V; }
 private:
   int v_ = 0;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 
 class GenericObjectB : public Printable<GenericObjectB> {
@@ -37,9 +35,7 @@ public:
 private:
   std::shared_ptr<GenericObjectA> a_;
   GenericObjectB() = default;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 
 class GenericObjectB2 : public Printable<GenericObjectB2> {
@@ -51,9 +47,7 @@ public:
 private:
   GenericObjectA a_;
   GenericObjectB2() = default;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 
 class GenericObjectC : public Printable<GenericObjectC> {
@@ -65,9 +59,7 @@ public:
 private:
   std::weak_ptr<GenericObjectA> a_;
   GenericObjectC() = default;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 
 //-----------------------------------------------------------------------

@@ -5,6 +5,7 @@
 #include "weak_ptr_serialize_support.h"
 #ifdef SKELETON_HAVE_BOOST_SERIALIZATION
 #include <boost/serialization/access.hpp>
+#include <boost/serialization/base_object.hpp>
 #include <boost/serialization/nvp.hpp>
 #include "serialize_shared_ptr.h"
 #include <boost/serialization/optional.hpp>
@@ -23,6 +24,12 @@
 #define SKELETON_NVP_(x)                                                       \
   boost::serialization::make_nvp(BOOST_PP_STRINGIZE(x), x##_)
 #define SKELETON_NVP2(x, y) boost::serialization::make_nvp(x, y)
+// Write or read the base class BASE (by name, as the XML element).
+#define SKELETON_BASE_OBJECT_NVP(BASE) BOOST_SERIALIZATION_BASE_OBJECT_NVP(BASE)
+// In serialize(): go on to save() and load() (class declared with
+// SKELETON_SERIALIZABLE_WITH_SPLIT).
+#define SKELETON_SPLIT_SAVE_LOAD(ar, version)                                  \
+  boost::serialization::split_member(ar, *this, version)
 #define SKELETON_IMPLEMENT(NAME)                                               \
   BOOST_CLASS_EXPORT_IMPLEMENT(Skeleton::NAME);                                \
   template void NAME::serialize(boost::archive::polymorphic_oarchive& ar,      \

@@ -19,9 +19,7 @@ class NestedLike : public virtual WithParameterLike {
 public:
   virtual std::string nested_name() const { return "NestedLike"; }
 private:
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 
 /****************************************************************/ /**
@@ -35,9 +33,7 @@ class RootLike : public virtual GenericObject {
 public:
   virtual std::string root_name() const = 0;
 private:
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 
 /****************************************************************/ /**
@@ -72,9 +68,7 @@ private:
   Diamond() = default;
   std::string name_;
   blitz::Array<double, 1> p_;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 
 /****************************************************************/ /**

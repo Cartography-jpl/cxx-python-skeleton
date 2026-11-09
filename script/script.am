@@ -4,3 +4,4 @@ EXTRA_DIST+= @srcscript@/api_snapshot.py
 EXTRA_DIST+= @srcscript@/lsan.supp @srcscript@/ubsan.supp
 EXTRA_DIST+= @srcscript@/check_all.sh
 EXTRA_DIST+= @srcscript@/samples.py
+EXTRA_DIST+= @srcscript@/check_engine_names.py @srcscript@/serialize_macros.py

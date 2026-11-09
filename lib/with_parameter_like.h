@@ -24,9 +24,7 @@ public:
 
   double parameter_sum() const { return blitz::sum(parameter()); }
 private:
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 }
 

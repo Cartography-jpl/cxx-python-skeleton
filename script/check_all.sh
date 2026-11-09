@@ -6,8 +6,9 @@
 # For each DIR: build, "make check" (both failing on any compiler warning),
 # "make golden-check". Then, once, in the first DIR: "make format-check" and
 # "make lint" (make lint reads the compile commands of a gcc build, so put
-# a gcc build first); and "script/samples.py --check" (the .sample files
-# match their live files). Prints a summary table, and exits non-zero if anything
+# a gcc build first); "script/samples.py --check" (the .sample files
+# match their live files); and "script/check_engine_names.py" (class code
+# doesn't name Boost.Serialization). Prints a summary table, and exits non-zero if anything
 # failed. Logs are in each DIR, check_all_<step>.log. The warning check
 # only sees what is compiled in this run: for a full check, start from a
 # clean build ("make clean" first).
@@ -15,6 +16,12 @@
 # DIR@MANIFEST runs make in DIR through "pixi run --manifest-path MANIFEST"
 # (for build directories that each have their own pixi environment); a
 # plain DIR runs make in the current environment.
+#
+# build-gcc14 is the minimums build (gcc 14, Boost 1.84, python 3.13) and
+# build-newest is the canary (newest gcc and Boost from conda-forge, unpinned
+# except python): a failure in the canary is a finding to look at and record
+# (the compiler, Boost, Blitz or nanobind may have changed), not a broken
+# tree. Update its environment (pixi update) before each run.
 set -u
 jobs=16
 if [ "${1:-}" = "-j" ]; then
@@ -22,7 +29,7 @@ if [ "${1:-}" = "-j" ]; then
   shift 2
 fi
 if [ $# -eq 0 ]; then
-  sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
   exit 2
 fi
 
@@ -95,6 +102,16 @@ else
   status=1
 fi
 summary+=("$(printf '%-40s %-14s %s' "(source)" samples "$result")")
+
+# Class code names the serialization engine only through the macros.
+log="$dir/check_all_engine_names.log"
+if python3 "$srcdir/script/check_engine_names.py" > "$log" 2>&1; then
+  result=ok
+else
+  result="FAILED (see $log)"
+  status=1
+fi
+summary+=("$(printf '%-40s %-14s %s' "(source)" engine_names "$result")")
 
 echo
 printf '%-40s %-14s %s\n' "build directory" "step" "result"

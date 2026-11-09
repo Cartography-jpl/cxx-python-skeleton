@@ -32,9 +32,7 @@ public:
   virtual double focal_length() const = 0;
   virtual void print(std::ostream& Os) const = 0;
 private:
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 
 /****************************************************************/ /**
@@ -73,9 +71,7 @@ private:
   SimpleCameraLike() = default;
   double focal_length_ = 0;
   int number_band_ = 0;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 
 /****************************************************************/ /**

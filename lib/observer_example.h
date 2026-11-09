@@ -44,9 +44,7 @@ public:
   }
 private:
   double value_ = 0;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 }
 
@@ -117,12 +115,7 @@ private:
   int add_count_ = 0;
   int remove_count_ = 0;
   double last_value_ = 0;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
-  template<class Archive>
-  void save(Archive& ar, const unsigned int version) const;
-  template<class Archive> void load(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE_WITH_SPLIT();
 };
 
 /****************************************************************/ /**
@@ -168,12 +161,7 @@ private:
   std::shared_ptr<ObservableExample> observed_;
   mutable double cached_ = 0;
   mutable int recompute_count_ = 0;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
-  template<class Archive>
-  void save(Archive& ar, const unsigned int version) const;
-  template<class Archive> void load(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE_WITH_SPLIT();
 };
 }
 

@@ -15,7 +15,7 @@ void CacheInvalidatedObserver::serialize(Archive& ar,
   SKELETON_GENERIC_BASE(CacheInvalidatedObserver);
   std::string p = "empty";
   ar& SKELETON_NVP2("placeholder", p);
-  boost::serialization::split_member(ar, *this, version);
+  SKELETON_SPLIT_SAVE_LOAD(ar, version);
 }
 
 template<class Archive>

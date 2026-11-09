@@ -1,5 +1,8 @@
 # Serialization options (and whether cereal is a good choice)
 
+> **2026-11-09:** the decision to stay on Boost.Serialization and Blitz, and what would reopen it, are now in
+> `cxx_python_rules/README.md` ("Why Boost.Serialization and Blitz"). Read the discussion below as history.
+
 Status: **analysis only, no code changes.** Based on reading `swig_rules/lib/{serialize_shared_ptr.h,
 weak_ptr_serialize_support.h, serialization_context.*, serialize_function.*}`, `swig_rules/include/{swig_pickle.i,
 director_serialization.i}`, and `lib/*.cc` `serialize()` methods. Facts about cereal/Bitsery/etc. are from my knowledge of

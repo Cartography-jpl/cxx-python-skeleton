@@ -71,6 +71,15 @@ library.
 available as `CXX_PYTHON_RULES_NAMESPACE::md`, and `lib/blitz_mdspan.h` has
 views between `blitz::Array` and mdspan, the C++ half of the numpy bridge
 in `nanobind/blitz_array.h`.
+
+The interface rule: Blitz inside, `mdspan` at interfaces. A new or changed
+function that takes or fills a buffer (a pointer plus sizes, or a Blitz
+array used only as a buffer) takes an `mdspan`; the skeleton's
+`lib/raster_sample.{h,cc}` is the model. A function whose argument takes
+part in Blitz arithmetic, and anything bound to python as a numpy array,
+keeps `blitz::Array`. Existing signatures change only when they are being
+changed anyway.
+
 Serialization (boost) gives pickling; `lib/serialize_support.h.sample` is
 the pattern for the library's own support header.
 
@@ -112,11 +121,99 @@ stream explicitly after the C++ call, so a failed last write is raised too
 The python package files (`__init__.py`, `all.py`, `_nanobind_support.py`,
 `py.typed`) are installed next to the extension module.
 
+Writing a serialized class
+--------------------------
+Class code doesn't name Boost: the project's macros do (`generic_object.h`
+for headers, `serialize_support.h` for `.cc` files; the skeleton's are
+`SKELETON_*`, `script/check_engine_names.py` fails the checks if class
+code names `boost::serialization` directly). So a change of engine, or of
+how `serialize()` bodies are written, is a change to the macro layer. In
+the header, in the private part, one line says how the class is
+serialized; in the `.cc` file, inside `#ifdef <PREFIX>_HAVE_BOOST_SERIALIZATION`,
+the body writes the members, and `SKELETON_IMPLEMENT` instantiates it for the
+polymorphic archives. `SKELETON_GENERIC_BASE(NAME)` registers the cast to
+`GenericObject` and `SKELETON_NVP_(x)` writes the member `x_` as an XML
+element named `x`; `SKELETON_BASE_OBJECT_NVP(BASE)` writes a base class.
+Three shapes, with an example of each in the skeleton's `lib/`:
+
+* One `serialize()` (`GenericObjectA` in `generic_object_sample.{h,cc}`):
+
+      // header
+      SKELETON_SERIALIZABLE();
+      // .cc
+      template<class Archive>
+      void GenericObjectA::serialize(Archive& ar, const unsigned int)
+      {
+        SKELETON_GENERIC_BASE(GenericObjectA);
+        ar& SKELETON_NVP_(v);
+      }
+      SKELETON_IMPLEMENT(GenericObjectA);
+
+* Separate `save()` and `load()` (`FileReferenceSample`, which opens a file in
+  `load()`): `SKELETON_SERIALIZABLE_SPLIT();` in the header, `save()` (const)
+  and `load()` in the `.cc` file, `SKELETON_SPLIT_IMPLEMENT(NAME)` at the end.
+
+* A `serialize()` that writes something and then goes on to `save()` and
+  `load()` (`ObserverExample` in `observer_example.{h,cc}`):
+  `SKELETON_SERIALIZABLE_WITH_SPLIT();` in the header, and the body of
+  `serialize()` ends with `SKELETON_SPLIT_SAVE_LOAD(ar, version);`.
+
+Each of the header macros ends without a semicolon (write `;` after it) and
+doesn't change the access level. Without Boost.Serialization they expand to
+nothing. `script/serialize_macros.py --prefix PREFIX PATH...` converts
+existing classes (it leaves what it doesn't recognize alone, and lists it).
+
 Archives are trusted input
 --------------------------
 Archives and shelves can hold pickles (python subclass objects, python
 objects in a shelve), and Boost.Serialization doesn't validate what it
 reads, so loading one can run arbitrary code. Load only files you trust.
+
+Why Boost.Serialization and Blitz
+---------------------------------
+Both were reviewed again on 2026-11-09, with measurements, and kept.
+Reopen either question only for one of the causes listed here, so it
+isn't argued again from nothing.
+
+Serialization. What it has to do: graphs of `shared_ptr` with runtime
+polymorphism; shared identity within one archive and none across
+archives; a format chosen at run time (XML, binary, gzip) through the
+polymorphic archives, so each `serialize()` is instantiated once; the
+`weak_ptr` rule (keep it only if its target is in the archive, two
+passes); the python pickle bridge and python subclasses inside the same
+archive; private constructors (`friend`); Blitz arrays; class versions.
+Nothing else does all of that without a rewrite of the framework and a
+break of every archive written so far (cereal has no polymorphic archives
+and no hook into how a `shared_ptr` is loaded). Archives are trusted input
+(see above); a report such as CVE-2026-11460 (input validation, acknowledged,
+no fix) is the kind of reason to keep saying so, not to change library.
+What would reopen the question:
+- Boost dropping or breaking the library with no fix in a release.
+- The fork in `cxx_python_rules/lib/serialize_shared_ptr.h` failing on a new Boost in a way
+  a small change can't repair.
+- A real need for a format Boost can't write.
+The exit: vendor the library (the Boost license allows it), or convert
+the XML files of the last year with a script.
+
+Reflection. When gcc 16 can be the minimum, a simple class can let
+reflection write the member list (`claude_notes/reflection_serialize_probe.cc`
+in the skeleton, a `serialize()` generated from the members that writes and
+reads a Boost XML archive). A class qualifies when the members in
+declaration order are exactly what `serialize` writes today, with the
+`*_NVP_` names; no version checks; no split save/load. With the macros of
+"Writing a serialized class" this is a change to the macro layer plus
+deleting bodies, checked by the golden archives. Not scheduled.
+
+Blitz. It stays: about 8,600 uses in geocal and framework, framework's
+automatic differentiation on Blitz arrays, `.reference()` (arrays sharing
+a memory block, which is how the numpy bridge works), and Fortran
+(column-major) storage. It is frozen and builds clean with gcc 16 in C++26
+mode. What would reopen the question:
+- A compiler break that a patch in the conda package can't absorb.
+- Arrays needing more than 2^31 elements along one dimension.
+- A need for GPU or explicit SIMD.
+- The standard gaining an owning array with arithmetic.
+If it is reopened: prototype framework's `ArrayAd` first.
 
 Threads
 -------

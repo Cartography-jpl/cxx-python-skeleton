@@ -6,11 +6,8 @@
 #include <memory>
 #include <string>
 
-namespace boost::serialization {
-class access;
-}
-
 #ifdef SKELETON_HAVE_BOOST_SERIALIZATION
+#include <boost/serialization/access.hpp>
 #include <boost/serialization/export.hpp>
 #include <boost/serialization/tracking.hpp>
 #include <boost/serialization/split_member.hpp>
@@ -19,15 +16,43 @@ class access;
 #define SKELETON_EXPORT_KEY2(NAME, KEY)                                        \
   BOOST_CLASS_EXPORT_KEY2(Skeleton::NAME, KEY)
 #define SKELETON_SPLIT_MEMBER() BOOST_SERIALIZATION_SPLIT_MEMBER()
+// In the declaration of a class that is serialized, in the private part
+// (class code doesn't name Boost; these macros are the one place that
+// does). Use as SKELETON_SERIALIZABLE(); The three shapes:
+// - plain: one serialize() for saving and loading;
+// - SPLIT: separate save() (const) and load(), no serialize();
+// - WITH_SPLIT: a serialize() that writes something and then calls
+//   SKELETON_SPLIT_SAVE_LOAD(ar, version) to go on to save() and load().
+// Without Boost.Serialization they expand to nothing.
+#define SKELETON_SERIALIZABLE()                                                \
+  friend class boost::serialization::access;                                   \
+  template<class Archive>                                                      \
+  void serialize(Archive& ar, const unsigned int version)
+#define SKELETON_SERIALIZABLE_SPLIT()                                          \
+  friend class boost::serialization::access;                                   \
+  template<class Archive>                                                      \
+  void save(Archive& ar, const unsigned int version) const;                    \
+  template<class Archive> void load(Archive& ar, const unsigned int version);  \
+  SKELETON_SPLIT_MEMBER()
+#define SKELETON_SERIALIZABLE_WITH_SPLIT()                                     \
+  friend class boost::serialization::access;                                   \
+  template<class Archive>                                                      \
+  void serialize(Archive& ar, const unsigned int version);                     \
+  template<class Archive>                                                      \
+  void save(Archive& ar, const unsigned int version) const;                    \
+  template<class Archive> void load(Archive& ar, const unsigned int version)
 #define SKELETON_DONT_TRACK(NAME)                                              \
   BOOST_CLASS_TRACKING(Skeleton::NAME, boost::serialization::track_never)
 #define SKELETON_CLASS_VERSION(NAME, N) BOOST_CLASS_VERSION(Skeleton::NAME, N)
 #else
-#define SKELETON_EXPORT_KEY(NAME)       /* Noop */
-#define SKELETON_EXPORT_KEY2(NAME, KEY) /* Noop */
-#define SKELETON_SPLIT_MEMBER()         /* Noop */
-#define SKELETON_DONT_TRACK(NAME)       /* Noop */
-#define SKELETON_CLASS_VERSION(NAME, N) /* Noop */
+#define SKELETON_EXPORT_KEY(NAME)          /* Noop */
+#define SKELETON_EXPORT_KEY2(NAME, KEY)    /* Noop */
+#define SKELETON_SPLIT_MEMBER()            /* Noop */
+#define SKELETON_SERIALIZABLE()            /* Noop */
+#define SKELETON_SERIALIZABLE_SPLIT()      /* Noop */
+#define SKELETON_SERIALIZABLE_WITH_SPLIT() /* Noop */
+#define SKELETON_DONT_TRACK(NAME)          /* Noop */
+#define SKELETON_CLASS_VERSION(NAME, N)    /* Noop */
 #endif
 
 namespace Skeleton {
@@ -67,9 +92,7 @@ protected:
   GenericObject(const GenericObject&) = default;
   GenericObject& operator=(const GenericObject&) = default;
 private:
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 
 }

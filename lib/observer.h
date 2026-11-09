@@ -86,12 +86,7 @@ private:
   // exactly the same lifetime as the containing object.
   std::shared_ptr<Observer> this_obj;
   friend class Observable<T>;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
-  template<class Archive>
-  void save(Archive& ar, const unsigned int version) const;
-  template<class Archive> void load(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE_WITH_SPLIT();
 };
 
 /****************************************************************/ /**
@@ -137,12 +132,7 @@ protected:
   // Shared ptr that we can use to get weak_ptr to. This object has
   // exactly the same lifetime as the containing object.
   std::shared_ptr<CacheInvalidatedObserver> this_obj_;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
-  template<class Archive>
-  void save(Archive& ar, const unsigned int version) const;
-  template<class Archive> void load(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE_WITH_SPLIT();
 };
 
 /****************************************************************/ /**
@@ -372,12 +362,7 @@ protected:
     merge_loaded(olist, Loaded_olist);
     merge_loaded(colist, Loaded_colist);
   }
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
-  template<class Archive>
-  void save(Archive& ar, const unsigned int version) const;
-  template<class Archive> void load(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE_WITH_SPLIT();
 private:
   // Only T derives from Observable<T> (T is the observed class, which
   // passes itself to notify_update_do).

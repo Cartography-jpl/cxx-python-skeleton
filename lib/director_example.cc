@@ -22,7 +22,7 @@ void DirectorExample::serialize(Archive& ar, const unsigned int)
 template<class Archive>
 void DirectorExampleNested::serialize(Archive& ar, const unsigned int)
 {
-  ar& BOOST_SERIALIZATION_BASE_OBJECT_NVP(DirectorExample) & SKELETON_NVP_(obj);
+  ar& SKELETON_BASE_OBJECT_NVP(DirectorExample) & SKELETON_NVP_(obj);
 }
 
 template<class Archive>

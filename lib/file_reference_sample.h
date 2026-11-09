@@ -45,11 +45,7 @@ private:
   std::string fname_;
   std::string contents_;
   FileReferenceSample() = default;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void save(Archive& ar, const unsigned int version) const;
-  template<class Archive> void load(Archive& ar, const unsigned int version);
-  SKELETON_SPLIT_MEMBER();
+  SKELETON_SERIALIZABLE_SPLIT();
 };
 
 }

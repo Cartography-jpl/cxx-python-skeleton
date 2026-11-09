@@ -33,7 +33,9 @@ C++20 (now C++23), Boost → std, `std::shared_ptr`, and replacing SWIG with nan
 - A fresh review on 2026-11-09 (`claude_notes/code_review_2026-11-09_fresh_look.md`) confirmed keeping
   Boost.Serialization and Blitz. Its plan, `claude_notes/serialization_blitz_plan.md` (phases E0–E9: builds at the
   minimum and the newest toolchain, macros that keep Boost's name out of class code, the decisions written down,
-  `std::stacktrace` with a fallback, the last SWIG names), is proposed and not started; decisions D19–D30 are open.
+  `std::stacktrace` with a fallback, the last SWIG names), is being executed (2026-11-09, maintainer: "execute the plan",
+  committing as it goes for this plan only, for the maintainer to review as a block; decisions D19–D30 taken as the plan
+  recommends); progress log at its end. E5 (the Blitz package) is in another repository and is not done here.
 - The sqlite shelve (`SQLiteShelf`, `file:key` names) is deprecated (2026-11-09) and gives a `FutureWarning`; use
   `.xml` or `.bin`. Don't fix it and don't add uses. The build stays on autotools (maintainer, 2026-11-09); `python/setup.py` was
   replaced by `[project]` in `python/pyproject.toml` the same day.
@@ -136,7 +138,11 @@ configure/build/run tests against, e.g. (from inside it):
 It's fine to modify this environment's `pixi.toml`/add packages to it as needed to get a build working — it's
 disposable scratch space, not something to be precious about.
 
-Other scratch builds next to it (frenchpeas names): `build-gcc14` (own pixi environment), `build-noserial`
+Other scratch builds next to it (frenchpeas names): `build-gcc14` (own pixi environment; the minimums build: gcc 14,
+Boost 1.84, python 3.13), `build-newest` (own pixi environment; the canary: gcc 16, the newest Boost, nanobind and numpy
+from conda-forge, python pinned to 3.14 because the conda-forge python 3.15 has no libpython and `ax_python_devel.m4`
+wants to link it; run `pixi update` before each use, since its point is to move; a failure there is a finding to look at
+and record, not a broken tree), `build-noserial`
 (`--without-boost-serialization`), `build-asan` (`--enable-sanitizers`, in the `build-rpath` environment),
 `build-clang` (clang 22 with conda gcc's libstdc++; configured by its `configure_clang.sh`), `build-cmake`. Run
 the checks over several with e.g. `script/check_all.sh build@build/pixi.toml build-gcc14@build-gcc14/pixi.toml`;
@@ -218,6 +224,11 @@ instead of going through the top-level autotools build.
   `BOOST_CHECK_EQUAL` it needs extra parentheses, `(m[i, j])`, since the comma splits the macro arguments.
 - `lib/raster_sample.{h,cc}` is the sample for replacing a raw pointer plus sizes with an `mdspan` (geocal's
   `RasterImage::read_ptr` and `CalcRaster` patterns).
+- Class code doesn't name Boost: the `SKELETON_SERIALIZABLE*`, `SKELETON_BASE_OBJECT_NVP` and
+  `SKELETON_SPLIT_SAVE_LOAD` macros do (README "Writing a serialized class"); `script/check_engine_names.py` (in
+  `check_all.sh`) fails when class code names `boost::serialization`. Why Boost.Serialization and Blitz stay, and what
+  would reopen that: `cxx_python_rules/README.md`, "Why Boost.Serialization and Blitz". Interface rule: Blitz inside,
+  `mdspan` for buffers at interfaces (same README, array section).
 - Pickling uses boost serialization (`cxx_python_rules_nb::pickle_serialization`, `__reduce__`); see
   `lib/skeleton_serialize_support.h` and the `*.sample` files under `cxx_python_rules/lib/`.
 - Serialization functions (`serialize_function.h`): `_binary` is the binary format, `_generic` returns a

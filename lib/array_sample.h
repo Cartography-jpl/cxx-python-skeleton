@@ -82,9 +82,7 @@ private:
   std::array<std::array<double, 3>, 2> matrix_;
   std::optional<int> count_;
   std::optional<double> scale_;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 
 /****************************************************************/ /**

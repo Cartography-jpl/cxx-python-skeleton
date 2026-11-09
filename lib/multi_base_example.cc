@@ -20,15 +20,15 @@ template<class Archive>
 void CameraLike::serialize(Archive& ar, const unsigned int)
 {
   SKELETON_GENERIC_BASE(CameraLike);
-  ar& BOOST_SERIALIZATION_BASE_OBJECT_NVP(ObservableCameraLike) &
-      BOOST_SERIALIZATION_BASE_OBJECT_NVP(WithParameterLike);
+  ar& SKELETON_BASE_OBJECT_NVP(ObservableCameraLike) &
+      SKELETON_BASE_OBJECT_NVP(WithParameterLike);
 }
 
 template<class Archive>
 void SimpleCameraLike::serialize(Archive& ar, const unsigned int)
 {
-  ar& BOOST_SERIALIZATION_BASE_OBJECT_NVP(CameraLike) &
-      SKELETON_NVP_(focal_length) & SKELETON_NVP_(number_band);
+  ar& SKELETON_BASE_OBJECT_NVP(CameraLike) & SKELETON_NVP_(focal_length) &
+      SKELETON_NVP_(number_band);
 }
 
 SKELETON_IMPLEMENT(CameraLike);

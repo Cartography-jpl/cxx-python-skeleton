@@ -9,18 +9,18 @@ SKELETON_OBSERVER_SERIALIZE(ObservableExample);
 template<class Archive>
 void ObservableExample::serialize(Archive& ar, const unsigned int)
 {
-  ar& BOOST_SERIALIZATION_BASE_OBJECT_NVP(ObservableObservableExample);
+  ar& SKELETON_BASE_OBJECT_NVP(ObservableObservableExample);
   ar& SKELETON_NVP_(value);
 }
 
 template<class Archive>
 void ObserverExample::serialize(Archive& ar, const unsigned int version)
 {
-  ar& BOOST_SERIALIZATION_BASE_OBJECT_NVP(ObserverObservableExample);
+  ar& SKELETON_BASE_OBJECT_NVP(ObserverObservableExample);
   ar& SKELETON_NVP_(name) & SKELETON_NVP_(observed) &
       SKELETON_NVP_(notify_count) & SKELETON_NVP_(add_count) &
       SKELETON_NVP_(remove_count) & SKELETON_NVP_(last_value);
-  boost::serialization::split_member(ar, *this, version);
+  SKELETON_SPLIT_SAVE_LOAD(ar, version);
 }
 
 template<class Archive>
@@ -48,9 +48,9 @@ template<class Archive> void ObserverExample::load(Archive&, const unsigned int)
 template<class Archive>
 void CacheExample::serialize(Archive& ar, const unsigned int version)
 {
-  ar& BOOST_SERIALIZATION_BASE_OBJECT_NVP(CacheInvalidatedObserver);
+  ar& SKELETON_BASE_OBJECT_NVP(CacheInvalidatedObserver);
   ar& SKELETON_NVP_(observed);
-  boost::serialization::split_member(ar, *this, version);
+  SKELETON_SPLIT_SAVE_LOAD(ar, version);
 }
 
 template<class Archive>

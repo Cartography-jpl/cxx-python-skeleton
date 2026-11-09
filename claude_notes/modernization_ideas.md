@@ -1,5 +1,8 @@
 # Modernization ideas for the skeleton C++ library
 
+> **2026-11-09:** the decision to stay on Boost.Serialization and Blitz, and what would reopen it, are now in
+> `cxx_python_rules/README.md` ("Why Boost.Serialization and Blitz"). Read the discussion below as history.
+
 Status: **ideas only, no code changes.** Section 10 adds what the two real consumers (geocal and framework) change about
 the conclusions below; where it contradicts an earlier section, section 10 wins. **Section 11 (2026-10-23) records what
 the geocal planning and the nanobind probes changed, and `implementation_plan.md` is now the plan of record; where they

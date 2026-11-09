@@ -1,8 +1,9 @@
 # Plan: keep Boost.Serialization and Blitz and reduce the exposure to them; `std::stacktrace`; the last SWIG names
 
 **Date:** 2026-11-09
-**Status:** Proposed. No code work until the maintainer says so. Decisions D19 to D30 below are open; each has a
-recommendation. Extended the same day (maintainer): E7, the switch to `std::stacktrace` with a fallback for
+**Status:** In progress (2026-11-09). The maintainer said to execute the plan, so decisions D19 to D30 are taken as
+recommended (D26 is decided in E7 step 6); work is committed phase by phase on `modernize`, for this plan only.
+Decisions D19 to D30 below have each a recommendation. Extended the same day (maintainer): E7, the switch to `std::stacktrace` with a fallback for
 platforms that don't have it (macOS), and E8, removing the remaining SWIG names. The file keeps its name.
 **Input:** `claude_notes/code_review_2026-11-09_fresh_look.md` §9 ("the review").
 **Goal:** when every step is done,
@@ -447,12 +448,12 @@ framework's. "Decision" rows are for copying as decisions; the others are work.
 |---|---|---|
 | Plan written | done | 2026-11-09. Scratch runs in "What was checked while planning". A row pointing here added to `implementation_plan.md` §0 "Notes for geocal"; a line in CLAUDE.md |
 | Decisions D19 to D30 | open | D25 to D30 added 2026-11-09 with E7 and E8 |
-| E0 baseline | | |
-| E1 oldest and newest builds | | |
-| E2 macro layer | | |
-| E3 guard | | |
-| E4 decisions written down | | |
-| E5 Blitz package (other repository) | | |
+| E0 baseline | done | 2026-11-09. `check_all.sh` over `build`, `build-gcc14`, `build-noserial`, `build-asan`, `build-clang`: all ok, 0 warnings, 247 passed and 1 xfailed, golden, format, lint, samples ok (build area `baseline/check_all_e0.txt`). `baseline/api_e0.txt` is the API snapshot. Stacktraces from python (through a python subclass override) saved as `baseline/stacktrace_e0_python_build.txt` and `_build-clang.txt`; the C++-only baseline was not saved separately (the python one has the C++ frames and `skeleton_exception_test` checks the shape) |
+| E1 oldest and newest builds | done | 2026-11-09. **Oldest:** `build-gcc14` pinned to `libboost-devel = "1.84.*"`; it solves with python 3.13.15 and gcc 14; clean build, 247 passed, golden ok, 0 warnings. **Newest:** `build-newest` (gcc 16.2, Boost 1.92, nanobind 3.1.0, numpy 2.5.4): `compilers` can't be combined with gcc 16, so the pixi file uses `gxx_linux-64 = "16.*"` and `gcc_linux-64 = "16.*"`. 0 warnings, 247 passed, golden ok. nanobind 3.1.0 compiles with gcc 16 (the canary question of the plan: yes). **Finding 1:** conda-forge python 3.15.2 has no `libpython3.15`, and `config/m4/ax_python_devel.m4` ("consistency of all components") links it, so `configure` stops; the canary is pinned to python 3.14 for now. An extension module needn't link libpython, so the check wants relaxing in the shared `config/m4` (not done: it is a shared subtree and geocal uses it). **Finding 2:** `-std=c++26` on gcc 16.2 (CXX overridden): builds with 0 warnings, 247 passed. The lint step fails in `build-gcc14` and `build-newest` only because their environments have no clang headers (lint runs in the first directory, which is `build`). `check_all.sh` usage and CLAUDE.md say what the two builds are |
+| E2 macro layer | done | 2026-11-09. `SKELETON_SERIALIZABLE()`, `_SPLIT()`, `_WITH_SPLIT()` in `lib/generic_object.h` (expand to nothing without serialization; the forward declaration of `boost::serialization::access` became `#include <boost/serialization/access.hpp>` inside the `#ifdef`, since a `friend class boost::serialization::access` needs it declared), `SKELETON_BASE_OBJECT_NVP` and `SKELETON_SPLIT_SAVE_LOAD` in `skeleton_serialize_support.h`. `script/serialize_macros.py --prefix` converted 42 places in 19 files (also the two `split_member` calls in `SKELETON_OBSERVER_SERIALIZE`); `--dry-run` after is 0 changes. Doxygen: the API snapshot is identical to `api_e0.txt`, so `PREDEFINED` wasn't needed. `samples.py --write` updated four samples. README "Writing a serialized class". Checks: `build`, `build-gcc14`, `build-noserial`, `build-asan`, `build-clang`, `build-newest` all ok with golden byte for byte; `build-cmake` builds with 0 warnings, ctest 3/3 |
+| E3 guard | done | 2026-11-09. `script/check_engine_names.py` (table of allowed files with reasons at its top; `--root`, `--dirs`, `--allow`), run by `check_all.sh` as step `engine_names`. A `friend class boost::serialization::access;` in a new `lib/` header makes it fail (tried, removed) |
+| E4 decisions written down | done | 2026-11-09. `cxx_python_rules/README.md`: "Why Boost.Serialization and Blitz" and the interface rule; CLAUDE.md pointers; notes at the top of `serialization_options.md` and `modernization_ideas.md` |
+| E5 Blitz package (other repository) | not done here | Work in `afids-conda-package`, when the maintainer says so | |
 | E7 `std::stacktrace` | | Added 2026-11-09 (maintainer). Spike results in the review §5.1 |
 | E8 SWIG names | | Added 2026-11-09 (maintainer): API breaks allowed |
 | E9 final check | | |

@@ -120,9 +120,7 @@ public:
   const_iterator end() const { return map_.end(); }
 private:
   map_type map_;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  GEOCAL_SERIALIZABLE();
 };
 }
 

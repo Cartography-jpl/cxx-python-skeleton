@@ -38,9 +38,7 @@ protected:
 private:
   int value_to_add_ = 0;
   std::string name_;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 
 /****************************************************************/ /**
@@ -68,9 +66,7 @@ protected:
   DirectorExampleNested() = default;
 private:
   std::shared_ptr<DirectorExample> obj_;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 
 /****************************************************************/ /**
@@ -104,9 +100,7 @@ public:
 private:
   std::weak_ptr<DirectorExample> a_;
   DirectorExampleWeakPtr() = default;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 
 /****************************************************************/ /**
@@ -175,9 +169,7 @@ private:
   std::shared_ptr<DirectorExample> value_;
   std::vector<int> t_;
   std::vector<std::vector<int>> t2_;
-  friend class boost::serialization::access;
-  template<class Archive>
-  void serialize(Archive& ar, const unsigned int version);
+  SKELETON_SERIALIZABLE();
 };
 
 }
