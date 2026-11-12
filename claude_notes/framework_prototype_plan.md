@@ -1,7 +1,7 @@
 # Prototypes for framework (plan)
 
-**Date:** 2026-11-12, revised the same day after an independent review (§6). **Status:** plan only. Nothing
-has been built; two of the planned dry runs were tried by the reviewer and their results are recorded below
+**Date:** 2026-11-12, revised twice the same day after two independent reviews (§6). **Status:** plan only. Nothing
+has been built; two of the planned dry runs were tried by the reviewers and their results are recorded below
 (P3, P5). Code work starts when the maintainer says so (`CLAUDE.md`).
 **Written from:** a review of framework's plan (`../refractor-framework/claude_notes/modernization_plan.md`, its
 §11 "What is worth prototyping in the skeleton") against what geocal found in its Phase 0 and Phase 1
@@ -44,7 +44,7 @@ Only the findings that bear on what to prototype. framework's plan §13 has the 
 |---|---|
 | `serialize_macros.py --prefix GEOCAL` converted 292 files but needed two macros the skeleton doesn't have (`GEOCAL_BASE_OBJECT(BASE)`, a base written without a name of its own; `GEOCAL_EXPORT_IMPLEMENT(NAME)`, a class that instantiates its own `serialize`) and hand edits for a base type with a comma in it and a `friend` line between the declarations | The skeleton's macro set and script have drifted from their first real user. P1, P3 |
 | geocal's `.clang-tidy` now differs from the skeleton's with reasons: `cppcoreguidelines-prefer-member-initializer` off (its fixes moved assignments ahead of the code they depend on), `performance-enum-size` off, `AllowMissingMoveFunctions` instead of `AllowMissingMoveFunctionsWhenCopyIsDeleted`, four more `bugprone-*` checks off, `bugprone-exception-escape.CheckedSwapFunctions`; and three checks waiting for its Phase 6 (`modernize-pass-by-value`, `performance-unnecessary-value-param`, `modernize-avoid-c-arrays`) | "The same file in all three" is no longer true. framework's maintainer decided (2026-11-12) to take geocal's settings where the reason holds. P1 |
-| **Blitz arrays share data when copy-constructed and copy elements when assigned**, so geocal keeps `ArrayAd` and `AutoDerivative` without defaulted moves | The same classes are the core of framework. A probe by framework's reviewer (gcc 16.2) showed more: **any** class with a Blitz member and memberwise copies, with or without moves, breaks `std::swap`; only a user-written deep copy is safe. The skeleton has no test that pins this. P1 |
+| **Blitz arrays share data when copy-constructed and copy elements when assigned**, so geocal keeps `ArrayAd` and `AutoDerivative` without defaulted moves | The same classes are the core of framework. Probes by framework's reviewers (gcc 16.2) showed more: **any** class with a Blitz member and memberwise copies, with or without moves, breaks `std::swap` and `std::sort`; only a user-written deep copy is safe. **`ArrayAd` is not one:** its copy constructor shares the arrays, in framework and in geocal, and swapping two fails the same way. `AutoDerivative` deep-copies and is safe. The skeleton has no test that pins this. P1 |
 | The first debug build with Blitz bounds checks, and the sanitizer build, each found library bugs; the hand-configured ASan build of the skeleton had not used ASan at all | framework copies its build options from the CMake reference build, which has neither option. P4 |
 | The Blitz serialization fix was taken as the skeleton has it: a loaded array is always row-major | **Fits framework too** (corrected by the review): its classes with column-major members load into an empty array and convert in their own `load`. What is missing is a sample of that convention and two element types. P2 |
 | Naming a suite in `--run_test` also runs its `disabled()` cases; per test case run directories found four tests that read another test's files | framework already has one ctest per suite and takes the directory change from geocal directly. Useful to the skeleton's own CMake build, not a framework prototype: §5 |
@@ -56,7 +56,7 @@ Checked 2026-11-12 by reading the tree, and checked again by the reviewer.
 
 | framework §11 item | In the skeleton today | Step |
 |---|---|---|
-| 1. Converter support for framework's macros | `i_to_nanobind.py` knows `%python_attribute` and its `_with_set_virtual`, `_abstract`, `_nonconst`, `2` and `_std_array` forms, `%base_import`, `%python_export`, `%pickle_*`, `%feature("director")`, one director-serialization macro name (an option). **It accepts but mis-converts** the `_derived` and `_derived_nonconst` forms (a plain property with no `_v_<name>` override in the trampoline, so a Python override is ignored) and **drops `%rename` without a mark**. `%fp_shared_ptr` and `%shared_ptr` become `HAND CONVERT`. It does not expand file-local `%define` macros or know `%set_output`. **There is no test of the converter** (the `.i` files it was run on were deleted in S6.6; `277b657` has all 22), and **it aborts on framework's files** (P5) | P5 |
+| 1. Converter support for framework's macros | `i_to_nanobind.py` knows `%python_attribute` and its `_with_set_virtual`, `_abstract`, `_nonconst`, `2` and `_std_array` forms, `%base_import`, `%python_export`, `%pickle_*`, `%feature("director")`, one director-serialization macro name (an option). **What it gets wrong without a mark:** a `_derived` attribute becomes a plain property, with a `_v_<name>` override in the trampoline only when a base declares the same name `_abstract`, and then as a *pure* override (a Python subclass that doesn't override fails instead of getting the C++ implementation); `%rename` is dropped; a non-const reference to an unbound type in a director virtual gets a plain override; a `%pythoncode %{ ... %}` or `%init %{ ... %}` block is stripped and what follows can be swallowed (a class lost in `array_ad_with_unit.i`). **What it marks `HAND CONVERT`:** `%fp_shared_ptr`, `%shared_ptr`, enums (enumerators dropped), `%feature("notabstract")`, a virtual with more than one argument or a pure one taking a bound reference. **There is no test of the converter** (the `.i` files it was run on were deleted in S6.6; `277b657` has all 22), and **it aborts on framework's files** (P5) | P5 |
 | 2. Template-instance directors beyond `Observer<T>` | `observer_nb.h` binds `Observer<T>`/`Observable<T>` from function templates, instantiated for two class types | P6 |
 | 3. Abstract virtual properties overridden from Python | The converter writes them (`pure=`), but the samples (`_v_weight`, `_v_cache_valid_flag`) are both `_with_set_virtual` | P6 |
 | 4. A class-template family bound from one function template | None | P7 |
@@ -69,40 +69,45 @@ Checked 2026-11-12 by reading the tree, and checked again by the reviewer.
 | 11. luabind with `std::shared_ptr` holders | Not here: see §5 | — |
 | (new) `md` = `std::mdspan` with gcc 16 | The alias header is Kokkos only. `md::submdspan` is used once (`raster_sample.cc:85`); libstdc++ 16.2 defines `__cpp_lib_submdspan` only above C++23 | P0 |
 | (new) clang 22 against libstdc++ 16 | `env/clang` locks gcc and libstdc++ 15.3; `env/newest` has gcc 16 but builds with gcc. One data point: clang++ 22.1.8 with `--gcc-install-dir` at gcc 16.2 parsed `<mdspan>` in C++23 mode | P0 |
-| (new) Director virtuals with several arguments, one changed in place | `CXX_PYTHON_RULES_NB_OVERRIDE_REF` takes exactly one argument; the converter writes `HAND CONVERT` for anything else | P6 |
+| (new) Director virtuals with several arguments, or pure, one argument changed in place | `CXX_PYTHON_RULES_NB_OVERRIDE_REF` takes exactly one argument and ends in a call to the base implementation, so it has no pure form; the converter writes `HAND CONVERT` for both | P6 |
+| (new) Enums | No `enum` in any `lib/*.h`, no `nb::enum_` anywhere. framework has 14 in 13 `.i` files, nearly all class-scoped, used from Python as class constants (`rf.AbscoAer.THROW_ERROR_IF_NOT_ON_WN_GRID`) | P6 |
+| (new) Python methods added to a bound class | No convention. framework has 18 in-class `%pythoncode` blocks (`fp_time.i`, `generic_object_map.i`, `double_with_unit.i`, ...) | P6 |
 
 ## 4. The steps
 
 **Order, against framework's** (FT0, FT, F0, F1, ..., the F5 rehearsal):
 
-1. Before framework's F0: P4's coverage option (framework adds its own in FT1, before F0; do this first or
-   framework writes its own), then P2, P0 and the rest of P4.
-2. Before framework's F1: P1, P3.
-3. As early as possible, because it is a measurement others wait for: **P5 step 1**, which makes the converter
+1. First, if framework hasn't started FT0 yet: P4's coverage and sanitizer options. framework adds both in
+   its pre-FT slice and takes them from here only if they exist by then.
+2. As early as possible, because it is a measurement others wait for: **P5 step 1**, which makes the converter
    run on framework's files at all.
-4. Before framework's F5 rehearsal: the rest of P5, P6, P7, the 300-file measurement. P8 before F5's
-   acceptance.
-5. P9 waits for framework's F6.
+3. Before framework's F0: P2 (which defines the value-and-gradient type P7 later binds), P0, the rest of P4.
+4. Before framework's F1: P1, P3.
+5. Before framework's F5 rehearsal: the rest of P5, P6, P7, the 300-file measurement. P6 item 2 comes before
+   P5 step 4, which converts to it. P8 before F5's acceptance.
+6. P9 waits for framework's F6.
 
-Nothing here is needed by framework's FT0.
+Nothing here is required by framework's FT0.
 
 ### P0. The shared rules with gcc 16: `std::mdspan`, clang
 
 *Question.* framework's `md` is `std::mdspan`, and its lint and clang builds run against libstdc++ 16. Nobody
 has built the rules that way.
 
-1. `cxx_python_rules_mdspan.h`: use `<mdspan>` and `namespace md = std;` when `__cpp_lib_mdspan` is defined,
+1. `cxx_python_rules_mdspan.h`: include `<version>` first (`__cpp_lib_mdspan` is defined only after it or
+   `<mdspan>`), then use `<mdspan>` and `namespace md = std;` when the macro is defined,
    Kokkos otherwise, with one macro to force Kokkos (a project on gcc 16 that still wants `submdspan` in C++23).
    Record the choice in the installed configuration header, so a consumer compiled with another `-std` gets
    the same `md` as the library.
-2. Build and test in `env/newest` (gcc 16) both ways. List every place the two differ; the known one is
+2. Build and test with gcc 16 both ways, in a **locked** gcc 16 environment (a new `env/gcc16`): `env/newest`
+   is the unlocked canary whose failures are "a finding, not a broken tree", so it can't hold a "done when". List every place the two differ; the known one is
    `md::submdspan`. Decide what `raster_sample.cc` does under `std` (slice through Blitz and take the view, or
    a small `layout_stride` helper in `blitz_mdspan.h`), since framework's Tier B code will copy it.
 3. A clang 22 build and `make lint` against gcc 16's libstdc++ in C++23 mode (an `env/clang16`, or a switch on
    the existing configuration). If clang 22 can't parse it, find the version that can.
 4. Reword `CLAUDE.md`'s "no `std::mdspan`: use `Skeleton::md`" to match.
 
-*Done when:* `minimums` (gcc 14, Kokkos) and `newest` (gcc 16, `std`) both pass with the same header, and the
+*Done when:* `minimums` (gcc 14, Kokkos) and the locked gcc 16 configuration (`std`) both pass with the same header, and the
 clang result is written down. *Goes to:* framework F0 step 5 (the "check clang first" item) and §7.1.
 *If not done:* framework tries clang on one of its own files first, as its plan already says.
 
@@ -119,16 +124,19 @@ have? Copies drift (geocal plan §0.3 item 5); this is the first exchange in the
 2. The two macros geocal added (`*_BASE_OBJECT`, `*_EXPORT_IMPLEMENT`): add them to `lib/generic_object.h` and
    `lib/skeleton_serialize_support.h` with a sample class each (then regenerate the samples), or record why
    they are geocal's alone.
-3. **A test that pins the Blitz copy rule**, three classes with a `blitz::Array` member: memberwise copy and
-   move (rule of zero), defaulted copy with no moves, and a user-written deep copy. `std::swap` two objects of
-   each; the first two end with the same values in both, the third is correct. Write the result in
-   `cxx_python_rules/README.md`: a class with a Blitz member is safe to swap, sort or erase only with a deep
-   copy, and a class with a deep copy never gets defaulted moves.
+3. **A test that pins the Blitz copy rule**, four classes with a `blitz::Array` member: memberwise copy and
+   move (rule of zero); defaulted copy with no moves; an `ArrayAd`-like class whose copy constructor shares
+   the array and whose assignment copies elements; and a user-written deep copy (`AutoDerivative`-like).
+   `std::swap` two objects of each and `std::sort` a vector of three: the first three end with duplicated
+   values, the fourth is correct. Write the result in `cxx_python_rules/README.md`: a class with a Blitz
+   member can be swapped, sorted or erased by value only if it has a deep copy; a class with a deep copy
+   never gets defaulted moves; `ArrayAd` is not a deep-copy class.
 4. Smaller: `[[maybe_unused]]` on the `version` parameter of `serialize` in the samples (geocal's choice for
    unused parameters; framework has an `UNUSED()` macro in 303 files and can then follow either).
 
 *Done when:* the diff of the two `.clang-tidy` files is only comments, paths and the SWIG-held checks, or each
-remaining difference has its reason in both. *Goes to:* framework F1 step 5.
+remaining difference has its reason in both; the two macros are in the live files with a sample each, or the
+reason they aren't is written down; the copy-rule test passes and the README has the rule. *Goes to:* framework F1 step 5.
 *If not done:* framework starts from the skeleton's list with geocal's settings (its §0, tenth round).
 
 ### P2. Blitz serialization: a column-major member, and two element types
@@ -145,21 +153,36 @@ empty row-major array, and each class's `load` converts afterwards (`x_.referenc
 lines). So framework already uses "always row-major, the class converts", and the skeleton's fix is safer than
 its current code. "`load` keeps the target's order" would be new behavior nothing needs: rejected.
 
-1. Serialize `ColumnMajorSample` the way framework's classes do it: a default constructor that leaves the
-   member empty, and a `load` that converts to column-major. This is the sample of the convention.
+1. Serialize `ColumnMajorSample` the way framework's classes do it: Boost constructs it empty and `load`
+   converts to column-major. Its public constructor has default arguments today (a 2x3 column-major member),
+   and Python uses `ColumnMajorSample()`: keep that, and give serialization a private default constructor
+   (or `load_construct_data`) that leaves the member empty. This is the sample of the convention.
 2. Tests: save column-major and load, compared element by element and by passing `dataFirst()` to an
-   `extern "C"` function that reads the buffer in Fortran order; a class that forgets the conversion, to show
-   what the mistake looks like; a golden entry for the sample; the existing golden files unchanged.
+   `extern "C"` function that reads the buffer in Fortran order; a load into an object that already holds a
+   column-major array (the case the skeleton's `load` gets right and framework's old code scrambles); a
+   class that forgets the conversion, to show what the mistake looks like; a golden entry for the sample;
+   the existing golden files unchanged.
 3. **Element types framework serializes and the type list rejects:** `blitz::Array<char, N>` and an array of
-   a class type (`blitz::Array<AutoDerivative<double>, N>` there; here P7's auto-derivative type, or a small
-   struct until P7 exists). Add both to the type list with tests and golden entries. This, not storage order,
-   is what stops framework from taking the file.
+   a class type (`blitz::Array<AutoDerivative<double>, N>` there).
+   * Mechanically it is one `X(T, R)` line each: `save` and `load` go through
+     `boost::serialization::make_array`, which serializes element by element for the polymorphic archives
+     used here, as `std::string` arrays already do. framework's own code uses the same call and the same
+     shape names, so the archive format matches.
+   * **The work is the extension point.** The type list is in a live file that `samples.py` turns into the
+     sample geocal and framework copy, so a skeleton-only class in `SKELETON_BLITZ_SERIALIZE_TYPES` would
+     land in their samples with its include. Add a second, project-owned list (empty in the sample) that
+     the `.cc` instantiates after including the project's element headers. `char` goes in the shared list.
+   * **Define the class type here, once:** a minimal value-and-gradient type (a `double` and a
+     `blitz::Array<double, 1>`, deep copy, serializable), in its own header. P7 adds its bindings and
+     arithmetic; the golden entry made here then doesn't change.
+   * A test that an archive in framework's current form for both types loads (write it with the old
+     per-rank code's element names, or keep one small archive made by framework's build as test data).
 4. Note in the header comment what framework's old code did with a reversed target (`A.data()` after `resize`
    points at the logical first element, so the raw read ran out of bounds; read from the Blitz source, not
    run), since a session porting the fix will meet the old code.
 
-*Done when:* the sample, the two element types and their golden entries are in, and geocal's archives are
-byte for byte unchanged. *Goes to:* framework F0 step 9 (the Blitz serialization row).
+*Done when:* the sample, the project-owned list, the two element types and their golden entries are in, the
+framework-form archive loads, and geocal's archives are byte for byte unchanged. *Goes to:* framework F0 step 9 (the Blitz serialization row).
 *If not done:* framework adds the two element types to its own copy of the file and offers them back.
 
 ### P3. `serialize_macros.py` on framework's shapes
@@ -181,57 +204,89 @@ What is left of the step:
 2. One decision: a `*_BASE` form that takes a template type, for the 10 `void_cast_register` lines of
    framework's class templates, or leave them as allowed direct uses in framework's allow-list.
 
-*Goes to:* framework F1 step 8. *If not done:* framework runs the script as it is; the hand work is 11 lines.
+*Done when:* the script's tests run in `make check`, and the decision is a row in `implementation_plan.md`
+§13. *Goes to:* framework F1 step 8. *If not done:* framework runs the script as it is; the hand work is 11
+lines.
 
 ### P4. The CMake reference build: the options framework copies
 
 *Question.* framework builds with CMake and copies from `CMakeLists.txt`. Which options does the autotools
 build have that the CMake one lacks?
 
-1. **Coverage first** (framework needs its own before its F0): a coverage option, with the gcovr recipe of
-   plan §4a.
-2. Sanitizers: ASan and UBSan, `-DBZ_DEBUG` dropped with UBSan, the leak suppressions, the Python tests
-   preloading the runtimes. Check the flags really are on the compile lines.
-3. `-Werror` as an option.
-4. Debug builds get `-DBZ_DEBUG` and no `-DNDEBUG` under conda's activation (the autotools fix T6.11; check
+1. **Coverage and sanitizers first** (framework adds both before its FT):
+   * a coverage option. The autotools build has none (plan §4a's recipe sets `CXXFLAGS` by hand), so this
+     row of the table below reads "recipe only" on that side; the option is a few lines, and framework's
+     `coverage.sh` comes from geocal;
+   * a sanitizer option: ASan and UBSan, `-DBZ_DEBUG` dropped with UBSan, the leak suppressions, the Python
+     tests preloading the runtimes. Check the flags really are on the compile lines.
+2. `-Werror` as an option.
+3. Debug builds get `-DBZ_DEBUG` and no `-DNDEBUG` under conda's activation (the autotools fix T6.11; check
    what CMake does with conda's `CPPFLAGS`).
-5. Stubs (`nanobind.stubgen` as a build step) and the docstring-name test.
-6. `ci_local.sh cmake` builds and tests the sanitizer variant too. (Running it stays a manual choice in
-   geocal and framework; here it is cheap.)
+4. Stubs (`nanobind.stubgen` as a build step) and the docstring-name test.
+5. A **`cmake-asan`** configuration in `ci_local.sh`, on `env/asan`: sanitizer builds need conda's compiler
+   activation (`CLAUDE.md`), and the existing `cmake` configuration runs in `env/linux`. (Running it stays a
+   manual choice in geocal and framework; here it is cheap.)
 
 *Done when:* a short table "autotools has / CMake has" in `README.md` or `CLAUDE.md` is yes on both sides for
-each row, or has a reason. *Goes to:* framework FT1 (coverage) and F0 step 4.
+each row, or has a reason. *Goes to:* framework FT0 and FT1 (coverage, sanitizers) and F0 step 4.
 *If not done:* framework writes the options itself and offers them back.
 
 ### P5. The converter: make it run, test it, then framework's vocabulary
 
 *Question.* What does `i_to_nanobind.py` do with framework's 302 `.i` files, and can its output be trusted?
 
-*Result of a first try (the reviewer, 2026-11-12, output to a scratch directory).* It cannot be run today.
-Over all files it dies with `ValueError: substring not found` (line 306). File by file, 292 of 302 parse; ten
-raise: six on the `%define` path (line 306), four with `AttributeError` (line 406): `fp_common.i`,
-`fp_shared_ptr.i`, `array_ad.i`, `sub_state_vector_array.i`, `state_mapping_interpolate.i`,
-`array_with_unit.i`, `linear_interpolate.i`, `fp_logger.i`, `lua_callback.i`, `luabind_object.i`. With the 292
-that parse, `finish()` fails with `KeyError: 'SubStateVectorArray'` (line 593). There is no dry-run mode.
+*Result of two tries (the reviewers, 2026-11-12, output to scratch directories).* It cannot be run today.
+Over all files it dies with `ValueError: substring not found` (line 306). File by file, 292 of 302 don't
+raise and ten do:
 
-1. **Make it survive.** A failure in one file is reported for that file and the run goes on; an unknown base
-   class is reported, not fatal; a summary mode prints per file: converted, `HAND CONVERT` blocks by kind,
-   **constructs dropped or converted without a mark** by kind, failures. Do this first and run it over
-   framework (read-only there): that is the measurement framework's F5 step 0 needs.
-2. **Tests.** Take the 22 `.i` files of `277b657` as input fixtures with the committed `*_nb.cc` style as
-   expected output, and small fixtures one per feature. Include the cases the converter gets wrong silently
-   today: `%rename` (framework has five real uses), and each `%python_attribute` form with a Python override
-   of `_v_<name>` (the `_derived` forms lose the override; refractor-muses relies on that pattern).
-3. Then the vocabulary, most frequent first (framework's counts): `%fp_shared_ptr` (about 570) and
-   `%shared_ptr` (20), as a name option like the director-serialization macro; the `_derived` (29) and
-   `_derived_nonconst` (3) attribute forms; explicit `template<> class X<T>` specializations; nested enums
-   used across files; `%rename`; `%set_output`. Each with a fixture.
-4. **No general `%define` expander.** Only three of framework's `%define`s are file-local
-   (`%sub_state_virtual_func`, `%array_ad_template`, `%map_interpolate_template`); the first two are replaced
-   by hand-written function templates (P6 item 2, P7 item 1). The converter marks those files `HAND CONVERT`
-   as a whole and says why.
-5. The generated RT interface `.i` files (about 7.5k lines, regular) as one fixture family: they must convert
-   with no `HAND CONVERT` and no silent drop, since nobody will fix them by hand.
+* `fp_common.i`, `fp_shared_ptr.i`: the `%define`/`%enddef` path (line 306). The skeleton's own
+  `skeleton_common.i` and `skeleton_shared_ptr.i` of `277b657` fail the same way.
+* `lua_callback.i`, `luabind_object.i`, `array_with_unit.i`, `fp_logger.i`: line 381 strips every `%{...%}`
+  block before scanning, which leaves a bare `%pythoncode` or `%init` with no `;` (line 306).
+* `array_ad.i`, `state_mapping_interpolate.i` (`template<> class X<..>`), `sub_state_vector_array.i`,
+  `linear_interpolate.i` (two-parameter templates): class heads the regex at line 401 can't match
+  (`AttributeError`, line 406).
+
+"292 don't raise" overstates what parses: the same stripping silently loses text in files that don't raise
+(the class in `array_ad_with_unit.i`; the Python code and a `%nodefaultctor` in `output.i`; `%pythoncode %{`
+has 10 uses in 6 files). With those 292, `finish()` fails with `KeyError: 'SubStateVectorArray'` (line 593):
+a `%template` of a class template it never parsed. There is no dry-run mode.
+
+1. **Make it survive.** A failure in one file is reported for that file and the run goes on; files that only
+   define macros are recognized and skipped; `%directive %{ ... %}` blocks are kept with their directive;
+   class heads with several template parameters and `template<>` parse; a `%template` of an unknown class
+   template is reported, not fatal. A summary mode prints per file: converted, `HAND CONVERT` blocks by
+   kind, **constructs dropped, swallowed or converted wrongly without a mark** by kind (§3 row 1 lists the
+   known ones), failures. Do this first and run it over framework (read-only there, output to a scratch
+   directory): that is the measurement framework's F5 step 0 needs.
+2. **Tests.** The 20 class `.i` files of `277b657` are the input fixtures (the two macro-definition files are
+   excluded). **The expected output is the converter's own output on them, reviewed once and frozen**, not
+   the live `lib/*_nb.cc`: those have been renamed and hand-edited since (a trial gave 1,436 diff lines
+   against 1,229 live lines). Add a compile-only check of the frozen output if it is cheap. Then small
+   fixtures, one per feature, including the cases the converter gets wrong silently today: `%rename`
+   (framework has five real uses); a `_derived` attribute with and without an `_abstract` declaration in a
+   base, each with a Python subclass that overrides `_v_<name>` and one that doesn't; a non-const reference
+   to an unbound type in a director virtual.
+3. Then the vocabulary, most frequent first (framework's counts, definitions and comments excluded):
+   `%fp_shared_ptr` (about 570) and `%shared_ptr` (20), as a name option like the director-serialization
+   macro; `%nodefaultctor` (55); `%feature("notabstract")` (about 33); the `_derived` (29) and
+   `_derived_nonconst` (2) attribute forms; class-scope enums (14, to P6 item 6's convention);
+   `%pythoncode %{ ... %}` (to P6 item 7's convention); `%rename` (5). Each with a fixture. Not worth
+   doing: `template<>` specializations and `%set_output`, which occur only inside files that are
+   hand-converted anyway.
+4. **No general `%define` expander, and one specific rule.** `%array_ad_template` and
+   `%map_interpolate_template` are used only in the files that define them (4 uses each); those files are
+   marked `HAND CONVERT` as a whole, and P7 item 1 is what they are converted to. **`%sub_state_virtual_func`
+   is not file-local:** it is defined in `sub_state_vector_array.i` and used in 13 other files, the
+   `*ImpBase` director bases among them (`pressure_imp_base.i`, `temperature_imp_base.i`,
+   `absorber_vmr_imp_base.i`, `observation_sv_imp_base.i`, `generic_state.i`,
+   `radiative_transfer_imp_base.i`, ...). Today each use becomes one `HAND CONVERT` comment and the
+   trampoline loses the 11 virtuals the macro declares. Rule: a `%sub_state_virtual_func(T)` inside a class
+   converts to a call of P6 item 2's binding function template plus its trampoline piece, by the names P6
+   item 2 fixes. So P6 item 2 comes first.
+5. The generated RT interface `.i` files (about 7.5k lines, regular). Measured read-only over framework's
+   tree, not copied here; one short file of the family (or a cut-down one) is copied as a fixture. They must
+   convert with no `HAND CONVERT` and no silent drop, since nobody will fix them by hand.
 
 *Done when:* the summary over framework is recorded before and after, with hand work and silent drops both
 counted, and what is left is listed by kind. *Goes to:* framework F5 steps 0, 2, 3.
@@ -246,34 +301,53 @@ through C++, pickle, kept alive by C++), under ASan:
    `CXX_PYTHON_RULES_NB_OVERRIDE_REF` casts `&(arg)` with `rv_policy::reference`, which is wrong for a
    `const std::shared_ptr<X>&`; plain `NB_OVERRIDE_NAME` is the likely answer there, and the opaque vector is
    the case that needs the macro. The test: does the Python override see the same object?
-2. **A class template with virtuals as a director** (`SubStateVectorArray<T>`-like): one trampoline template
-   and one binding function template, instantiated for two `T`, plus a class derived from an instance.
+2. **A class template with virtuals as a director** (`SubStateVectorArray<T>`-like): one binding function
+   template, instantiated for two `T`. **The case that matters is a director class derived from an
+   instance** (13 of framework's uses, against one direct `SubStateVectorArray<InstrumentCorrection>`
+   director): its trampoline must reuse the template's overrides, and `NB_TRAMPOLINE(Base)` has to sit in a
+   class deriving from the bound class, so the reuse is a CRTP mix-in or a macro. Make that the sample and
+   the test, and fix the names P5 step 4 converts to.
 3. **A director deep in a virtual diamond**: a director class added under `VirtualDiamondExample`'s
    `Diamond` (framework's `ObservationSvImpBase`, `GenericStateImpBase`).
-4. **A pure virtual property** (`%python_attribute_abstract`): the `_v_<name>` override, and the error a
-   subclass gets when it doesn't override. Also a `_derived` property overridden from Python (P5 step 2).
-5. **A virtual with several arguments where the Python override changes one in place**: an n-argument form of
-   the override macro, and a test that C++ sees the change. framework's cases:
-   `apply_effect(Spectrum& Spec, const ForwardModelSpectralGrid&)` (refractor-muses subclasses
-   `RamanSiorisEffect`), `high_res_extension(int, DoubleWithUnit&)`, and
+4. **Virtual properties.** A pure one (`%python_attribute_abstract`): the `_v_<name>` override, and the
+   error a subclass gets when it doesn't override. A `_derived` one, in both cases the converter meets:
+   the base declares it abstract (a Python subclass of the derived class that doesn't override must get the
+   C++ implementation, not a pure-virtual failure), and no base declares it.
+5. **A virtual whose Python override changes an argument in place**, in the three forms framework has: one
+   bound-reference argument but pure; several arguments; a non-const reference to an unbound type. The
+   override macro needs a pure form and an n-argument form; test that C++ sees the change. framework's
+   cases: `apply_effect(Spectrum& Spec, const ForwardModelSpectralGrid&)` (pure; refractor-muses subclasses
+   `RamanSiorisEffect`, by framework's plan §3.3), `high_res_extension(int, DoubleWithUnit&)` (pure), and
    `state_vector_name(const StateVector&, blitz::Array<std::string, 1>&)` (with P7 item 3).
+6. **A class-scope enum**: `nb::enum_` with `is_arithmetic`, the values reachable as `Class.VALUE` as SWIG
+   gives them, comparison with an `int`, pickling of an object that holds one, and use as a parameter type
+   by a class bound in another file.
+7. **Python methods added to a bound class**: one convention for what `%pythoncode` inside a class did
+   (methods attached in the package's Python after import, or written in C++), with a sample and a test
+   that the stubs show them.
 
-*Goes to:* framework §6.4, F5 step 4. *If not done:* each shape is settled on its first framework class in
-the rehearsal, without ASan-tested samples to copy.
+*Done when:* each item has its sample, C++ test, binding and Python test, passing under the sanitizer build;
+the two new macro forms are in `cxx_python_rules_nb.h` and its README.
+*Goes to:* framework §6.4, F5 steps 2 and 4. *If not done:* each shape is settled on its first framework class
+in the rehearsal, without ASan-tested samples to copy.
 
 ### P7. Class-template families, auto-derivative arrays, string arrays
 
 1. `ArrayAd<T, N>`-like: a small class template over rank bound from one function template with the Python
    names framework uses (`X_double_1` ... `X_double_4`), pickled, and returned from a method of another class.
-2. A minimal `AutoDerivative`-like value type (a value and a gradient array) with its arithmetic operators
-   bound by hand (framework's are in `%extend` and `%pythoncode`), and the decision framework's §6.5 asks for:
-   a `blitz::Array<AD, N>` argument converted from a numpy object array, or refused in favor of the `ArrayAd`
-   class. geocal has the same types (`ArrayAd`, `AutoDerivative`), so the answer serves both.
+2. P2's value-and-gradient type, with its arithmetic operators bound by hand (framework's are in `%extend`
+   and `%pythoncode`), and a `blitz::Array<AD, N>` argument converted from a numpy object array. framework
+   records what SWIG does today in its FT3(g) and matches it; what the skeleton can show is whether the
+   object-array conversion is feasible under nanobind and what it costs, so framework knows whether
+   "match SWIG" is affordable or the answer has to be "pass an `ArrayAd`". geocal has the same types.
 3. **`blitz::Array<std::string, N>`**: 13 uses in framework's `.i` files, most as a non-const in/out argument
    of a virtual (`state_vector_name_sub`). A list conversion, not a buffer: returned by value, taken by const
    reference, and the in/out case through an override (P6 item 5).
 
-*Goes to:* framework §6.5 and its two open binding questions.
+*Done when:* the three samples and their tests pass, and the cost of the object-array conversion is written
+down. *Goes to:* framework §6.5, and the first question under "Bindings" in its §12 (how
+`blitz::Array<AutoDerivative<double>, N>` and `blitz::Array<std::string, N>` cross into Python).
+*If not done:* framework decides both on its own FT3(g) record, in the rehearsal.
 
 ### P8. Python-side contracts downstream code relies on
 
@@ -291,6 +365,9 @@ what this feeds is the nanobind column of that suite, F5 step 11's acceptance, a
 4. `isinstance` against a primary and a secondary base (the documented `False`). Keyword names are already
    tested (`nanobind_test.py`, `test_keyword_names`).
 
+*Done when:* the four tests are in `python/tests/unit` and pass. *If not done:* framework writes them as the
+nanobind column of its FT6 suite during F5.
+
 ### P9. Checked column-major views (waits for framework F6)
 
 New construction, not a check around something existing: `to_mdspan` gives `layout_stride` for everything
@@ -300,13 +377,18 @@ pointer and extents, as `raster_sample` does for row-major. A `layout_right` twi
 same code. Decide whether they belong in `blitz_mdspan.h` (shared) or in framework. Under `std::mdspan` there
 is no `submdspan` in C++23 (P0).
 
+*Done when:* both helpers have tests (contiguous, strided, wrong order, the temporary), and where they live
+is a decision row. *If not done:* framework writes them in its own tree in F6 and offers them back.
+
 ### Also worth doing once: the size of 300 binding files
 
 Not a pattern but a measurement the skeleton makes cheaply: generate about 300 small synthetic classes and
 their binding files (a script, not committed), build the module, and record build time (serial and parallel),
-module size, import time and stub generation time, with and without `NB_STATIC`. framework's §6.8 says
+module size, import time and stub generation time, with and without `NB_STATIC` (a CMake argument, so in
+the CMake build). framework's §6.8 says
 "measure the build time before and after"; this gives the "after" early enough to change the design (one
-module or several object libraries).
+module or several object libraries). It is a lower bound: framework's classes are larger (about 1,170
+attributes and 570 shared-pointer types over 300 files). *If not done:* framework measures in its rehearsal.
 
 ## 5. Not for the skeleton
 
@@ -325,3 +407,4 @@ module or several object libraries).
 |---|---|---|
 | 2026-11-12 | Plan written | First version |
 | 2026-11-12 | Independent review (a fresh session; read-only, with two trial runs) | Applied. **P2's premise was wrong:** framework's column-major classes already convert in their own `load`, so the skeleton's row-major load fits; P2 is now the sample of that convention plus two missing element types. **P5:** the converter aborts on framework's files and mis-converts `_derived` and `%rename` silently; a "make it survive" step and silent-drop counting added; no general `%define` expander. **P3:** dry run done (634 changes in 455 files, 11 lines of hand work); step reduced to script tests and one decision. **P4:** per-suite ctests and per-case directories moved to §5; coverage first. **P9:** `blitz_mdspan.h` has no `layout_left` view to build on. Added: n-argument in-place overrides (P6), string arrays (P7), the wider Blitz copy rule (P1), live files instead of `.sample` files, the order against framework's FT0, "if not done" lines |
+| 2026-11-12 | Second independent review (read-only; both dry runs rerun, the converter tried on the 22 `.i` files of `277b657`) | Applied. The first review's corrections held. **P5:** `%sub_state_virtual_func` is used in 13 files beyond its own and gets a specific rule; the test oracle is the converter's own frozen output, not the live bindings; the failure causes corrected (stripped `%{...%}` blocks, template class heads); more silent mis-conversions listed; two vocabulary items dropped, three added. **P2:** the element types are one line each, the work is a project-owned type list; the value-and-gradient type is defined in P2. **P6:** the derived-director case, pure and several-argument in-place overrides, enums, Python methods on a bound class. **P1:** `ArrayAd` is not a deep-copy class. **P0:** `<version>`, a locked gcc 16 environment. **P4:** a `cmake-asan` configuration; sanitizers first as well, since framework's maintainer moved its sanitizer option before FT. "Done when" and "if not done" lines completed |
