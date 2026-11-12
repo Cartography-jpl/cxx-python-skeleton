@@ -94,6 +94,11 @@ for line in out.splitlines():
             skip = 1
         elif a in ("-MD", "-MP"):
             pass
+        elif a == "-Werror":
+            # --enable-werror: clang would then make the gcc-only warning
+            # options in the command line errors. clang-tidy has its own
+            # --warnings-as-errors.
+            pass
         elif GCC_ONLY.match(a):
             # gcc options clang doesn't know; clang refuses the whole file.
             pass

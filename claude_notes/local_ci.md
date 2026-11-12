@@ -1,7 +1,6 @@
 # Local CI instead of GitHub Actions (cxx-python-skeleton and geocal)
 
-Written 2026-11-09. Status: decided, not implemented yet. The script will be written later, after the changes
-currently in progress are finished.
+Written 2026-11-09. Status: decided; `script/ci_local.sh` written the same day (see "Status of the script" at the end).
 
 ## Decision
 
@@ -96,3 +95,38 @@ these get passed in through the environment.
 5. Document it in `CLAUDE.md` (Tests section) and in the README.
 6. Copy it to geocal with geocal's configurations; add it to the "Notes for geocal" table in §0 of
    `implementation_plan.md`.
+
+## Status of the script (2026-11-09, written on frenchpeas, to be tried on rifle)
+
+`script/ci_local.sh` exists, with the pixi environments under `env/` (`env/README.md`): `linux` (default), `gcc14`
+(the minimums), `newest` (the canary, unlocked), `asan`, `clang`. Run `script/ci_local.sh --list` for the
+configurations: `default`, `style`, `generated` (`./bootstrap` changes nothing: catches a stale `configure`),
+`no-python`, `no-serialization`, `no-stdtrace`, `minimums`, `newest` (canary: reported, doesn't fail the run), `asan`,
+`clang`, `cmake`, and the optional `distcheck`. Options: `--ref`, `--staged` (the staged changes, from a tree
+written with `git write-tree`), `-j`, `--fresh-env`, `--no-update`, `--status` (commit status through `gh`, untested),
+`--keep`.
+
+**Things that may need updating on rifle (written from frenchpeas; have claude there look):**
+- `CI_HOME` defaults to `$HOME/ci-runs/cxx-python-skeleton`; the notes say runs go on `/home`, not `/ldata` (94% full).
+  Check free space and `nproc` (40 on rifle): the make `-j` per configuration is `nproc / -j`, so `-j 4` gives 10.
+- The repository root is found from the script's own location, so it works from `/home/smyth/Local/cxx-python-skeleton`.
+- RHEL 8.10 has bash 4.4 (the script needs `wait -n`, 4.3) and may not have `sha256sum`/`git archive`/`nproc` in the
+  same places; `pixi` and `gh` have to be on `PATH` (`gh` is in the scratch pixi environment, logged in to
+  `github.jpl.nasa.gov` as `smyth`; `--status` sets `GH_HOST` itself).
+- The conda environments are solved for linux-64 and need conda-forge reachable from rifle (proxy settings).
+- The `clang` configuration makes the Blitz shim itself; `lint` uses `env/linux` (clang-tools 22 and clang-22).
+- The scratch builds on rifle are under `/home/smyth/Local/cxx-python-skeleton-build/`; the script doesn't use them.
+- `GITHUB_REPO` is `Cartography/cxx-python-skeleton`, `GITHUB_HOST` `github.jpl.nasa.gov`.
+
+geocal gets a copy with its own "Configuration" section at the top of the script (names, environments, commands,
+data paths).
+
+**Tried on frenchpeas (12 cores), `--staged`, `-j 4`:** all eleven default configurations pass, 10 minutes in all
+(the slowest, `asan`, 10 minutes; `style` 6; the others 2 to 6). A deliberately stale `configure` makes `generated`
+fail and the script exit 1. Found and fixed while trying it:
+- a run with `--enable-werror` made `make lint` fail: `-Werror` in the compile commands turns clang's "unknown
+  warning option" for the gcc-only flags into errors. `script/make_compile_commands.py` drops `-Werror` now;
+- the configurations shared one source tree, and an automake rebuild rule in one of them rewrote `configure` and
+  `Makefile.in` under another (a failed link). Each configuration now has its own copy of the source, and the
+  generated files get newer timestamps than their inputs after `git archive` (which gives every file the commit time).
+Not tried: `--status` (needs a pushed commit), `--fresh-env`, `distcheck`, and anything on rifle.
