@@ -24,6 +24,15 @@ function calling a member `append`, as geocal's `geocal_exception.h` now does. W
 wants it done here too (small change, no reason not to); not done yet. Details:
 `exception_operator_vptr_note.md`.
 
+**Open (2026-11-13, from geocal, more):** geocal reviewed its plan after its Phase 1 and listed what the
+skeleton should take that `framework_prototype_plan.md` P1 doesn't have yet: **§11.2 of the geocal plan**
+(`../geocal-repo/claude_notes/cpp_modernization_and_library_plan.md`). In short: `cxx_shelve_test.py` compares
+`x.filename == __file__` (fails under `make installcheck` with a relative path); `ci_local.sh`'s `clang`
+configuration puts spaces in `CC`/`CXX` (conda's pkg-config wrapper); `config/m4/afids_common.m4` always adds
+`/opt/afids_support/lib/pkgconfig`, which broke geocal's CI builds on rifle; optional, one `TESTS` entry per
+suite with a run directory per test case, and `coverage.sh`. Not done; later geocal phases add rows to that
+table.
+
 **Status (2026-11-09):** a fresh review (`code_review_2026-11-09_fresh_look.md`) and a plan from it, `serialization_blitz_plan.md`: keep Boost.Serialization and Blitz and reduce the exposure to them (E0–E4; E5, the Blitz package, is in `afids-conda-package` and not done), `std::stacktrace` with a fallback (E7), the last SWIG names (E8); **done** the same day (E0–E4, E7, E8, E9), committed on `modernize` in four commits for the maintainer to review as a block (the one exception to "stage, never commit"), decisions D19–D30 taken as recommended. Next is geocal's Phase 0 with the updated "Notes for geocal" rows below. Also done the same day: the sqlite shelve is deprecated (`FutureWarning`). Decided: packaging stays as it is, on autotools.
 
 **Status (2026-11-07):** after S7, the second review's fix plan (F0–F10) and the third review's fix plan (T0–T9, `code_review_2026-11-07_third_fix_plan.md`) are done; next is geocal's Phase 0. The rest of this paragraph is from 2026-11-06.
