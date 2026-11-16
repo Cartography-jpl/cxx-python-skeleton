@@ -294,6 +294,28 @@ a `%template` of a class template it never parsed. There is no dry-run mode.
 counted, and what is left is listed by kind. *Goes to:* framework F5 steps 0, 2, 3.
 *If not done:* framework's rehearsal starts with step 1 itself, and loses the early measurement.
 
+**Not started, by decision** (maintainer, 2026-11-16): no framework work, this step included, starts
+until geocal is finished.
+
+**State on 2026-11-16** (from framework's second sync with geocal; converter at `11b4d01`, after the work
+done for geocal's Phase 6). Run over framework's 302 `.i` files into a scratch directory, with
+`--namespace FullPhysics --director-serialization-macro fp_director_serialization`:
+
+* It stops reading one file, `lib/Implementation/fp_logger.i` (`statements`: `ValueError: substring not
+  found`; the file defines a class inside a `%{ %}` block and has `#if` lines in it). Each of the other 301
+  reads on its own.
+* With that file left out, it reads all 301 and stops while writing, after 34 modules:
+  `class_def`, `AttributeError: 'ClassInfo' object has no attribute 'nb_base'` (a class whose bases were
+  never resolved).
+
+So step 1 below ("make it run") is still the first thing to do, and it is smaller than it was: two stops,
+not a general abort. What the geocal work already added that this plan lists as to do: enums, `%rename`,
+`%define` expansion, `#if`/`#ifdef`, `%pythoncode %{ %}`, `%feature("notabstract")`, operators, public data
+members, several-parameter templates, `.none()` for null defaults, and
+`CXX_PYTHON_RULES_NB_OVERRIDE_REFS`/`_PURE_REFS` (P6's several-argument overrides). Check each item of P5
+and P6 against the tree before starting it. geocal went from 604 `HAND CONVERT` marks to 77 in two commits;
+framework's count can't be taken until the two stops are fixed.
+
 ### P6. Director shapes framework has and the skeleton doesn't
 
 One sample class each, C++ test, binding, Python test with a subclass (override called from C++, exception
@@ -455,6 +477,7 @@ attributes and 570 shared-pointer types over 300 files). *If not done:* framewor
 | Date | Step | Result |
 |---|---|---|
 | 2026-11-12 | Plan written | First version |
+| 2026-11-16 | Converter tried on framework's files again (framework plan §13.5) | Still stops: reading `fp_logger.i`, then writing after 34 of 301 modules (`nb_base`). Recorded under P5; several P5 and P6 items are already done by the work for geocal |
 | 2026-11-16 | P10 added, from framework's session | framework will be a pip-built Python package (scikit-build-core over CMake) with an optional C++ SDK. The SDK install and its consumer test are already in this repository's CMake build; P10 adds the pip build, the two-layout switch, the SDK as a component and data in the package. No wheel work |
 | 2026-11-12 | Independent review (a fresh session; read-only, with two trial runs) | Applied. **P2's premise was wrong:** framework's column-major classes already convert in their own `load`, so the skeleton's row-major load fits; P2 is now the sample of that convention plus two missing element types. **P5:** the converter aborts on framework's files and mis-converts `_derived` and `%rename` silently; a "make it survive" step and silent-drop counting added; no general `%define` expander. **P3:** dry run done (634 changes in 455 files, 11 lines of hand work); step reduced to script tests and one decision. **P4:** per-suite ctests and per-case directories moved to §5; coverage first. **P9:** `blitz_mdspan.h` has no `layout_left` view to build on. Added: n-argument in-place overrides (P6), string arrays (P7), the wider Blitz copy rule (P1), live files instead of `.sample` files, the order against framework's FT0, "if not done" lines |
 | 2026-11-12 | Second independent review (read-only; both dry runs rerun, the converter tried on the 22 `.i` files of `277b657`) | Applied. The first review's corrections held. **P5:** `%sub_state_virtual_func` is used in 13 files beyond its own and gets a specific rule; the test oracle is the converter's own frozen output, not the live bindings; the failure causes corrected (stripped `%{...%}` blocks, template class heads); more silent mis-conversions listed; two vocabulary items dropped, three added. **P2:** the element types are one line each, the work is a project-owned type list; the value-and-gradient type is defined in P2. **P6:** the derived-director case, pure and several-argument in-place overrides, enums, Python methods on a bound class. **P1:** `ArrayAd` is not a deep-copy class. **P0:** `<version>`, a locked gcc 16 environment. **P4:** a `cmake-asan` configuration; sanitizers first as well, since framework's maintainer moved its sanitizer option before FT. "Done when" and "if not done" lines completed |
