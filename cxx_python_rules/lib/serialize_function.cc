@@ -289,7 +289,7 @@ public:
   {
     if(!f)
       throw std::runtime_error("Trouble opening file " + Fname.string() +
-                               errno_text());
+                               " for reading" + errno_text());
     if(Fname.extension() == ".gz")
       sb.push(boost::iostreams::gzip_decompressor());
     sb.push(f);
