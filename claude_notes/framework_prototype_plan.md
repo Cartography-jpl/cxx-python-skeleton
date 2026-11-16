@@ -1,6 +1,6 @@
 # Prototypes for framework (plan)
 
-**Date:** 2026-11-12, revised twice the same day after two independent reviews (§6). **Status:** plan only. Nothing
+**Date:** 2026-11-12, revised twice the same day after two independent reviews (§6); P10 added 2026-11-16. **Status:** plan only. Nothing
 has been built; two of the planned dry runs were tried by the reviewers and their results are recorded below
 (P3, P5). Code work starts when the maintainer says so (`CLAUDE.md`).
 **Written from:** a review of framework's plan (`../refractor-framework/claude_notes/modernization_plan.md`, its
@@ -86,6 +86,8 @@ Checked 2026-11-12 by reading the tree, and checked again by the reviewer.
 5. Before framework's F5 rehearsal: the rest of P5, P6, P7, the 300-file measurement. P6 item 2 comes before
    P5 step 4, which converts to it. P8 before F5's acceptance.
 6. P9 waits for framework's F6.
+7. P10 (the pip build) before framework's F5 step 6a; its SDK half is already here and is copied by
+   framework's F1 step 9a, so nothing of P10 is needed before framework's F1.
 
 Nothing here is required by framework's FT0.
 
@@ -380,6 +382,53 @@ is no `submdspan` in C++23 (P0).
 *Done when:* both helpers have tests (contiguous, strided, wrong order, the temporary), and where they live
 is a decision row. *If not done:* framework writes them in its own tree in F6 and offers them back.
 
+### P10. A pip-built package next to the prefix install
+
+Added 2026-11-16. framework decided that day to be delivered as a Python package with a C++ back end:
+`pip install .` builds and installs everything through `scikit-build-core` driving CMake, with the library
+inside the package; a plain CMake install keeps the prefix layout and adds the C++ SDK (headers, library,
+CMake package) as an optional component (framework plan §0 and §16, steps F1 9a and F5 6a). A self-contained
+wheel is not wanted for now.
+
+*What is here already.* The CMake build installs the library, its headers (`FILE_SET HEADERS`) and a CMake
+package (`skeleton::skeleton`), and ctest runs `cmake/consumer_test` against that install. That is the SDK
+half, and framework copies it. Missing: the CMake build doesn't install the Python module at all ("framework
+packages its python its own way", top of `CMakeLists.txt`), and `python/pyproject.toml` is pure Python on
+setuptools, with the extension installed by autotools.
+
+*Question.* Can one CMake build give both layouts, and what do the details look like?
+
+1. **A pip build of the CMake reference build.** A second `pyproject.toml` for this (the autotools build and
+   `python/pyproject.toml` stay as they are; say where it lives, since pip wants it at the source root),
+   with `build-backend = "scikit_build_core.build"`, the version read from `project()` in `CMakeLists.txt`,
+   and `scikit-build-core` added to `env/linux`. `pip install --no-deps --no-build-isolation .` into an
+   empty prefix gives `skeleton/`, `skeleton_cxx/_bindings*.so` and `libskeleton.so` inside the package
+   directory, and nothing else.
+2. **The layout switch.** One CMake variable (set from `SKBUILD`): package layout (library next to the
+   extension, install RPATH `$ORIGIN`, no tests, no SDK) or prefix layout (library in `lib/`, extension RPATH
+   pointing there, SDK on). Check with `readelf -d` that neither holds a build-directory path, and that the
+   package still imports after the installed directory is moved.
+3. **The SDK as a component**: `COMPONENT sdk` on the header and CMake-package install rules and an option
+   that turns it off; the consumer test runs when it is on.
+4. **The Python install from a plain CMake install.** `cmake --install` also installs the Python package
+   into the prefix (the form framework's daily `ninja install` and its conda recipe use), with a `dist-info`
+   so `pip uninstall` works, or record why that isn't worth it. Try the recipe's two candidate forms and say
+   which is simpler: `cmake --install` of everything, or `pip install .` reusing the same build directory
+   (`build-dir` in `[tool.scikit-build]`) plus `cmake --install --component sdk`.
+5. **Data in the package.** One small data file installed inside the package and found through
+   `importlib.resources`, with an environment variable as an override: the pattern of framework's F1 step 13.
+6. **Rebuild cost.** Time a second `pip install .` with a fixed `build-dir` after touching one source file.
+7. A `ci_local.sh` configuration that does the pip install into an empty prefix and runs the Python tests
+   against it with no `PYTHONPATH` or `LD_LIBRARY_PATH` to the build tree.
+
+*Not in this step:* `auditwheel`, manylinux, a static `libstdc++`, PyPI. If a wheel is ever wanted, the
+first probe (does a gcc 16 build get a manylinux tag with `libstdc++` linked statically) would fit here.
+
+*Done when:* items 1 to 3 and 7 pass in `ci_local.sh`; items 4 and 6 are a paragraph of results in
+`README.md` or `CLAUDE.md`; the decision between the recipe forms is a decision row.
+*Goes to:* framework F5 step 6a, its §16.4, and the supplement's recipe (framework §8).
+*If not done:* framework works the layout out in F5 on a tree with a ten-minute build.
+
 ### Also worth doing once: the size of 300 binding files
 
 Not a pattern but a measurement the skeleton makes cheaply: generate about 300 small synthetic classes and
@@ -406,5 +455,6 @@ attributes and 570 shared-pointer types over 300 files). *If not done:* framewor
 | Date | Step | Result |
 |---|---|---|
 | 2026-11-12 | Plan written | First version |
+| 2026-11-16 | P10 added, from framework's session | framework will be a pip-built Python package (scikit-build-core over CMake) with an optional C++ SDK. The SDK install and its consumer test are already in this repository's CMake build; P10 adds the pip build, the two-layout switch, the SDK as a component and data in the package. No wheel work |
 | 2026-11-12 | Independent review (a fresh session; read-only, with two trial runs) | Applied. **P2's premise was wrong:** framework's column-major classes already convert in their own `load`, so the skeleton's row-major load fits; P2 is now the sample of that convention plus two missing element types. **P5:** the converter aborts on framework's files and mis-converts `_derived` and `%rename` silently; a "make it survive" step and silent-drop counting added; no general `%define` expander. **P3:** dry run done (634 changes in 455 files, 11 lines of hand work); step reduced to script tests and one decision. **P4:** per-suite ctests and per-case directories moved to §5; coverage first. **P9:** `blitz_mdspan.h` has no `layout_left` view to build on. Added: n-argument in-place overrides (P6), string arrays (P7), the wider Blitz copy rule (P1), live files instead of `.sample` files, the order against framework's FT0, "if not done" lines |
 | 2026-11-12 | Second independent review (read-only; both dry runs rerun, the converter tried on the 22 `.i` files of `277b657`) | Applied. The first review's corrections held. **P5:** `%sub_state_virtual_func` is used in 13 files beyond its own and gets a specific rule; the test oracle is the converter's own frozen output, not the live bindings; the failure causes corrected (stripped `%{...%}` blocks, template class heads); more silent mis-conversions listed; two vocabulary items dropped, three added. **P2:** the element types are one line each, the work is a project-owned type list; the value-and-gradient type is defined in P2. **P6:** the derived-director case, pure and several-argument in-place overrides, enums, Python methods on a bound class. **P1:** `ArrayAd` is not a deep-copy class. **P0:** `<version>`, a locked gcc 16 environment. **P4:** a `cmake-asan` configuration; sanitizers first as well, since framework's maintainer moved its sanitizer option before FT. "Done when" and "if not done" lines completed |

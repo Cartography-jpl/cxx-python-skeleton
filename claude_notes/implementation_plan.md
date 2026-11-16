@@ -24,6 +24,24 @@ function calling a member `append`, as geocal's `geocal_exception.h` now does. W
 wants it done here too (small change, no reason not to); not done yet. Details:
 `exception_operator_vptr_note.md`.
 
+**Done (2026-11-16, for geocal's Phase 6; geocal plan, Phase 6 "Before starting" 3, committed here, not
+pushed):** (1) geocal's fixes to the files its Phase 6 copies (`cc41fb7`): archive writes through a temporary
+file and a rename, read errors that name the file, the gcc 16 `our_shared_ptr::reset`, `*_SPLIT_INSTANTIATE`,
+`boost_to_std_ptr.py`, `make_compile_commands.py -o Makefile`. (2) `i_to_nanobind.py` runs over geocal's 227
+`.i` files (`70d612f`): templates with several and non-type parameters, specializations, `%define`
+expansion, `#if`, `%pythoncode %{ %}`, enums, `%rename`, operators, data members, null pointer defaults,
+`CXX_PYTHON_RULES_NB_OVERRIDE_REFS`/`_PURE_REFS` for overrides with reference arguments; 77 `HAND CONVERT`
+left, all real hand work; tests in `python/tests/unit/i_to_nanobind_test.py`. (3) The shelve shim
+(`a8b7ebe`): the stub package `skeleton_swig` (`install_swig_names` in `_nanobind_support.py`) loads pickles
+and `.json`/`.db` shelves the SWIG bindings wrote (`unit_test_data/golden/swig_era`). (4) Samples
+(`11b4d01`): `binding_patterns_sample.h` (enums, a renamed method, operators, a two-parameter template).
+(5) The skeleton built and tested in geocal's default env plus nanobind 3.1 (`build-geocal-env` in the
+scratch build area, `run.sh` there): python 3.14.7, gcc 16.2, Boost 1.92; 0 warnings, C++ tests, golden,
+and 278 python tests passed both in the build tree and installed. Two things that env needed: `AFIDSTOP`
+unset (geocal's env activates AFIDS, and `complain_if_afids` stops the build; its `sort` is the system
+one), and `filelock` for the skeleton's test fixture. Adding `nanobind` and `mdspan` to geocal's lock
+changes no other package. The "Open" items below are still open.
+
 **Open (2026-11-13, from geocal, more):** geocal reviewed its plan after its Phase 1 and listed what the
 skeleton should take that `framework_prototype_plan.md` P1 doesn't have yet: **§11.2 of the geocal plan**
 (`../geocal-repo/claude_notes/cpp_modernization_and_library_plan.md`). In short: `cxx_shelve_test.py` compares
