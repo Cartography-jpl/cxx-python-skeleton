@@ -97,7 +97,9 @@ void init_foo(nb::module_& m)
   `Exception`/`TypeError` from the library become `RuntimeError`/`TypeError`.
 * A trampoline override whose argument is a reference to a bound class uses
   `CXX_PYTHON_RULES_NB_OVERRIDE_REF`, not `NB_OVERRIDE_NAME`: the latter copies the object
-  for the call into python.
+  for the call into python. With more arguments, `CXX_PYTHON_RULES_NB_OVERRIDE_REFS`
+  (`CXX_PYTHON_RULES_NB_OVERRIDE_PURE_REFS` for a pure virtual), which pass each object of a
+  bound class by reference and convert the other arguments as usual.
 * Compile the binding files *without* `-fvisibility=hidden` (see `nanobind.am`); nanobind's own
   source keeps it.
 * Run the binding tests under AddressSanitizer at each change: a wrong pointer adjustment can

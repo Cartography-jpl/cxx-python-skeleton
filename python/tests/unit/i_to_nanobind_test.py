@@ -1,0 +1,519 @@
+"""Tests of cxx_python_rules/nanobind/i_to_nanobind.py, the SWIG .i to
+nanobind converter, on small .i files. Each test is a construct geocal's
+.i files have (geocal plan, Phase 6 "Before starting" 3) that the
+converter didn't handle: the generated code is checked as text."""
+
+from __future__ import annotations
+
+import importlib.util
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+_CONVERTER = (
+    Path(__file__).resolve().parents[3]
+    / "cxx_python_rules"
+    / "nanobind"
+    / "i_to_nanobind.py"
+)
+if not _CONVERTER.exists():
+    pytest.skip("no source tree (i_to_nanobind.py)", allow_module_level=True)
+_spec = importlib.util.spec_from_file_location("i_to_nanobind", _CONVERTER)
+assert _spec is not None and _spec.loader is not None
+i2nb = importlib.util.module_from_spec(_spec)
+sys.modules["i_to_nanobind"] = i2nb
+_spec.loader.exec_module(i2nb)
+
+
+def convert(tmp_path: Path, files: dict[str, str], **kw) -> dict[str, str]:
+    """Convert the .i files (name -> text) and return the output files
+    (name -> text)."""
+    src = tmp_path / "src"
+    out = tmp_path / "out"
+    src.mkdir()
+    paths = []
+    for name, text in files.items():
+        p = src / name
+        p.write_text(text)
+        paths.append(p)
+    c = i2nb.Converter("Ns", [src], "ns_director_serialization", "nb", **kw)
+    for p in paths:
+        c.collect_defines(p)
+    for p in paths:
+        c.read(p)
+    c.finish()
+    c.write(out)
+    return {p.name: p.read_text() for p in out.iterdir()}
+
+
+def squash(s: str) -> str:
+    return re.sub(r"\s+", " ", s)
+
+
+def hand(text: str) -> list[str]:
+    return re.findall(r"HAND CONVERT: ([^\n]*)", text)
+
+
+def test_template_two_parameters(tmp_path):
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+%ns_shared_ptr(Ns::Pair<double, int>);
+namespace Ns {
+template<class A, typename B> class Pair : public GenericObject {
+public:
+  Pair(const A& X, const B& Y);
+  A first() const;
+  B second() const;
+};
+%template(Pair_double_int) Ns::Pair<double, int>;
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert 'nb::class_<Pair<double, int>> c(m, "Pair_double_int"' in a
+    assert "std::make_shared<Pair<double, int>>(X, Y)" in a
+    assert "const double & X, const int & Y" in a
+    assert hand(a) == []
+
+
+def test_template_non_type_parameter(tmp_path):
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+template<std::size_t D> class Tiles : public GenericObject {
+public:
+  %python_attribute_std_array(size, int, D);
+  int number() const;
+};
+%template(Tiles_2) Ns::Tiles<2>;
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert 'nb::class_<Tiles<2>> c(m, "Tiles_2"' in a
+    assert "to_std_array<int, 2>" in a
+
+
+def test_std_array_attribute_of_template_type(tmp_path):
+    # The element type is the template argument, itself a template.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+template<class T> class Look : public GenericObject {
+public:
+  %python_attribute_std_array(look_vector, T, 3);
+};
+%template(LookAd) Ns::Look<Ns::Ad<double> >;
+}
+"""
+        },
+    )
+    assert "to_std_array<Ad<double>, 3>" in out["a_nb.cc"]
+
+
+def test_define_macro_and_specialization(tmp_path):
+    # A %define that writes an explicit specialization and its %template,
+    # used once per instance (geocal's %array_ad_template).
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+%define %arr_template(NAME, TYPE, DIM)
+namespace Ns {
+template<> class Arr<TYPE, DIM> : public GenericObject
+{
+public:
+  Arr<TYPE, DIM>(int n1);
+  %python_attribute(rows, int)
+  Ns::Arr<TYPE, DIM> copy() const;
+};
+}
+%template(NAME) Ns::Arr<TYPE, DIM>;
+%enddef
+%arr_template(Arr_double_1, double, 1);
+%arr_template(Arr_double_2, double, 2);
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    for n in (1, 2):
+        assert f'nb::class_<Arr<double, {n}>> c(m, "Arr_double_{n}"' in a
+        assert f"std::make_shared<Arr<double, {n}>>(n1)" in a
+    assert '"copy"' in a
+    assert hand(a) == []
+
+
+def test_forward_template_declaration(tmp_path):
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+template<class T> class Observable;
+template<class T> class Observer : public Ns::GenericObject {
+public:
+  Observer();
+  virtual void notify_update(const T& Observed_object);
+};
+}
+"""
+        },
+    )
+    assert hand(out["a_nb.cc"]) == []
+
+
+def test_preprocessor_and_rename_before_class(tmp_path):
+    # The class after "#ifdef SWIGPYTHON %rename ... #endif" was lost.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+#ifdef SWIGPYTHON
+%rename("__dem") Igc::dem;
+#endif
+#if SWIG_VERSION < 0x040000
+class OldSwig { };
+#else
+class Igc : public GenericObject {
+public:
+  Igc();
+  int dem() const;
+  int other() const;
+};
+#endif
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert 'nb::class_<Igc> c(m, "Igc"' in a
+    assert 'c.def("__dem", &Igc::dem' in a
+    assert 'c.def("other", &Igc::other' in a
+    assert "OldSwig" not in a
+
+
+def test_pythoncode_percent_braces(tmp_path):
+    # %pythoncode %{ %} was taken for a %{ %} include block, and its python
+    # comments for preprocessor lines.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+%{
+#include "a.h"
+%}
+namespace Ns {
+class A : public GenericObject {
+public:
+  A();
+%pythoncode %{
+def __getitem__(self, key):
+  # if the key is missing
+  return {"a": 1}[key]
+%}
+};
+}
+%pythoncode %{
+__all__ = []
+%}
+"""
+        },
+    )
+    a = out["a_nb.cc"]
+    assert '#include "a.h"' in a
+    assert "# if the key is missing" in a
+    assert len(hand(a)) == 2
+
+
+def test_enums(tmp_path):
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+enum Band { BAND1, BAND2 = 4 };
+class VicarFile : public GenericObject {
+public:
+  enum access_type {READ, WRITE, UPDATE};
+  enum {LAND=0, OCEAN=1};
+  VicarFile(const std::string& Fname, access_type Access = READ);
+  access_type access() const;
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert (
+        'nb::enum_<VicarFile::access_type>(c, "access_type", nb::is_arithmetic())' in a
+    )
+    assert '.value("READ", VicarFile::READ)' in a
+    assert ".export_values();" in a
+    assert 'c.attr("LAND") = static_cast<int>(VicarFile::LAND);' in a
+    assert 'nb::enum_<Band>(m, "Band", nb::is_arithmetic())' in a
+    # Types and defaults name the class.
+    assert "VicarFile::access_type Access" in a
+    assert '"Access"_a = VicarFile::READ' in a
+    # The enum is bound before the constructor (its default needs it).
+    assert a.index("nb::enum_<VicarFile::access_type>") < a.index("nb::new_")
+
+
+def test_rename_forms(tmp_path):
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+%rename("next") TileIt::operator++;
+%rename(quat_normalize) normalize(Quat& Q);
+%rename(append) push_back;
+void normalize(Quat& Q);
+void normalize(double& Q);
+class TileIt : public GenericObject {
+public:
+  TileIt& operator++();
+  void push_back(int V);
+};
+class Igc : public GenericObject {
+public:
+  %rename(_v_number_line) number_line;
+  virtual int number_line();
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert 'c.def("next", &TileIt::operator++' in a
+    assert 'c.def("append", &TileIt::push_back' in a
+    assert 'm.def("quat_normalize", nb::overload_cast<Quat &>(&normalize)' in a
+    assert 'm.def("normalize", nb::overload_cast<double &>(&normalize)' in a
+    assert 'c.def("_v_number_line", &Igc::number_line' in a
+
+
+def test_operators(tmp_path):
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class Ad : public GenericObject {
+public:
+  bool operator<(const Ad& V) const;
+  bool operator==(const Ad& V) const;
+  Ad operator+=(const Ad& V);
+  Ad operator+=(double V);
+  double operator()(double X) const;
+  Ad operator-() const;
+  Ad operator++();
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert 'c.def("__lt__", &Ad::operator<' in a
+    assert 'c.def("__eq__", &Ad::operator==' in a
+    assert 'c.def("__call__", &Ad::operator()' in a
+    assert 'c.def("__neg__", &Ad::operator-' in a
+    assert (
+        'c.def("__iadd__", nb::overload_cast<double>(&Ad::operator+=), "V"_a, '
+        "nb::rv_policy::reference_internal" in a
+    )
+    # An operator python has no method for, and no %rename.
+    assert any("operator++" in h for h in hand(a))
+
+
+def test_data_members(tmp_path):
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class ImageCoordinate : public GenericObject {
+public:
+  ImageCoordinate();
+  double line, sample;
+  static const Time min_valid_time;
+  static const int default_number_thread = 10;
+  const int fixed;
+};
+}
+"""
+        },
+    )
+    a = out["a_nb.cc"]
+    assert 'c.def_rw("line", &ImageCoordinate::line);' in a
+    assert 'c.def_rw("sample", &ImageCoordinate::sample);' in a
+    assert 'c.def_ro_static("min_valid_time", &ImageCoordinate::min_valid_time);' in a
+    assert 'c.def_ro_static("default_number_thread"' in a
+    assert 'c.def_ro("fixed", &ImageCoordinate::fixed);' in a
+    assert hand(a) == []
+
+
+def test_typemaps(tmp_path):
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+%typemap(in,numinputs=0) Ecr &OUTPUT (Ns::Ecr temp) {
+  $1 = &temp;
+}
+%typemap(argout) Ecr &OUTPUT {
+  %append_output(SWIG_NewPointerObj(%as_voidptr(x), $descriptor(X *), 1));
+}
+%typemap(out) const boost::shared_ptr< Ns::GenericObject >& {
+  $result = foo($1);
+}
+%typemap(directorin) ImageCoordinate &OUTPUT2 ""
+%typemap(out) std::string {
+  $result = PyBytes_FromStringAndSize($1.data(), $1.size());
+}
+"""
+        },
+    )
+    a = out["a_nb.cc"]
+    # The OUTPUT and GenericObject ones aren't needed; the bytes one is.
+    assert [h.split("{")[0].strip() for h in hand(a)] == ["%typemap(out) std::string"]
+    assert "OUTPUT typemap" in a and "(3x)" in a
+
+
+def test_geocal_macro_names(tmp_path):
+    # %geocal_shared_ptr and %shared_ptr are SWIG's pointer setup; the
+    # director serialization macro name is an option.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+%geocal_shared_ptr(Ns::A);
+%shared_ptr(Ns::B);
+%python_export("A");
+namespace Ns {
+%feature("director") A;
+class A : public GenericObject {
+public:
+  A();
+  virtual int f(int v) const;
+};
+}
+%ns_director_serialization(a, A)
+"""
+        },
+    )
+    a = out["a_nb.cc"]
+    assert hand(a) == []
+    assert "CXX_PYTHON_RULES_NB_DIRECTOR_SERIALIZATION(PyA, Ns::A, A)" not in a
+    assert "CXX_PYTHON_RULES_NB_DIRECTOR_SERIALIZATION(PyA, A, A)" in a
+
+
+def test_override_with_reference_arguments(tmp_path):
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class ImageCoordinate : public GenericObject {
+public:
+  ImageCoordinate();
+};
+%feature("director") Igc;
+class Igc : public GenericObject {
+public:
+  Igc();
+  virtual int f(int Image_index, const ImageCoordinate& Ic) const;
+  virtual int g(int Image_index, const ImageCoordinate& Ic) const = 0;
+  virtual int h(const ImageCoordinate& Ic) const;
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert 'CXX_PYTHON_RULES_NB_OVERRIDE_REFS("f", f, Image_index, Ic)' in a
+    assert 'CXX_PYTHON_RULES_NB_OVERRIDE_PURE_REFS("g", g, Image_index, Ic)' in a
+    assert 'CXX_PYTHON_RULES_NB_OVERRIDE_REF("h", h, Ic)' in a
+    assert hand(a) == []
+
+
+def test_null_pointer_default(tmp_path):
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  A(const boost::shared_ptr<Refraction>& R = boost::shared_ptr<Refraction>(),
+    const boost::shared_ptr<Datum>& D = boost::shared_ptr<Datum>(new Geoid()));
+};
+}
+"""
+        },
+    )
+    a = out["a_nb.cc"]
+    assert '"R"_a.none() = std::shared_ptr<Refraction>()' in a
+    # Not null: no .none().
+    assert '"D"_a = std::shared_ptr<Datum>(new Geoid())' in a
+    assert "boost::" not in a
+
+
+def test_import_cycle(tmp_path):
+    out = convert(
+        tmp_path,
+        {
+            "a.i": '%import "b.i"\nnamespace Ns { class A : public GenericObject {}; }\n',
+            "b.i": '%import "a.i"\nnamespace Ns { class B : public GenericObject {}; }\n',
+        },
+    )
+    init = out["nb_init.cc"]
+    assert "init_a(m);" in init and "init_b(m);" in init
+
+
+def test_unknown_template(tmp_path):
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+%template(ArrayAd_1) blitz::Array<Ns::Ad<double>, 1>;
+"""
+        },
+    )
+    assert any("blitz::Array<Ad<double>, 1>" in h for h in hand(out["a_nb.cc"]))
+
+
+def test_notabstract_and_copyctor(tmp_path):
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+%feature("notabstract") V;
+%copyctor R;
+class V : public GenericObject {
+public:
+  V();
+  virtual int f() const = 0;
+};
+class R : public GenericObject {
+public:
+  R(int A);
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert "std::make_shared<V>()" in a
+    assert "std::make_shared<R>(V)" in a
+    assert hand(a) == []

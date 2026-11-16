@@ -53,19 +53,41 @@ follows them:
   a copy; std::istream&/std::ostream& -> a python file object.
 * print_to_string -> also __str__.
 * free functions -> m.def.
+* public data members -> def_rw / def_ro (_static for static ones), as SWIG
+  made them attributes.
+* enums -> nb::enum_ (is_arithmetic) with the values also in the class or
+  module, as SWIG had them; an anonymous enum -> int constants.
+* operators -> python's methods (__eq__, __lt__, __call__, __iadd__, ...;
+  in-place ones return the object itself). %rename -> the python name
+  (Class::name, name, name(signature), an operator).
+* class templates with any number of parameters, also non-type ones, and
+  explicit specializations (template<> class X<A, B>) for %template.
+* %define macros (other than the ones above) are expanded where used;
+  #if/#ifdef/#ifndef are decided as SWIG's preprocessor would for python.
+* virtual functions with arguments that are references to a bound class
+  -> CXX_PYTHON_RULES_NB_OVERRIDE_REF(S) (NB_OVERRIDE would pass a copy).
+* a parameter whose default is a null pointer -> .none().
+* not needed, left out with a note at the end of the file: OUTPUT
+  typemaps, out typemaps for GenericObject, %feature("autodoc"), #define
+  lines for SWIG.
 
-Anything else (%extend, %pythoncode other than the attribute macros,
-%typemap, ...) is copied into the output as a "HAND CONVERT" comment.
+Anything else (%extend, %pythoncode other than the attribute macros, other
+%typemaps, %template of a type that isn't a class template of the .i files,
+an operator python has no method for, ...) is copied into the output as a
+"HAND CONVERT" comment. Tested by python/tests/unit/i_to_nanobind_test.py;
+on geocal's 227 .i files (2026-11-16) the HAND CONVERT list is 77 items
+(%pythoncode, %extend, bytes and index array typemaps, three library
+templates).
 """
 
 from __future__ import annotations
 
 import argparse
+import collections
 import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-
 
 # ---------------------------------------------------------------------------
 # Parsing helpers
@@ -109,8 +131,143 @@ def split_top(s: str, sep: str = ",") -> list[str]:
 
 
 def strip_comments(s: str) -> str:
-    s = re.sub(r"/\*.*?\*/", "", s, flags=re.S)
+    s = re.sub(r"/\*.*?\*/", "", s, flags=re.DOTALL)
     return re.sub(r"//[^\n]*", "", s)
+
+
+# Preprocessor symbols as SWIG sees them when it makes python bindings.
+# An #if on anything else is taken as true, and reported (HAND CONVERT).
+PP_DEFINED = {"SWIG": True, "SWIGPYTHON": True, "__cplusplus": True}
+PP_VALUES = {"SWIG_VERSION": 0x040300}
+
+
+def pp_eval(cond: str, defs: set[str] | None = None) -> bool | None:
+    """Value of the condition of an #if, or None if it names something
+    unknown. defs: names #defined so far in the file."""
+    unknown = False
+    defs = defs or set()
+
+    def defined(m):
+        n = m.group(1)
+        # Anything else is defined only by a compiler or a configure test,
+        # which SWIG doesn't see.
+        ok = n in PP_DEFINED or n in PP_VALUES or n in defs
+        return "True" if ok else "False"
+
+    e = re.sub(r"\bdefined\s*\(?\s*(\w+)\s*\)?", defined, cond)
+
+    def value(m):
+        nonlocal unknown
+        n = m.group(0)
+        if n in ("True", "False", "and", "or", "not"):
+            return n
+        if n in PP_VALUES:
+            return str(PP_VALUES[n])
+        unknown = True
+        return "0"
+
+    e = e.replace("&&", " and ").replace("||", " or ")
+    e = re.sub(r"!(?!=)", " not ", e)
+    e = re.sub(r"\b[A-Za-z_]\w*\b", value, e)
+    try:
+        res = bool(eval(e, {"__builtins__": {}}))
+    except (SyntaxError, NameError, TypeError, ZeroDivisionError):
+        return None
+    return None if unknown else res
+
+
+def preprocess(text: str) -> tuple[str, list[str]]:
+    """Apply the #if/#ifdef/#ifndef/#else/#elif/#endif lines (SWIG's
+    preprocessor runs before it reads the declarations). Returns the text
+    and the conditions it couldn't decide (their code is kept)."""
+    out, unknown = [], []
+    defs: set[str] = set()
+    stack: list[tuple[bool, bool]] = []  # (active, a branch was taken)
+
+    def active() -> bool:
+        return all(a for a, _ in stack)
+
+    for line in text.split("\n"):
+        m = re.match(r"^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b\s*(.*?)\s*$", line)
+        if not m:
+            # (#include and #define lines stay: they are in %{ %} blocks.)
+            dm = re.match(r"^\s*#\s*define\s+(\w+)", line)
+            if dm and active():
+                defs.add(dm.group(1))
+            out.append(line if active() else "")
+            continue
+        d, rest = m.group(1), m.group(2)
+        if d in ("if", "ifdef", "ifndef", "elif"):
+            if d == "ifdef":
+                v = pp_eval(f"defined({rest})", defs)
+            elif d == "ifndef":
+                v = pp_eval(f"!defined({rest})", defs)
+            else:
+                v = pp_eval(rest, defs)
+            if v is None:
+                unknown.append(f"#{d} {rest}")
+                v = True
+            if d == "elif":
+                _, taken = stack.pop()
+                stack.append((v and not taken, taken or v))
+            else:
+                stack.append((v, v))
+        elif d == "else" and stack:
+            _, taken = stack.pop()
+            stack.append((not taken, True))
+        elif d == "endif" and stack:
+            stack.pop()
+        out.append("")
+    return "\n".join(out), unknown
+
+
+def parse_class_head(head: str):
+    """Parse 'template<...> class Name<spec> : bases'. Returns (template
+    parameter names or None, name, specialization arguments or None, base
+    list), or None if head isn't a class head."""
+    m = re.match(
+        r"^(?:template\s*<(?P<tp>[^<>]*)>\s*)?(?:class|struct)\s+(\w+)\s*", head
+    )
+    if not m:
+        return None
+    tparams = None
+    if m.group("tp") is not None:
+        tparams = [p.split()[-1] for p in split_top(m.group("tp")) if p.split()]
+    name, rest = m.group(2), head[m.end() :]
+    spec = None
+    if rest.startswith("<"):
+        e = match_brace(rest, 0, "<", ">")
+        spec, rest = rest[1 : e - 1].strip(), rest[e:].strip()
+    bases = []
+    if rest.startswith(":"):
+        bases = [
+            re.sub(r"^(public|protected|private|virtual|\s)+", "", b)
+            for b in split_top(rest[1:])
+        ]
+    return tparams, name, spec, bases
+
+
+# C++ operators and the python methods SWIG made of them. A unary minus
+# (no parameter) is __neg__.
+OPERATORS = {
+    "operator==": "__eq__",
+    "operator!=": "__ne__",
+    "operator<": "__lt__",
+    "operator<=": "__le__",
+    "operator>": "__gt__",
+    "operator>=": "__ge__",
+    "operator+": "__add__",
+    "operator-": "__sub__",
+    "operator*": "__mul__",
+    "operator/": "__truediv__",
+    "operator+=": "__iadd__",
+    "operator-=": "__isub__",
+    "operator*=": "__imul__",
+    "operator/=": "__itruediv__",
+    "operator()": "__call__",
+    "operator[]": "__getitem__",
+}
+INPLACE = {"__iadd__", "__isub__", "__imul__", "__itruediv__"}
 
 
 def norm_type(t: str) -> str:
@@ -157,12 +314,30 @@ class Attr:
 
 
 @dataclass
+class Member:
+    """A public data member (SWIG made it an attribute)."""
+
+    name: str
+    type: str
+    static: bool = False
+    const: bool = False
+
+
+@dataclass
+class Enum:
+    name: str  # "" for an anonymous enum
+    values: list[str]
+
+
+@dataclass
 class ClassInfo:
     name: str
     module: str
     bases: list[str]
     body: str
-    template: str | None = None  # template parameter name
+    template: list[str] | None = None  # template parameter names
+    enums: list[Enum] = field(default_factory=list)
+    members: list[Member] = field(default_factory=list)
     ctors: list[Func] = field(default_factory=list)
     protected_default_ctor: bool = False
     methods: list[Func] = field(default_factory=list)
@@ -185,6 +360,8 @@ class Module:
     items: list[tuple[str, object]] = field(default_factory=list)  # order
     hand: list[str] = field(default_factory=list)
     functions: list[Func] = field(default_factory=list)
+    # Notes on what was left out on purpose (not HAND CONVERT).
+    notes: list[str] = field(default_factory=list)
 
 
 # Types a setter takes by value (swig_python_attribute.i declares
@@ -204,9 +381,10 @@ SCALARS = {
 
 FUNC_RE = re.compile(
     r"^(?P<pre>(?:(?:static|virtual|inline|explicit)\s+)*)"
-    r"(?P<ret>.*?)\b(?P<name>~?\w+)\s*\((?P<params>.*)\)\s*"
+    r"(?P<ret>.*?)(?P<name>\boperator\s*(?:\(\s*\)|\[\s*\]|[^\w\s(]+)|\b~?\w+)"
+    r"\s*\((?P<params>.*)\)\s*"
     r"(?P<const>const)?\s*(?:override)?\s*(?P<pure>=\s*0)?\s*$",
-    re.S,
+    re.DOTALL,
 )
 
 
@@ -229,13 +407,39 @@ def parse_params(s: str) -> list[Param]:
     return res
 
 
+def parse_members(stmt: str) -> list[Member]:
+    """The data members a declaration like "static const int a = 1, b"
+    declares, or [] if it isn't one."""
+    parts = split_top(stmt)
+    m = re.match(
+        r"^(?P<static>static\s+)?(?P<const>const\s+)?(?:mutable\s+)?"
+        r"(?P<type>[\w:<>, *&]+?)\s*\b(?P<name>\w+)\s*(?:\[[^]]*\])?\s*(?:=.*)?$",
+        parts[0] if parts else "",
+        re.DOTALL,
+    )
+    if not m or not m.group("type").strip() or "(" in stmt.split("=")[0]:
+        return []
+    typ = norm_type(m.group("type"))
+    res = [
+        Member(m.group("name"), typ, bool(m.group("static")), bool(m.group("const")))
+    ]
+    for p in parts[1:]:
+        n = re.match(r"^\s*[*&]?\s*(\w+)", p)
+        if n:
+            res.append(Member(n.group(1), typ, res[0].static, res[0].const))
+    return res
+
+
 def parse_func(stmt: str) -> Func | None:
     m = FUNC_RE.match(stmt.strip())
     if not m:
         return None
     pre = m.group("pre")
+    name = m.group("name")
+    if name.startswith("operator"):
+        name = re.sub(r"\s+", "", name)
     return Func(
-        name=m.group("name"),
+        name=name,
         ret=norm_type(m.group("ret")),
         params=parse_params(m.group("params")),
         const=bool(m.group("const")),
@@ -274,13 +478,30 @@ def statements(body: str):
                 "nodefaultctor",
                 "include",
                 "import",
+                "module",
+                "copyctor",
             ):
                 k = body.index(";", i) if ";" in body[i:] else n
                 nl = body.find("\n", i)
-                if name in ("include", "import") and nl != -1 and nl < k:
+                if name in ("include", "import", "module") and nl != -1 and nl < k:
                     k = nl
                 yield ("directive", body[i:k])
                 i = k + 1
+                cur = ""
+                continue
+            if name in ("typemap", "typecheck") and j < n and body[j] == "(":
+                # %typemap(...) decl { code } or %typemap(...) decl "code";
+                k = match_brace(body, j, "(", ")")
+                m2 = re.compile(r'[{";]').search(body, k)
+                e = m2.start() if m2 else n
+                if m2 and m2.group(0) == "{":
+                    e = match_brace(body, e)
+                elif m2 and m2.group(0) == '"':
+                    e = body.index('"', e + 1) + 1
+                while e < n and body[e] in " \t\n;":
+                    e += 1
+                yield ("typemap", body[i:e].strip())
+                i = e
                 cur = ""
                 continue
             if j < n and body[j] == "(":
@@ -316,6 +537,15 @@ def statements(body: str):
         elif c == "{":
             k = match_brace(body, i)
             s = cur.strip()
+            em = re.match(r"^(?:typedef\s+)?enum\s*(?:class\s+)?(\w*)", s)
+            if em:
+                # enum Name { A, B = 2 }; (a typedef'd name after the brace
+                # is dropped with the ';')
+                yield ("enum", em.group(1), body[i + 1 : k - 1])
+                e = body.find(";", k)
+                i = n if e == -1 else e + 1
+                cur = ""
+                continue
             if re.match(
                 r"^(template\s*<[^>]*>\s*)?(class|struct)\b", s
             ) or s.startswith("namespace"):
@@ -369,16 +599,143 @@ class Converter:
         self.directors: set[str] = set()
         self.header_text: dict[str, str] = {}
         self.extend_pickle_vector: set[str] = set()
+        # %define macros other than the ones handled here: name ->
+        # (parameters, body). Expanded where they are used.
+        self.defines: dict[str, tuple[list[str], str]] = {}
+        # Explicit specializations (template<> class X<A, B>), by "X<A, B>".
+        self.specializations: dict[str, ClassInfo] = {}
+        # %rename: (class it applies to or None for any, C++ name,
+        # parameter types or None for any overload, python name).
+        self.renames: list[tuple[str | None, str, list[str] | None, str]] = []
+        # The text of each %pythoncode block (kept out of the parsing).
+        self.pycode: list[str] = []
+        self.nodefault: set[str] = set()
+        self.notabstract: set[str] = set()  # %feature("notabstract")
+        self.copyctor: set[str] = set()  # %copyctor
+        self.pending_director_serialization: list[str] = []
 
     # -- reading -----------------------------------------------------------
 
+    def handled_macro(self, name: str) -> bool:
+        """Is %name one this converter handles itself (never expanded
+        from its %define)?"""
+        return (
+            name.startswith(("python_attribute", "pickle_"))
+            or name.endswith("shared_ptr")
+            or name
+            in (
+                "shared_ptr_value_traits",
+                "shared_ptr_type_mapper",
+                "python_export",
+                "base_import",
+                "pythoncode",
+                "template",
+                self.director_macro,
+            )
+        )
+
+    def collect_defines(self, path: Path) -> None:
+        """Read the %define macros of a file. Call for every file before
+        read(), since a macro can be used in another file."""
+        for m in re.finditer(
+            r"%define\s+%?(\w+)\s*(?:\(([^)]*)\))?(.*?)%enddef",
+            path.read_text(),
+            re.DOTALL,
+        ):
+            if self.handled_macro(m.group(1)):
+                continue
+            params = [
+                p.strip().rstrip(".").strip()
+                for p in (m.group(2) or "").split(",")
+                if p.strip()
+            ]
+            self.defines[m.group(1)] = (params, m.group(3))
+
+    def expand(self, text: str, depth: int = 0) -> str:
+        """Expand the uses of the %define macros in text."""
+        if not self.defines or depth > 10:
+            return text
+        pat = re.compile(r"%(" + "|".join(map(re.escape, self.defines)) + r")\b")
+        out, i = [], 0
+        while m := pat.search(text, i):
+            params, body = self.defines[m.group(1)]
+            j = m.end()
+            ws = re.match(r"\s*", text[j:]).end()
+            args: list[str] = []
+            if text[j + ws : j + ws + 1] == "(":
+                k = match_brace(text, j + ws, "(", ")")
+                args = split_top(text[j + ws + 1 : k - 1])
+                j = k
+            elif params:
+                out.append(text[i:j])
+                i = j
+                continue
+            if params:
+                # The last parameter of "NAME(A, B...)" takes the rest.
+                if len(args) > len(params):
+                    args = args[: len(params) - 1] + [
+                        ", ".join(args[len(params) - 1 :])
+                    ]
+                mp = dict(zip(params, args))
+                body = re.sub(
+                    r"\b(" + "|".join(map(re.escape, mp)) + r")\b",
+                    lambda x, mp=mp: mp[x.group(1)],
+                    body,
+                )
+                body = re.sub(r"\s*##\s*", "", body)
+            out += [text[i : m.start()], self.expand(body, depth + 1)]
+            i = j
+        out.append(text[i:])
+        return "".join(out)
+
+    def protect_pythoncode(self, text: str) -> str:
+        """Replace each %pythoncode %{...%} and %pythoncode {...} by
+        %pythoncode(@PYCODEn@), so its python text isn't parsed (or read by
+        the preprocessing as # lines)."""
+
+        def keep(code: str) -> str:
+            self.pycode.append(code)
+            return f"%pythoncode(@PYCODE{len(self.pycode) - 1}@)"
+
+        text = re.sub(
+            r"%pythoncode\s*%\{(.*?)%\}",
+            lambda m: keep(m.group(1)),
+            text,
+            flags=re.DOTALL,
+        )
+        out, i = [], 0
+        pat = re.compile(r"%pythoncode\s*\{")
+        while m := pat.search(text, i):
+            k = match_brace(text, m.end() - 1)
+            out += [text[i : m.start()], keep(text[m.end() : k - 1])]
+            i = k
+        out.append(text[i:])
+        return "".join(out)
+
+    def restore(self, s: str) -> str:
+        """Put the %pythoncode text back (for HAND CONVERT comments)."""
+        return re.sub(r"@PYCODE(\d+)@", lambda m: self.pycode[int(m.group(1))], s)
+
     def read(self, path: Path) -> None:
-        text = path.read_text()
         mod = Module(path.stem, path)
         self.modules[mod.name] = mod
-        for b in re.findall(r"%\{(.*?)%\}", text, flags=re.S):
+        text = re.sub(r"%define\b.*?%enddef", "", path.read_text(), flags=re.DOTALL)
+        text = self.protect_pythoncode(self.expand(text))
+        text, unknown = preprocess(text)
+        for u in unknown:
+            mod.hand.append(f"{u}: not decided by this converter, its code was kept")
+        for b in re.findall(r"%\{(.*?)%\}", text, flags=re.DOTALL):
             mod.includes += re.findall(r'#include\s*"([^"]+)"', b)
-        text = re.sub(r"%\{.*?%\}", "", text, flags=re.S)
+        text = re.sub(r"%\{.*?%\}", "", text, flags=re.DOTALL)
+        # A #define outside %{ %} is for SWIG's preprocessor (SWIG made no
+        # python constant of these: their values aren't literals).
+        for m in re.finditer(
+            r"^\s*#\s*(define|undef|include)\b.*$", text, re.MULTILINE
+        ):
+            mod.notes.append(f"a #{m.group(1)} for SWIG")
+        text = re.sub(
+            r"^\s*#\s*(define|undef|include)\b.*$", "", text, flags=re.MULTILINE
+        )
         text = strip_comments(text)
         for m in re.finditer(
             r'%base_import\((\w+)\)|%import\s*(?:\([^)]*\))?\s*"(\w+)\.i"', text
@@ -386,33 +743,95 @@ class Converter:
             mod.imports.append(m.group(1) or m.group(2))
         self.parse_body(text, mod, None)
 
+    def qualify_enums(self, ci: ClassInfo) -> None:
+        """In ci's declarations, name its enum types and values with the
+        class (Cls::E), as code outside the class has to."""
+        names = [e.name for e in ci.enums if e.name]
+        values = {v for e in ci.enums for v in e.values}
+        if not names and not values:
+            return
+        own = ci.name
+
+        def q(t: str) -> str:
+            if not names:
+                return t
+            return re.sub(
+                r"(?<![:\w])(" + "|".join(names) + r")(?!\w)", rf"{own}::\1", t
+            )
+
+        for f in ci.ctors + ci.methods:
+            f.ret = q(f.ret)
+            for p in f.params:
+                p.type = q(p.type)
+                if p.default in values:
+                    p.default = f"{own}::{p.default}"
+        for a in ci.attrs:
+            a.type = q(a.type)
+
     def parse_body(self, body: str, mod: Module, cls: ClassInfo | None) -> None:
         public = True
+        hand = cls.hand if cls else mod.hand
         for st in statements(body):
             kind = st[0]
             if kind == "label":
                 public = st[1] == "public"
+                continue
+            if kind == "enum":
+                if public:
+                    e = Enum(
+                        st[1],
+                        [
+                            v.split("=")[0].strip()
+                            for v in split_top(st[2])
+                            if v.strip()
+                        ],
+                    )
+                    if cls:
+                        cls.enums.append(e)
+                    else:
+                        mod.items.append(("enum", e))
+                continue
+            if kind == "typemap":
+                decl = re.split(r'[{"]', st[1], maxsplit=1)[0]
+                if re.search(r"&\s*OUTPUT\d*\b", decl):
+                    # The converter returns OUTPUT arguments itself.
+                    mod.notes.append(
+                        "an OUTPUT typemap (the converter returns OUTPUT arguments)"
+                    )
+                elif re.match(r"%typemap\(out\)", decl) and "GenericObject" in decl:
+                    mod.notes.append(
+                        "an out typemap for GenericObject (the type registry's "
+                        "caster returns the most derived python type)"
+                    )
+                else:
+                    hand.append(st[1])
                 continue
             if kind == "block":
                 head, inner = st[1], st[2]
                 if head.startswith("namespace"):
                     self.parse_body(inner, mod, cls)
                     continue
-                m = re.match(
-                    r"^(?:template\s*<\s*class\s+(\w+)\s*>\s*)?(?:class|struct)\s+(\w+)\s*(?::\s*(.*))?$",
-                    head,
-                    re.S,
-                )
-                tparam, name, bases = m.group(1), m.group(2), m.group(3)
-                bl = [
-                    re.sub(r"^(public|protected|private|virtual|\s)+", "", b)
-                    for b in split_top(bases or "")
-                ]
+                ph = parse_class_head(head)
+                if ph is None:
+                    hand.append(head + " {" + inner + "}")
+                    continue
+                tparams, name, spec, bases = ph
+                if spec is not None:
+                    # Constructors of a specialization are written X<A, B>(...).
+                    inner = re.sub(rf"\b{name}\s*<[^();]*?>\s*\(", f"{name}(", inner)
                 ci = ClassInfo(
-                    name, mod.name, [norm_type(b) for b in bl], inner, template=tparam
+                    name,
+                    mod.name,
+                    [norm_type(b) for b in bases],
+                    inner,
+                    template=tparams or None,
                 )
                 self.parse_body(inner, mod, ci)
-                if tparam:
+                self.qualify_enums(ci)
+                if spec is not None:
+                    full = norm_type(f"{name}<{spec}>").replace(f"{self.ns}::", "")
+                    self.specializations[full] = ci
+                elif tparams:
                     self.templates[name] = ci
                 else:
                     self.classes[name] = ci
@@ -425,17 +844,16 @@ class Converter:
                 self.directive(st[1], mod, cls)
                 continue
             if kind == "extend":
-                (cls.hand if cls else mod.hand).append(f"%extend {st[1]} {{{st[2]}}}")
+                hand.append(f"%extend {st[1]} {{{st[2]}}}")
                 continue
             stmt = st[1]
-            if (
-                stmt.startswith("template")
-                or stmt.startswith("class ")
-                or stmt.startswith("using")
+            if re.match(
+                r"^(template\b|class |struct |using\b|typedef\b|friend\b)", stmt
             ):
+                # Forward declarations, typedefs: nothing to bind.
                 continue
             if cls is None:
-                if stmt.startswith("namespace") or stmt.startswith("%"):
+                if stmt.startswith(("namespace", "%")):
                     continue
                 f = parse_func(stmt)
                 if f:
@@ -448,7 +866,11 @@ class Converter:
                 continue
             f = parse_func(stmt)
             if f is None:
-                cls.hand.append(stmt)
+                mem = parse_members(stmt)
+                if mem and public:
+                    cls.members += mem
+                elif not mem:
+                    cls.hand.append(stmt)
                 continue
             if f.name.startswith("~"):
                 continue
@@ -465,25 +887,26 @@ class Converter:
     def macro(self, st, mod: Module, cls: ClassInfo | None) -> None:
         name, arg = st[1], st[2]
         args = split_top(arg)
-        if name in (
-            "skeleton_shared_ptr",
-            "python_export",
+        if name.endswith("shared_ptr") or name in (
             "shared_ptr_value_traits",
+            "shared_ptr_type_mapper",
+            "python_export",
             "base_import",
             "include",
             "import",
             "module",
+            "template",
         ):
-            return
-        if name == "template":
-            pyname, typ = arg.strip(), None
             return
         if cls is not None:
             if name.startswith("python_attribute"):
                 if name == "python_attribute_std_array":
                     cls.attrs.append(
                         Attr(
-                            name, args[0], args[0], f"std::array<{args[1]}, {args[2]}>"
+                            name,
+                            args[0],
+                            args[0],
+                            norm_type(f"std::array<{args[1]}, {args[2]}>"),
                         )
                     )
                 elif name.startswith("python_attribute2"):
@@ -511,13 +934,8 @@ class Converter:
                 cls.hand.append("%pythoncode " + st[-1].strip())
                 return
         if name == self.director_macro:
-            self.pending_director_serialization = getattr(
-                self, "pending_director_serialization", []
-            )
             self.pending_director_serialization.append(args[1])
             return
-        if name == "extend" or (st[0] == "macro_block" and name == "extend"):
-            pass
         text = f"%{name}({arg})" + (
             " {" + st[3] + "}" if st[0] == "macro_block" else ""
         )
@@ -529,7 +947,18 @@ class Converter:
         if m:
             self.directors.add(norm_type(m.group(1)).replace(f"{self.ns}::", ""))
             return
-        m = re.match(r"%template\((\w+)\)\s*(.+)$", d, re.S)
+        if re.match(r'%feature\("autodoc"', d):
+            mod.notes.append('%feature("autodoc") (docstrings come from doxygen)')
+            return
+        m = re.match(r'%feature\("notabstract"\)\s*(.+)$', d)
+        if m:
+            self.notabstract.add(norm_type(m.group(1)).replace(f"{self.ns}::", ""))
+            return
+        m = re.match(r"%copyctor\s+(.+)$", d)
+        if m:
+            self.copyctor.add(norm_type(m.group(1)).replace(f"{self.ns}::", ""))
+            return
+        m = re.match(r"%template\((\w+)\)\s*(.+)$", d, re.DOTALL)
         if m:
             pyname, typ = m.group(1), norm_type(m.group(2))
             typ = typ.replace(f"{self.ns}::", "")
@@ -540,19 +969,23 @@ class Converter:
                 self.instances[typ] = pyname
                 mod.items.append(("instance", (typ, pyname)))
             return
-        m = re.match(r"%extend\s+(\S+)", d)
-        if re.match(r"%(nodefaultctor)\s+(\S+)", d):
-            n = (
-                re.match(r"%nodefaultctor\s+(\S+)", d)
-                .group(1)
-                .replace(f"{self.ns}::", "")
-            )
-            self.nodefault = getattr(self, "nodefault", set())
-            self.nodefault.add(n)
+        m = re.match(r'%rename\s*\(\s*"?(\w+)"?\s*\)\s*(.+)$', d, re.DOTALL)
+        if m:
+            pyname, target = m.group(1), re.sub(r"\s+", " ", m.group(2)).strip()
+            sig = None
+            if "(" in target and not re.search(r"operator\s*\(\s*\)$", target):
+                k = target.index("(")
+                sig = [p.type for p in parse_params(target[k + 1 : target.rindex(")")])]
+                target = target[:k].strip()
+            parts = target.replace(f"{self.ns}::", "").split("::")
+            owner = parts[-2] if len(parts) > 1 else (cls.name if cls else None)
+            self.renames.append((owner, re.sub(r"\s+", "", parts[-1]), sig, pyname))
             return
-        if re.match(
-            r"%(include|import|base_import|module|rename|naturalvar|ignore)\b", d
-        ):
+        m = re.match(r"%nodefaultctor\s+(\S+)", d)
+        if m:
+            self.nodefault.add(m.group(1).replace(f"{self.ns}::", ""))
+            return
+        if re.match(r"%(include|import|base_import|module|naturalvar|ignore)\b", d):
             return
         (cls.hand if cls else mod.hand).append(d)
 
@@ -587,11 +1020,37 @@ class Converter:
                     )
         return res
 
-    def instantiate(self, typ: str, pyname: str) -> ClassInfo:
-        m = re.match(r"(\w+)<(.+)>$", typ)
-        tname, targ = m.group(1), m.group(2)
-        t = self.templates[tname]
-        sub = lambda s: re.sub(rf"\b{t.template}\b", targ, s)
+    def instantiate(self, typ: str, pyname: str) -> ClassInfo | None:
+        """The class for %template(pyname) typ: an explicit specialization,
+        or a class template with its parameters filled in. None if typ
+        isn't one of those (a library's template, e.g. blitz::Array)."""
+        if typ in self.specializations:
+            t = self.specializations[typ]
+            ci = ClassInfo(
+                typ,
+                t.module,
+                list(t.bases),
+                t.body,
+                ctors=list(t.ctors),
+                methods=list(t.methods),
+                attrs=list(t.attrs),
+                pickle=list(t.pickle),
+                hand=list(t.hand),
+                enums=list(t.enums),
+                members=list(t.members),
+            )
+            ci.ctors = [Func(typ, "", f.params) for f in ci.ctors]
+            return ci
+        m = re.match(r"([\w:]+)<(.+)>$", typ)
+        if not m or m.group(1) not in self.templates:
+            return None
+        t = self.templates[m.group(1)]
+        mp = dict(zip(t.template, split_top(m.group(2))))
+        pat = re.compile(r"\b(" + "|".join(map(re.escape, mp)) + r")\b")
+
+        def sub(s: str) -> str:
+            return norm_type(pat.sub(lambda x: mp[x.group(1)], s)) if s else s
+
         ci = ClassInfo(
             typ,
             t.module,
@@ -601,7 +1060,9 @@ class Converter:
             methods=[self.sub_func(f, sub) for f in t.methods],
             attrs=[Attr(a.kind, a.pyname, a.cppname, sub(a.type)) for a in t.attrs],
             pickle=list(t.pickle),
-            hand=list(t.hand),
+            hand=[pat.sub(lambda x: mp[x.group(1)], h) for h in t.hand],
+            enums=list(t.enums),
+            members=[Member(x.name, sub(x.type), x.static, x.const) for x in t.members],
         )
         ci.ctors = [Func(typ, "", f.params) for f in ci.ctors]
         return ci
@@ -626,6 +1087,12 @@ class Converter:
                 if kind == "instance":
                     typ, pyname = it
                     ci = self.instantiate(typ, pyname)
+                    if ci is None:
+                        mod.hand.append(
+                            f"%template({pyname}) {typ}: not a class template of "
+                            "these .i files; bind it, or use a caster"
+                        )
+                        continue
                     ci.module = mod.name
                     ci.pyname = pyname
                     self.classes[typ] = ci
@@ -633,17 +1100,19 @@ class Converter:
                 else:
                     items.append((kind, it))
             mod.items = items
-        nodefault = getattr(self, "nodefault", set())
+        nodefault = self.nodefault
         for name, ci in self.classes.items():
             ci.pyname = ci.pyname or name
             ci.cpp = f"{self.ns}::{name}" if "<" not in name else self.qualify(name)
             ci.director = name in self.directors
             ci.nodefaultctor = name in nodefault
-        for n in getattr(self, "pending_director_serialization", []):
-            self.classes[n].director_serialization = True
+        for n in self.pending_director_serialization:
+            n = norm_type(n).replace(f"{self.ns}::", "")
+            if n in self.classes:
+                self.classes[n].director_serialization = True
         # Which base becomes the nanobind base, and which classes are reached
         # only as secondary or virtual bases.
-        self.secondary: set[str] = set(["GenericObject"])
+        self.secondary: set[str] = {"GenericObject"}
         for name, ci in self.classes.items():
             ci.nb_base = None
             vb = self.virtual_bases(name.split("<")[0]) if "<" not in name else set()
@@ -810,12 +1279,21 @@ class Converter:
                 else f"arg{i}"
             )
             a = f'"{n}"_a'
+            default = p.default
+            if default is not None:
+                default = default.replace("boost::shared_ptr", "std::shared_ptr")
             # SWIG accepted None (an empty pointer) for a shared_ptr argument;
-            # nanobind only does with .none(). See allow_none.
-            if self.allow_none and "shared_ptr" in p.type:
+            # nanobind only does with .none(). See allow_none. A parameter
+            # whose default is a null pointer has to accept None too.
+            null_default = default is not None and re.fullmatch(
+                r"(std::shared_ptr<.*>\(\)|nullptr|NULL|0)", default
+            )
+            if ("shared_ptr" in p.type or "*" in p.type) and (
+                self.allow_none or null_default
+            ):
                 a += ".none()"
-            if p.default is not None:
-                a += f" = {p.default}"
+            if default is not None:
+                a += f" = {default}"
             res.append(a)
         return "".join(", " + a for a in res)
 
@@ -833,10 +1311,12 @@ class Converter:
         doc = doc_expr or f'doc("{f.name}")'
         d = "def_static" if f.static else "def"
         dispatch = tramp and f.virtual and not f.pure and not f.static
+        # An in-place operator returns the object itself, not a copy.
+        pol = ", nb::rv_policy::reference_internal" if pyname in INPLACE else ""
         if self.is_simple(f) and not dispatch:
             return (
                 f'    c.{d}("{pyname}", {self.fptr(ci_cpp, f, overloaded)}'
-                f"{self.arg_names(f)}, {doc});"
+                f"{self.arg_names(f)}{pol}, {doc});"
             )
         pre: list[str] = []
         post: list[str] = []
@@ -888,7 +1368,7 @@ class Converter:
             lam = f"[]({params}) {{ {' '.join(pre)} {body} }}"
         else:
             lam = f"[]({params}) -> decltype(auto) {{ {' '.join(pre)} {ret(call)} }}"
-        return f'    c.{d}("{pyname}", {lam}{self.arg_names(f)}, {doc});'
+        return f'    c.{d}("{pyname}", {lam}{self.arg_names(f)}{pol}, {doc});'
 
     def attr_def(
         self, ci_cpp: str, a: Attr, self_t: str | None = None, tramp: str | None = None
@@ -898,10 +1378,12 @@ class Converter:
         doc = f'doc("{a.cppname}")'
         get_self = f"{self_t}&" if "nonconst" in a.kind else f"const {self_t}&"
         if a.kind == "python_attribute_std_array":
-            n, tt = a.cppname, re.match(r"std::array<(\w+), (\d+)>", t)
+            n, tt = a.cppname, re.match(r"std::array<(.+), (\w+)>$", t)
             return [
-                f'    c.def_prop_rw("{a.pyname}", [](const {self_t}& self) {{ return self.{n}; }}, '
-                f"[]({self_t}& self, nb::handle v) {{ self.{n} = cxx_python_rules_nb::to_std_array<{tt.group(1)}, {tt.group(2)}>(v); }}, {doc});"
+                (
+                    f'    c.def_prop_rw("{a.pyname}", [](const {self_t}& self) {{ return self.{n}; }}, '
+                    f"[]({self_t}& self, nb::handle v) {{ self.{n} = cxx_python_rules_nb::to_std_array<{tt.group(1)}, {tt.group(2)}>(v); }}, {doc});"
+                )
             ]
         # The getter by member pointer (the overload with no arguments; a
         # setter may have the same name). The setter stays a lambda taking
@@ -922,8 +1404,10 @@ class Converter:
             return [
                 f'    c.def("_v_{a.pyname}", {getter});',
                 f'    c.def("_v_{a.pyname}", {setter}, "V"_a);',
-                f'    c.def_prop_rw("{a.pyname}", [](nb::handle self) {{ return self.attr("_v_{a.pyname}")(); }}, '
-                f'[](nb::handle self, nb::handle v) {{ self.attr("_v_{a.pyname}")(v); }}, {doc});',
+                (
+                    f'    c.def_prop_rw("{a.pyname}", [](nb::handle self) {{ return self.attr("_v_{a.pyname}")(); }}, '
+                    f'[](nb::handle self, nb::handle v) {{ self.attr("_v_{a.pyname}")(v); }}, {doc});'
+                ),
             ]
         if "with_set" in a.kind:
             return [f'    c.def_prop_rw("{a.pyname}", {getter}, {setter}, {doc});']
@@ -994,14 +1478,14 @@ class Converter:
             macro = "NB_OVERRIDE_PURE_NAME" if f.pure else "NB_OVERRIDE_NAME"
             pyn = f.pyname or f.name
             refs = [p for p in f.params if self.is_bound_ref(p.type)]
+            # NB_OVERRIDE_NAME would pass a copy of such an object to python.
             if refs and len(f.params) == 1 and not f.pure:
-                # NB_OVERRIDE_NAME would pass a copy of the object to python.
                 macro = "CXX_PYTHON_RULES_NB_OVERRIDE_REF"
             elif refs:
-                out.append(
-                    "  // HAND CONVERT: NB_OVERRIDE passes a copy of "
-                    + ", ".join(p.name for p in refs)
-                    + " to python; see CXX_PYTHON_RULES_NB_OVERRIDE_REF"
+                macro = (
+                    "CXX_PYTHON_RULES_NB_OVERRIDE_PURE_REFS"
+                    if f.pure
+                    else "CXX_PYTHON_RULES_NB_OVERRIDE_REFS"
                 )
             out.append(
                 f"  {self.qualify(f.ret)} {f.name}({ps}){' const' if f.const else ''} override"
@@ -1009,6 +1493,37 @@ class Converter:
             )
         out.append("};")
         return out
+
+    def pyname_of(self, owner: str | None, f: Func) -> str:
+        """The python name of f (in class owner): from a %rename, an
+        operator's python method, or its own name."""
+        base = owner.split("<")[0] if owner else None
+        types = [norm_type(p.type) for p in f.params]
+        for o, n, sig, py in self.renames:
+            if n != f.name or (o is not None and o != base):
+                continue
+            if sig is not None and [norm_type(t) for t in sig] != types:
+                continue
+            return py
+        if f.name == "operator-" and not f.params:
+            return "__neg__"
+        return OPERATORS.get(f.name, f.pyname or f.name)
+
+    def enum_def(self, var: str, owner: str, e: Enum) -> list[str]:
+        """An enum of owner (a class, or the namespace) bound into var. A
+        named one is a nanobind enum whose values are also in var (SWIG's
+        names), an anonymous one int constants."""
+        if e.name:
+            vals = "".join(f'\n        .value("{v}", {owner}::{v})' for v in e.values)
+            return [
+                (
+                    f'    nb::enum_<{owner}::{e.name}>({var}, "{e.name}", nb::is_arithmetic())'
+                    f"{vals}\n        .export_values();"
+                )
+            ]
+        return [
+            f'    {var}.attr("{v}") = static_cast<int>({owner}::{v});' for v in e.values
+        ]
 
     def class_def(self, ci: ClassInfo) -> list[str]:
         out = []
@@ -1022,7 +1537,7 @@ class Converter:
         if tramp:
             targs.append(tramp)
         body = [
-            f"  {{",
+            "  {",
             f'    const auto doc = cxx_python_rules_nb::docs("{ci.cpp}");',
             f'    nb::class_<{", ".join(targs)}> c(m, "{ci.pyname}", doc());',
         ]
@@ -1033,11 +1548,18 @@ class Converter:
                 f"    // Not nanobind bases (nanobind allows one, never a virtual "
                 f"one): {', '.join(unused)}; their methods are bound here.",
             )
+        for e in ci.enums:
+            body += self.enum_def("c", ci.cpp, e)
         abstract = ci.nodefaultctor or (
             any(f.pure for f in ci.methods) and not ci.director
         )
+        if ci.name in self.notabstract:
+            abstract = False
+        ctors = list(ci.ctors)
+        if ci.name in self.copyctor:
+            ctors.append(Func(ci.name, "", [Param(f"const {ci.name} &", "V")]))
         if not abstract:
-            for f in ci.ctors:
+            for f in ctors:
                 types = ", ".join(self.qualify(p.type) for p in f.params)
                 if ci.director:
                     body.append(f"    c.def(nb::init<{types}>(){self.arg_names(f)});")
@@ -1062,16 +1584,27 @@ class Converter:
             if f.name == "print_to_string":
                 has_print = True
                 continue
+            py = self.pyname_of(ci.name, f)
+            if py.startswith("operator"):
+                ci.hand.append(
+                    f"{f.ret} {f.name}(...): no python method for this operator; "
+                    "add a %rename, or bind it by hand"
+                )
+                continue
             body.append(
                 self.method_def(
                     ci.cpp,
                     f,
+                    pyname=py,
                     tramp=tramp if f in ci.methods else None,
                     overloaded=names.count(f.name) > 1,
                 )
             )
         for a in ci.attrs + extra_a:
             body += self.attr_def(ci.cpp, a, tramp=tramp if a in ci.attrs else None)
+        for x in ci.members:
+            kind = ("def_ro" if x.const else "def_rw") + ("_static" if x.static else "")
+            body.append(f'    c.{kind}("{x.name}", &{ci.cpp}::{x.name});')
         if has_print or any(
             f.name == "print_to_string" for f in self.all_methods(ci)[0]
         ):
@@ -1081,6 +1614,7 @@ class Converter:
         if ci.pyname in self.extend_pickle_vector:
             body.append("    cxx_python_rules_nb::pickle_vector(c);")
         for h in ci.hand:
+            h = self.restore(h)
             body.append("    // HAND CONVERT: " + h.replace("\n", "\n    //   "))
         body.append(f"    cxx_python_rules_nb::register_type<{ci.cpp}>();")
         if tramp:
@@ -1109,12 +1643,16 @@ class Converter:
         for mod in self.modules.values():
             self.write_module(mod, out_dir)
         order: list[str] = []
+        visiting: set[str] = set()
 
         def visit(n: str) -> None:
-            if n in order or n not in self.modules:
+            # (An import cycle is broken where it is found.)
+            if n in order or n in visiting or n not in self.modules:
                 return
+            visiting.add(n)
             for d in self.modules[n].imports:
                 visit(d)
+            visiting.discard(n)
             order.append(n)
 
         for n in self.modules:
@@ -1152,6 +1690,8 @@ class Converter:
                     body.append(
                         f'  nb::bind_vector<{self.qualify(typ)}>(m, "{pyname}");'
                     )
+            elif kind == "enum":
+                body += self.enum_def("m", self.ns, it)
             elif kind == "func":
                 f = it
                 fnames = [g.name for k, g in mod.items if k == "func"]
@@ -1159,6 +1699,7 @@ class Converter:
                     self.method_def(
                         self.ns,
                         Func(f.name, f.ret, f.params, static=True),
+                        pyname=self.pyname_of(None, f),
                         overloaded=fnames.count(f.name) > 1,
                         doc_expr=f'cxx_python_rules_nb::doc("{self.ns}::{f.name}")',
                     ).replace("c.def_static", "m.def")
@@ -1171,7 +1712,12 @@ class Converter:
                     f"CXX_PYTHON_RULES_NB_DIRECTOR_SERIALIZATION({t}, {it.cpp}, {it.name})"
                 )
         hand = "".join(
-            "// HAND CONVERT: " + h.replace("\n", "\n//   ") + "\n" for h in mod.hand
+            "// HAND CONVERT: " + self.restore(h).replace("\n", "\n//   ") + "\n"
+            for h in mod.hand
+        )
+        hand += "".join(
+            f"// Not converted, not needed: {n} ({k}x)\n"
+            for n, k in collections.Counter(mod.notes).items()
         )
         incs = "".join(f'#include "{i}"\n' for i in mod.includes)
         what = ", ".join(mod.includes) or mod.path.name
@@ -1222,6 +1768,8 @@ def main() -> int:
         args.prefix,
         args.allow_none,
     )
+    for f in args.files:
+        c.collect_defines(f)
     for f in args.files:
         c.read(f)
     # %extend std::vector<T> { %pickle_vector(); }

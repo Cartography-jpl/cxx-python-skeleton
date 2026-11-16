@@ -17,6 +17,19 @@ public:
   PyDirectorExample() = default;
   std::string desc() const override { NB_OVERRIDE_NAME("desc", desc); }
   int func(int v) const override { NB_OVERRIDE_NAME("func", func, v); }
+  int combine(int v, const DirectorExample& Other) const override
+  {
+    CXX_PYTHON_RULES_NB_OVERRIDE_REFS("combine", combine, v, Other);
+  }
+};
+
+class PyDirectorPureExample : public DirectorPureExample {
+public:
+  NB_TRAMPOLINE(DirectorPureExample);
+  int combine(int v, const DirectorExample& Other) const override
+  {
+    CXX_PYTHON_RULES_NB_OVERRIDE_PURE_REFS("combine", combine, v, Other);
+  }
 };
 }
 
@@ -63,10 +76,30 @@ void init_director_example(nb::module_& m)
     c.def("name", &DirectorExample::name, doc("name"));
     c.def("same_object", &DirectorExample::same_object, "obj2"_a,
           doc("same_object"));
+    c.def(
+        "combine",
+        [](const DirectorExample& self, int v, const DirectorExample& Other) {
+          if(dynamic_cast<const PyDirectorExample*>(&self))
+            return self.DirectorExample::combine(v, Other);
+          return self.combine(v, Other);
+        },
+        "v"_a, "Other"_a, doc("combine"));
+    c.def("call_combine", &DirectorExample::call_combine, "v"_a, "Other"_a,
+          doc("call_combine"));
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::pickle_serialization(c);
     cxx_python_rules_nb::register_type<DirectorExample>();
     cxx_python_rules_nb::register_alias<PyDirectorExample, DirectorExample>();
+  }
+  {
+    const auto doc = cxx_python_rules_nb::docs("Skeleton::DirectorPureExample");
+    nb::class_<DirectorPureExample, PyDirectorPureExample> c(
+        m, "DirectorPureExample", doc());
+    c.def(nb::init<>());
+    c.def("combine", &DirectorPureExample::combine, "v"_a, "Other"_a,
+          doc("combine"));
+    c.def("call_combine", &DirectorPureExample::call_combine, "v"_a, "Other"_a,
+          doc("call_combine"));
   }
   {
     const auto doc =

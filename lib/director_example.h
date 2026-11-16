@@ -31,6 +31,27 @@ public:
   void value_to_add(int v) { value_to_add_ = v; }
   const std::string& name() const { return name_; }
   bool same_object(const DirectorExample& obj2) const { return this == &obj2; }
+
+  //-----------------------------------------------------------------------
+  /// A virtual function with a reference to a bound class among other
+  /// arguments: a python override gets that object, not a copy
+  /// (CXX_PYTHON_RULES_NB_OVERRIDE_REFS).
+  //-----------------------------------------------------------------------
+
+  virtual int combine(int v, const DirectorExample& Other) const
+  {
+    return v + Other.value_to_add();
+  }
+
+  //-----------------------------------------------------------------------
+  /// Call combine from C++ (so a python override is called through the
+  /// trampoline).
+  //-----------------------------------------------------------------------
+
+  int call_combine(int v, const DirectorExample& Other) const
+  {
+    return combine(v, Other);
+  }
 protected:
   // For the python bindings: reading a python subclass from an archive
   // constructs the trampoline with this (CXX_PYTHON_RULES_NB_DIRECTOR_SERIALIZATION)
@@ -39,6 +60,41 @@ private:
   int value_to_add_ = 0;
   std::string name_;
   SKELETON_SERIALIZABLE();
+};
+
+/****************************************************************/ /**
+  An abstract class python can subclass, whose pure virtual function
+  takes a reference to a bound class among other arguments
+  (CXX_PYTHON_RULES_NB_OVERRIDE_PURE_REFS).
+
+  Thread safety: as for a standard library type: const member functions
+  can be called from several threads at once; anything else needs
+  exclusive access.
+*******************************************************************/
+
+class DirectorPureExample {
+public:
+  DirectorPureExample() = default;
+  DirectorPureExample(const DirectorPureExample&) = default;
+  DirectorPureExample(DirectorPureExample&&) = default;
+  DirectorPureExample& operator=(const DirectorPureExample&) = default;
+  DirectorPureExample& operator=(DirectorPureExample&&) = default;
+  virtual ~DirectorPureExample() = default;
+
+  //-----------------------------------------------------------------------
+  /// Combine v and Other, as a python subclass says.
+  //-----------------------------------------------------------------------
+
+  virtual int combine(int v, const DirectorExample& Other) const = 0;
+
+  //-----------------------------------------------------------------------
+  /// Call combine from C++.
+  //-----------------------------------------------------------------------
+
+  int call_combine(int v, const DirectorExample& Other) const
+  {
+    return combine(v, Other);
+  }
 };
 
 /****************************************************************/ /**

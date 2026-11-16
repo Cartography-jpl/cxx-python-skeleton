@@ -12,6 +12,7 @@ from skeleton import (
     DirectorExampleNested,
     DirectorExampleUser,
     DirectorExampleWeakPtr,
+    DirectorPureExample,
     GenericObjectMap,
     Vector_DirectorExample,
     read_shelve,
@@ -496,3 +497,53 @@ def test_xml_string_types():
     d = DirectorWithNote(3, "x")
     text = serialize_write_string(d).decode("utf-8", "surrogateescape")
     assert serialize_read_generic_string(text).note == "hello"
+
+
+class CombineExample(DirectorExample):
+    """Overrides combine, which takes a reference to a DirectorExample
+    among other arguments, and records what it got."""
+
+    def __init__(self) -> None:
+        super().__init__(0, "combine")
+        self.seen: list[DirectorExample] = []
+
+    def combine(self, v: int, other: DirectorExample) -> int:
+        self.seen.append(other)
+        other.value_to_add(other.value_to_add() + 1)
+        return 100 * v
+
+
+class PureCombineExample(DirectorPureExample):
+    def __init__(self) -> None:
+        super().__init__()
+        self.seen: list[DirectorExample] = []
+
+    def combine(self, v: int, other: DirectorExample) -> int:
+        self.seen.append(other)
+        other.value_to_add(other.value_to_add() + 1)
+        return 1000 * v
+
+
+def test_override_reference_argument():
+    """A python override of a virtual function with several arguments,
+    one a reference to a bound class (CXX_PYTHON_RULES_NB_OVERRIDE_REFS):
+    called from C++, it gets the object itself, not a copy."""
+    other = DirectorExample(5, "other")
+    d = CombineExample()
+    assert d.call_combine(2, other) == 200
+    assert d.seen[0] is other
+    assert other.value_to_add() == 6
+    # Without an override, the C++ function.
+    assert DirectorExample(1, "a").call_combine(2, other) == 8
+    # super() reaches the C++ function, not the override again.
+    assert DirectorExample.combine(d, 2, other) == 8
+
+
+def test_override_reference_argument_pure():
+    other = DirectorExample(5, "other")
+    d = PureCombineExample()
+    assert d.call_combine(2, other) == 2000
+    assert d.seen[0] is other
+    assert other.value_to_add() == 6
+    with pytest.raises(RuntimeError):
+        DirectorPureExample().call_combine(2, other)

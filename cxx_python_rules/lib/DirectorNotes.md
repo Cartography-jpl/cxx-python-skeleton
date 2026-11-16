@@ -32,7 +32,8 @@ Follow `lib/director_example_nb.cc`:
    (`NB_OVERRIDE_PURE_NAME` for a pure virtual). Include the virtual functions of the bases.
    If the one argument is a reference to a bound class (e.g. `notify_update(const T&)`), use
    `CXX_PYTHON_RULES_NB_OVERRIDE_REF` instead: `NB_OVERRIDE_NAME` passes python a *copy* of
-   the object (and fails for a class that can't be copied).
+   the object (and fails for a class that can't be copied). With more arguments, use
+   `CXX_PYTHON_RULES_NB_OVERRIDE_REFS` (`..._PURE_REFS` for a pure virtual).
 2. If the class is serialized, `CXX_PYTHON_RULES_NB_DIRECTOR_SERIALIZATION(PyBase, Base, Name)`
    at namespace scope (see "Serialization of python subclasses").
 3. `nb::class_<Base, FirstNonVirtualBase, PyBase>` (leave out a virtual base, see

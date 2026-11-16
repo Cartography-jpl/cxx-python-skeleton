@@ -358,6 +358,55 @@ void director_load(const std::string& Python_object, Tramp* D,
   } else                                                                       \
     return NBBase::func(arg)
 
+namespace cxx_python_rules_nb {
+//-----------------------------------------------------------------------
+/// An argument passed to a python override: an object of a bound class
+/// by reference (the object itself, not a copy; see
+/// CXX_PYTHON_RULES_NB_OVERRIDE_REF), anything else (numbers, strings,
+/// arrays, shared_ptrs) converted as usual.
+//-----------------------------------------------------------------------
+
+template<class T> nanobind::object override_arg(const T& X)
+{
+  if constexpr(nanobind::detail::is_base_caster_v<
+                   nanobind::detail::make_caster<T>>)
+    return nanobind::cast(const_cast<T*>(&X), nanobind::rv_policy::reference);
+  else
+    return nanobind::cast(X);
+}
+
+template<class... A>
+nanobind::object call_override(nanobind::handle F, const A&... Args)
+{
+  return F(override_arg(Args)...);
+}
+}
+
+//-----------------------------------------------------------------------
+/// NB_OVERRIDE_NAME and NB_OVERRIDE_PURE_NAME for a virtual function with
+/// any number of arguments, where an argument that is an object of a
+/// bound class goes to python by reference (see
+/// CXX_PYTHON_RULES_NB_OVERRIDE_REF for why), e.g.
+/// ground_coordinate(int Image_index, const ImageCoordinate& Ic).
+//-----------------------------------------------------------------------
+
+#define CXX_PYTHON_RULES_NB_OVERRIDE_REFS(name, func, ...)                     \
+  using nb_ret_type = decltype(NBBase::func(__VA_ARGS__));                     \
+  constexpr uint64_t nb_hash = nanobind::detail::str_hash(name);               \
+  nanobind::detail::ticket nb_ticket(nb_trampoline, name, nb_hash, false);     \
+  if(nb_ticket.key.is_valid()) {                                               \
+    return nanobind::cast<nb_ret_type>(cxx_python_rules_nb::call_override(     \
+        nb_trampoline.base().attr(nb_ticket.key), __VA_ARGS__));               \
+  } else                                                                       \
+    return NBBase::func(__VA_ARGS__)
+
+#define CXX_PYTHON_RULES_NB_OVERRIDE_PURE_REFS(name, func, ...)                \
+  using nb_ret_type = decltype(NBBase::func(__VA_ARGS__));                     \
+  constexpr uint64_t nb_hash = nanobind::detail::str_hash(name);               \
+  nanobind::detail::ticket nb_ticket(nb_trampoline, name, nb_hash, true);      \
+  return nanobind::cast<nb_ret_type>(cxx_python_rules_nb::call_override(       \
+      nb_trampoline.base().attr(nb_ticket.key), __VA_ARGS__))
+
 //-----------------------------------------------------------------------
 /// Boost serialization of the trampoline TRAMP for BASE (NAME is BASE
 /// without the namespace). The class name in the archive is
