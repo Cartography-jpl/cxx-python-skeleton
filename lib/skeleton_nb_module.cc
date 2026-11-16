@@ -21,6 +21,7 @@ void init_multi_base_example(nb::module_& m);
 void init_numpy_sample(nb::module_& m);
 void init_observer_example(nb::module_& m);
 void init_overload_example(nb::module_& m);
+void init_binding_patterns_sample(nb::module_& m);
 void init_raster_sample(nb::module_& m);
 void init_serialize_function(nb::module_& m);
 void init_cxx_python_rules_sample(nb::module_& m);
@@ -53,6 +54,7 @@ NB_MODULE(_bindings, m)
   init_numpy_sample(m);
   init_observer_example(m);
   init_overload_example(m);
+  init_binding_patterns_sample(m);
   init_raster_sample(m);
   init_serialize_function(m);
   init_cxx_python_rules_sample(m);

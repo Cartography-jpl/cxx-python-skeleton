@@ -242,6 +242,7 @@ LTLIBRARIES = $(lib_LTLIBRARIES) $(noinst_LTLIBRARIES) \
 @BUILD_PYTHON_BINDINGS_TRUE@_bindings_la_DEPENDENCIES =  \
 @BUILD_PYTHON_BINDINGS_TRUE@	libnanobind_core.la $(NB_LIBADD)
 am___bindings_la_SOURCES_DIST = @srclib@/array_sample_nb.cc \
+	@srclib@/binding_patterns_sample_nb.cc \
 	@srclib@/array_typemap_sample_nb.cc \
 	@srclib@/director_example_nb.cc \
 	@srclib@/exception_sample_nb.cc \
@@ -263,6 +264,7 @@ am___bindings_la_SOURCES_DIST = @srclib@/array_sample_nb.cc \
 	@cxxpythonrules@/nanobind/cxx_python_rules_nb.cc
 am__dirstamp = $(am__leading_dot)dirstamp
 am__objects_1 = @srclib@/_bindings_la-array_sample_nb.lo \
+	@srclib@/_bindings_la-binding_patterns_sample_nb.lo \
 	@srclib@/_bindings_la-array_typemap_sample_nb.lo \
 	@srclib@/_bindings_la-director_example_nb.lo \
 	@srclib@/_bindings_la-exception_sample_nb.lo \
@@ -404,6 +406,7 @@ am__depfiles_remade = ./$(DEPDIR)/_bindings_la-nb_docstrings.Plo \
 	@cxxpythonrules@/nanobind/$(DEPDIR)/libnanobind_core_la-nb_combined.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-array_sample_nb.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-array_typemap_sample_nb.Plo \
+	@srclib@/$(DEPDIR)/_bindings_la-binding_patterns_sample_nb.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-cxx_python_rules_sample_nb.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-director_example_nb.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-exception_sample_nb.Plo \
@@ -1050,6 +1053,7 @@ libskeleton_la_SOURCES = @cxxpythonrules@/lib/serialize_function.cc \
 
 # Python bindings (nanobind), see cxx_python_rules/nanobind/nanobind.am
 NB_SRC = @srclib@/array_sample_nb.cc \
+	@srclib@/binding_patterns_sample_nb.cc \
 	@srclib@/array_typemap_sample_nb.cc \
 	@srclib@/director_example_nb.cc \
 	@srclib@/exception_sample_nb.cc \
@@ -1112,7 +1116,8 @@ skeletoninc_HEADERS = @cxxpythonrules@/lib/serialize_function.h \
 	@srclib@/observer_example.h @srclib@/with_parameter_like.h \
 	@srclib@/multi_base_example.h \
 	@srclib@/virtual_diamond_example.h @srclib@/overload_example.h \
-	@srclib@/thread_example.h @srclib@/raster_sample.h
+	@srclib@/binding_patterns_sample.h @srclib@/thread_example.h \
+	@srclib@/raster_sample.h
 skeleton_test_all_SOURCES = @srclib@/test_all.cc \
 	@srclib@/global_fixture.cc @srclib@/global_fixture_default.cc \
 	@srclib@/generic_object_map_test.cc @srclib@/printable_test.cc \
@@ -1439,6 +1444,8 @@ clean-pkgpythoncxxLTLIBRARIES:
 	@: >>@srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/_bindings_la-array_sample_nb.lo: @srclib@/$(am__dirstamp) \
 	@srclib@/$(DEPDIR)/$(am__dirstamp)
+@srclib@/_bindings_la-binding_patterns_sample_nb.lo:  \
+	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/_bindings_la-array_typemap_sample_nb.lo:  \
 	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/_bindings_la-director_example_nb.lo:  \
@@ -1689,6 +1696,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@@cxxpythonrules@/nanobind/$(DEPDIR)/libnanobind_core_la-nb_combined.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-array_sample_nb.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-array_typemap_sample_nb.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-binding_patterns_sample_nb.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-cxx_python_rules_sample_nb.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-director_example_nb.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-exception_sample_nb.Plo@am__quote@ # am--include-marker
@@ -1779,6 +1787,13 @@ am--depfiles: $(am__depfiles_remade)
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/array_sample_nb.cc' object='@srclib@/_bindings_la-array_sample_nb.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(_bindings_la_CPPFLAGS) $(CPPFLAGS) $(_bindings_la_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/_bindings_la-array_sample_nb.lo `test -f '@srclib@/array_sample_nb.cc' || echo '$(srcdir)/'`@srclib@/array_sample_nb.cc
+
+@srclib@/_bindings_la-binding_patterns_sample_nb.lo: @srclib@/binding_patterns_sample_nb.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(_bindings_la_CPPFLAGS) $(CPPFLAGS) $(_bindings_la_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/_bindings_la-binding_patterns_sample_nb.lo -MD -MP -MF @srclib@/$(DEPDIR)/_bindings_la-binding_patterns_sample_nb.Tpo -c -o @srclib@/_bindings_la-binding_patterns_sample_nb.lo `test -f '@srclib@/binding_patterns_sample_nb.cc' || echo '$(srcdir)/'`@srclib@/binding_patterns_sample_nb.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/_bindings_la-binding_patterns_sample_nb.Tpo @srclib@/$(DEPDIR)/_bindings_la-binding_patterns_sample_nb.Plo
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/binding_patterns_sample_nb.cc' object='@srclib@/_bindings_la-binding_patterns_sample_nb.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(_bindings_la_CPPFLAGS) $(CPPFLAGS) $(_bindings_la_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/_bindings_la-binding_patterns_sample_nb.lo `test -f '@srclib@/binding_patterns_sample_nb.cc' || echo '$(srcdir)/'`@srclib@/binding_patterns_sample_nb.cc
 
 @srclib@/_bindings_la-array_typemap_sample_nb.lo: @srclib@/array_typemap_sample_nb.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(_bindings_la_CPPFLAGS) $(CPPFLAGS) $(_bindings_la_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/_bindings_la-array_typemap_sample_nb.lo -MD -MP -MF @srclib@/$(DEPDIR)/_bindings_la-array_typemap_sample_nb.Tpo -c -o @srclib@/_bindings_la-array_typemap_sample_nb.lo `test -f '@srclib@/array_typemap_sample_nb.cc' || echo '$(srcdir)/'`@srclib@/array_typemap_sample_nb.cc
@@ -3015,6 +3030,7 @@ distclean: distclean-am
 	-rm -f @cxxpythonrules@/nanobind/$(DEPDIR)/libnanobind_core_la-nb_combined.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-array_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-array_typemap_sample_nb.Plo
+	-rm -f @srclib@/$(DEPDIR)/_bindings_la-binding_patterns_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-cxx_python_rules_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-director_example_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-exception_sample_nb.Plo
@@ -3132,6 +3148,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f @cxxpythonrules@/nanobind/$(DEPDIR)/libnanobind_core_la-nb_combined.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-array_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-array_typemap_sample_nb.Plo
+	-rm -f @srclib@/$(DEPDIR)/_bindings_la-binding_patterns_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-cxx_python_rules_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-director_example_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-exception_sample_nb.Plo

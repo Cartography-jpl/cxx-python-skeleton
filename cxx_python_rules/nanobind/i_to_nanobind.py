@@ -268,6 +268,20 @@ OPERATORS = {
     "operator[]": "__getitem__",
 }
 INPLACE = {"__iadd__", "__isub__", "__imul__", "__itruediv__"}
+# Binary operators: nb::is_operator() makes an argument of another type give
+# NotImplemented (python then tries the other operand), not a TypeError.
+BINARY = INPLACE | {
+    "__eq__",
+    "__ne__",
+    "__lt__",
+    "__le__",
+    "__gt__",
+    "__ge__",
+    "__add__",
+    "__sub__",
+    "__mul__",
+    "__truediv__",
+}
 
 
 def norm_type(t: str) -> str:
@@ -1311,8 +1325,10 @@ class Converter:
         doc = doc_expr or f'doc("{f.name}")'
         d = "def_static" if f.static else "def"
         dispatch = tramp and f.virtual and not f.pure and not f.static
+        pol = ", nb::is_operator()" if pyname in BINARY else ""
         # An in-place operator returns the object itself, not a copy.
-        pol = ", nb::rv_policy::reference_internal" if pyname in INPLACE else ""
+        if pyname in INPLACE:
+            pol += ", nb::rv_policy::reference_internal"
         if self.is_simple(f) and not dispatch:
             return (
                 f'    c.{d}("{pyname}", {self.fptr(ci_cpp, f, overloaded)}'

@@ -323,13 +323,13 @@ public:
         },
     )
     a = squash(out["a_nb.cc"])
-    assert 'c.def("__lt__", &Ad::operator<' in a
-    assert 'c.def("__eq__", &Ad::operator==' in a
-    assert 'c.def("__call__", &Ad::operator()' in a
-    assert 'c.def("__neg__", &Ad::operator-' in a
+    assert 'c.def("__lt__", &Ad::operator<, "V"_a, nb::is_operator()' in a
+    assert 'c.def("__eq__", &Ad::operator==, "V"_a, nb::is_operator()' in a
+    assert 'c.def("__call__", &Ad::operator(), "X"_a, doc(' in a
+    assert 'c.def("__neg__", &Ad::operator-, doc(' in a
     assert (
         'c.def("__iadd__", nb::overload_cast<double>(&Ad::operator+=), "V"_a, '
-        "nb::rv_policy::reference_internal" in a
+        "nb::is_operator(), nb::rv_policy::reference_internal" in a
     )
     # An operator python has no method for, and no %rename.
     assert any("operator++" in h for h in hand(a))

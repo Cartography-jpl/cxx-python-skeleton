@@ -67,6 +67,7 @@ libskeleton_la_SOURCES+= @srclib@/multi_base_example.cc
 skeletoninc_HEADERS+= @srclib@/virtual_diamond_example.h
 libskeleton_la_SOURCES+= @srclib@/virtual_diamond_example.cc
 skeletoninc_HEADERS+= @srclib@/overload_example.h
+skeletoninc_HEADERS+= @srclib@/binding_patterns_sample.h
 skeletoninc_HEADERS+= @srclib@/thread_example.h
 libskeleton_la_SOURCES+= @srclib@/thread_example.cc
 # Sample for replacing a raw pointer plus size with an mdspan
@@ -75,6 +76,7 @@ libskeleton_la_SOURCES+= @srclib@/raster_sample.cc
 
 # Python bindings (nanobind), see cxx_python_rules/nanobind/nanobind.am
 NB_SRC += @srclib@/array_sample_nb.cc
+NB_SRC += @srclib@/binding_patterns_sample_nb.cc
 NB_SRC += @srclib@/array_typemap_sample_nb.cc
 NB_SRC += @srclib@/director_example_nb.cc
 NB_SRC += @srclib@/exception_sample_nb.cc

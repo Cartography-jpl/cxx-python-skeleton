@@ -1,0 +1,76 @@
+// Python bindings for OperatorEnumSample and PairSample
+// (binding_patterns_sample.h): enums in a class, a method with another
+// name in python, operators, and a class template with two parameters.
+#include "skeleton_nb_opaque.h"
+#include "binding_patterns_sample.h"
+
+namespace nb = nanobind;
+using namespace nb::literals;
+using namespace Skeleton;
+
+namespace {
+// One instance of PairSample, as SWIG's %template(Name).
+template<class A, class B> void bind_pair(nb::module_& m, const char* Name)
+{
+  using P = PairSample<A, B>;
+  const auto doc = cxx_python_rules_nb::docs("Skeleton::PairSample");
+  nb::class_<P> c(m, Name, doc());
+  c.def(nb::new_(
+            [](const A& X, const B& Y) { return std::make_shared<P>(X, Y); }),
+        "X"_a, "Y"_a);
+  c.def("first", &P::first, doc("first"));
+  c.def("second", &P::second, doc("second"));
+  cxx_python_rules_nb::printable(c);
+  cxx_python_rules_nb::register_type<P>();
+}
+}
+
+void init_binding_patterns_sample(nb::module_& m)
+{
+  {
+    const auto doc = cxx_python_rules_nb::docs("Skeleton::OperatorEnumSample");
+    nb::class_<OperatorEnumSample> c(m, "OperatorEnumSample", doc());
+    // The enums come before the constructor, whose default argument is
+    // one (nanobind converts a default when the function is bound).
+    nb::enum_<OperatorEnumSample::access_type>(c, "access_type",
+                                               nb::is_arithmetic())
+        .value("READ", OperatorEnumSample::READ)
+        .value("WRITE", OperatorEnumSample::WRITE)
+        .value("UPDATE", OperatorEnumSample::UPDATE)
+        .export_values();
+    c.attr("CLEAR") = static_cast<int>(OperatorEnumSample::CLEAR);
+    c.attr("SHADOW") = static_cast<int>(OperatorEnumSample::SHADOW);
+    c.attr("CLOUDY") = static_cast<int>(OperatorEnumSample::CLOUDY);
+    c.def(nb::new_([](double V, OperatorEnumSample::access_type Access) {
+            return std::make_shared<OperatorEnumSample>(V, Access);
+          }),
+          "V"_a = 0.0, "Access"_a = OperatorEnumSample::READ);
+    c.def("value", &OperatorEnumSample::value, doc("value"));
+    c.def("access", &OperatorEnumSample::access, doc("access"));
+    // The python name differs from the C++ one.
+    c.def("append", &OperatorEnumSample::push_back, "V"_a, doc("push_back"));
+    // nb::is_operator(): another type gives NotImplemented (so python
+    // tries the other operand, or == is False), not a TypeError.
+    c.def("__eq__", &OperatorEnumSample::operator==, "V"_a, nb::is_operator(),
+          doc("operator=="));
+    c.def("__lt__", &OperatorEnumSample::operator<, "V"_a, nb::is_operator(),
+          doc("operator<"));
+    // An in-place operator returns the object itself, not a copy.
+    c.def("__iadd__",
+          nb::overload_cast<const OperatorEnumSample&>(
+              &OperatorEnumSample::operator+=),
+          "V"_a, nb::is_operator(), nb::rv_policy::reference_internal,
+          doc("operator+="));
+    c.def("__iadd__",
+          nb::overload_cast<double>(&OperatorEnumSample::operator+=), "V"_a,
+          nb::is_operator(), nb::rv_policy::reference_internal,
+          doc("operator+="));
+    c.def("__neg__", &OperatorEnumSample::operator-, doc("operator-"));
+    c.def("__call__", &OperatorEnumSample::operator(), "X"_a,
+          doc("operator()"));
+    cxx_python_rules_nb::printable(c);
+    cxx_python_rules_nb::register_type<OperatorEnumSample>();
+  }
+  bind_pair<double, int>(m, "PairSample_double_int");
+  bind_pair<std::string, double>(m, "PairSample_string_double");
+}
