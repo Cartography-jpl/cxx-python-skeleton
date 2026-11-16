@@ -25,7 +25,7 @@ license = "BSD-3-Clause"
 requires-python = ">=3.13"
 
 [tool.setuptools]
-packages = ["skeleton"]
+packages = ["skeleton", "skeleton_swig"]
 
 [[tool.mypy.overrides]]
 module = [

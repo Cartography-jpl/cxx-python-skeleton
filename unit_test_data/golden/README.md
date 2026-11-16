@@ -37,3 +37,21 @@ Contents:
 
 The arrays are written with the element name `array` and read directly (not
 through a `GenericObject`), so they are checked only by the C++ test.
+
+## `swig_era/`: pickles and shelves in the SWIG bindings' form
+
+**Added 2026-11-16** (geocal plan, Phase 6 "Pickles and shelves"). A pickle of
+a C++ object written by the SWIG bindings (also inside a `.json` or `.db`
+shelve) calls `skeleton_swig.<module>._new_from_serialization(<binary
+archive>)`. These files have that form, with the golden `.bin` archives above
+as the data (written by `make_swig_era.py` there, once; same form as geocal's
+golden `cxx_*.db`/`.json` shelves, which its SWIG bindings wrote). The stub
+package `python/skeleton_swig` makes those names resolve onto `skeleton_cxx`;
+`python/tests/unit/swig_era_pickle_test.py` reads them. Don't regenerate.
+
+| File | Object |
+|---|---|
+| `generic_object_map.json`, `director_example.json` | jsonpickle shelves |
+| `generic_object_sample.db` | the deprecated sqlite shelve, keys `a` and `b` |
+| `simple_camera_like.pkl` | a plain pickle |
+| `generic_object_a_dir.pkl` | `_new_from_serialization_dir` (`%pickle_serialization_dir`) |

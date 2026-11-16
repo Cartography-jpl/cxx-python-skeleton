@@ -5,9 +5,14 @@ functions here are what pickles refer to, so keep their names."""
 
 import contextlib
 import copyreg
+import importlib
+import importlib.abc
+import importlib.machinery
 import io
 import os
 import pickle
+import sys
+import types
 from collections.abc import Iterator
 from typing import Any
 
@@ -120,3 +125,68 @@ def director_loads(data: bytes) -> tuple[type, dict[str, Any]]:
     # Archives written by the SWIG bindings have this entry, always None
     state.pop("this", None)
     return p.cls, state
+
+
+# Pickles written with the SWIG bindings, including .json and .db shelves of
+# C++ objects, name the SWIG module the class was in:
+# <package>_swig.<module>._new_from_serialization(data), and the same for
+# _new_from_serialization_dir, _new_from_init (with the class,
+# <package>_swig.<module>.Class) and _new_vector. The data is the same Boost
+# archive as now. install_swig_names makes those names importable again, so
+# pickle.load and jsonpickle find them: a stub package <package>_swig calls
+# it. Only for reading old files; new pickles name this module.
+
+_SWIG_PICKLE_FUNCTIONS = (
+    "_new_from_serialization",
+    "_new_from_serialization_dir",
+    "_new_from_init",
+    "_new_vector",
+)
+
+
+class _SwigNamesFinder(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+    """Makes <old>.<anything> a module whose names are the pickle functions
+    above and the names of the package new (the bindings' classes)."""
+
+    def __init__(self, old: str, new: str) -> None:
+        self.old = old
+        self.new = new
+
+    def find_spec(
+        self,
+        fullname: str,
+        path: Any = None,
+        target: types.ModuleType | None = None,
+    ) -> importlib.machinery.ModuleSpec | None:
+        if fullname.startswith(self.old + "."):
+            return importlib.machinery.ModuleSpec(fullname, self)
+        return None
+
+    def create_module(self, spec: importlib.machinery.ModuleSpec) -> types.ModuleType:
+        m = types.ModuleType(spec.name)
+        m.__getattr__ = self.lookup  # type: ignore[method-assign]
+        return m
+
+    def exec_module(self, module: types.ModuleType) -> None:
+        pass
+
+    def lookup(self, name: str) -> Any:
+        if name in _SWIG_PICKLE_FUNCTIONS:
+            return globals()[name]
+        if name.startswith("__"):
+            raise AttributeError(name)
+        try:
+            return getattr(importlib.import_module(self.new), name)
+        except AttributeError:
+            raise AttributeError(
+                f"{name} was in the SWIG bindings ({self.old}), and {self.new} "
+                "has no such name"
+            ) from None
+
+
+def install_swig_names(old: str, new: str) -> None:
+    """Make the module names of the SWIG bindings (old, e.g. "skeleton_swig")
+    resolve onto the package new (e.g. "skeleton_cxx"), for loading pickles
+    the SWIG bindings wrote. Call once, from the stub package old."""
+    if not any(isinstance(f, _SwigNamesFinder) and f.old == old for f in sys.meta_path):
+        sys.meta_path.append(_SwigNamesFinder(old, new))

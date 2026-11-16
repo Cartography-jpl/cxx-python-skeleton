@@ -1,0 +1,14 @@
+{
+    "py/reduce": [
+        {
+            "py/function": "skeleton_swig.director_example._new_from_serialization"
+        },
+        {
+            "py/tuple": [
+                {
+                    "py/b64": "FgAAAAAAAABzZXJpYWxpemF0aW9uOjphcmNoaXZlFAAECAQIAQAAAAABAAAAAgAZAAAAAAAAAFNrZWxldG9uOjpEaXJlY3RvckV4YW1wbGUBAAAAAAAAAAAFAAAAAgAAAAAAAABlMQ=="
+                }
+            ]
+        }
+    ]
+}
