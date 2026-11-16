@@ -4,10 +4,14 @@
 #include <atomic>
 #include <cerrno>
 #include <system_error>
+#include <fcntl.h>
 #include <fstream>
 #include <ios>
 #include <memory>
+#include <new>
 #include <spanstream>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -157,6 +161,15 @@ private:
 // A file opened for writing (reading), gzip compressed (decompressed)
 // if its name ends in ".gz". Opening errors throw, naming the file.
 //
+// The data goes to a temporary file in the same directory, which close()
+// renames to the file name. So a write that fails (a full disk, an
+// exception part way through) leaves an existing file as it was, rather
+// than a truncated one, and a reader never sees a file that is half
+// written. Exceptions: if the name is something other than a regular file
+// (/dev/stdout, a pipe), or we can't create a file in the directory, we
+// write to the name directly. A symbolic link stays, and the file it
+// points to is replaced.
+//
 // Call close() after the archive is destroyed (its destructor writes the
 // closing tag): it writes the rest of the data, and throws if any write
 // failed. The destructor only cleans up after an error. The stream has no
@@ -168,11 +181,16 @@ private:
 class OutputFile final {
 public:
   explicit OutputFile(const std::filesystem::path& Fname)
-    : fname(Fname), f(clear_errno(Fname))
+    : fname(Fname), dest(Fname)
   {
-    if(!f)
-      throw std::runtime_error("Trouble opening file " + Fname.string() +
-                               " for writing" + errno_text());
+    create_temporary();
+    f.open(clear_errno(tmp.empty() ? Fname : tmp));
+    if(!f) {
+      std::string msg = "Trouble opening file " + Fname.string() +
+                        " for writing" + errno_text();
+      remove_temporary();
+      throw std::runtime_error(msg);
+    }
     if(Fname.extension() == ".gz")
       sb.push(boost::iostreams::gzip_compressor());
     sb.push(CheckedSink(f, err));
@@ -188,7 +206,19 @@ public:
     if(f.fail() || os.bad())
       throw std::runtime_error("Trouble writing file " + fname.string() +
                                errno_text());
+    if(!tmp.empty()) {
+      clear_errno(fname);
+      if(std::rename(tmp.c_str(), dest.c_str()) != 0)
+        throw std::runtime_error("Trouble writing file " + fname.string() +
+                                 errno_text());
+      tmp.clear();
+    }
   }
+  OutputFile(const OutputFile&) = delete;
+  OutputFile& operator=(const OutputFile&) = delete;
+  // Without a close() that succeeded, the write failed: remove the
+  // temporary file.
+  ~OutputFile() { remove_temporary(); }
   // If a write failed, throw an exception naming the file and the reason.
   void throw_if_error() const
   {
@@ -197,7 +227,54 @@ public:
                                err->reason);
   }
 private:
+  // Create the temporary file, setting tmp to its name and dest to the
+  // file it will replace. tmp is left empty if we should write to fname
+  // directly.
+  void create_temporary()
+  {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    fs::path p(fname);
+    fs::file_status st = fs::symlink_status(p, ec);
+    if(!ec && fs::is_symlink(st)) {
+      // Replace what the link points to, not the link.
+      fs::path target = fs::weakly_canonical(p, ec);
+      if(ec)
+        return;
+      p = target;
+      st = fs::status(p, ec);
+    }
+    if(fs::exists(st) && !fs::is_regular_file(st))
+      return;
+    static std::atomic<unsigned> count{0};
+    // The name is unique for this process and call, and O_EXCL makes sure
+    // nothing else has it. open() gives the file the permissions a new
+    // file gets (the umask applies).
+    std::string t = p.string() + ".tmp" + std::to_string(getpid()) + "_" +
+                    std::to_string(count++);
+    int fd = ::open(t.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0666);
+    if(fd == -1)
+      return;
+    ::close(fd);
+    // Keep the permissions of a file we are replacing.
+    if(struct stat old{}; fs::exists(st) && stat(p.c_str(), &old) == 0)
+      chmod(t.c_str(), old.st_mode & 07777);
+    tmp = t;
+    dest = p;
+  }
+  void remove_temporary() noexcept
+  {
+    if(tmp.empty())
+      return;
+    if(f.is_open())
+      f.close();
+    unlink(tmp.c_str());
+    tmp.clear();
+  }
   std::filesystem::path fname;
+  // The temporary file we are writing (empty if we write to fname
+  // directly), and the file it replaces.
+  std::filesystem::path tmp, dest;
   std::shared_ptr<WriteError> err = std::make_shared<WriteError>();
   // Declaration order matters: the filter (sb, which may hold
   // compressed data still to write) is destroyed before the file (f).
@@ -285,6 +362,12 @@ template<class IArchive> std::shared_ptr<GenericObject> read(std::istream& Is)
 // if relative, is resolved against the current base directory too, so a
 // nested read (an object loading another archive) finds its file as it
 // did when this code changed the current directory.
+//
+// A file that isn't an archive of this kind, or is damaged or cut short,
+// makes boost (or the gzip filter) throw an error that says nothing about
+// the file ("input stream error"), or std::bad_alloc for a binary archive.
+// Throw one that names the file instead. An exception from the code of
+// the class being loaded is passed on as it is.
 //-----------------------------------------------------------------------
 
 template<class IArchive>
@@ -293,7 +376,21 @@ std::shared_ptr<GenericObject> read_file(const std::filesystem::path& Fname)
   std::filesystem::path f = resolve_archive_path(Fname);
   InputFile in(f);
   ArchiveBaseDirectory base(std::filesystem::absolute(f).parent_path());
-  return read<IArchive>(in.stream());
+  auto fail = [&](const std::string& Why) {
+    return std::runtime_error(
+        "Trouble reading file " + Fname.string() + ": " + Why +
+        " (the file isn't an archive of the kind its name says, or it is "
+        "damaged or incomplete)");
+  };
+  try {
+    return read<IArchive>(in.stream());
+  } catch(const boost::archive::archive_exception& e) {
+    throw fail(e.what());
+  } catch(const std::ios_base::failure& e) {
+    throw fail(e.what());
+  } catch(const std::bad_alloc&) {
+    throw fail("out of memory");
+  }
 }
 }
 

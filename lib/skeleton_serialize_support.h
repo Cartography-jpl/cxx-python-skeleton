@@ -36,12 +36,16 @@
                                 const unsigned int version);                   \
   template void NAME::serialize(boost::archive::polymorphic_iarchive& ar,      \
                                 const unsigned int version);
+// Instantiate save() and load() of a class, which may be a template
+// (variadic, because a template's name can contain commas).
+#define SKELETON_SPLIT_INSTANTIATE(...)                                        \
+  template void __VA_ARGS__::save(boost::archive::polymorphic_oarchive& ar,    \
+                                  const unsigned int version) const;           \
+  template void __VA_ARGS__::load(boost::archive::polymorphic_iarchive& ar,    \
+                                  const unsigned int version);
 #define SKELETON_SPLIT_IMPLEMENT(NAME)                                         \
   BOOST_CLASS_EXPORT_IMPLEMENT(Skeleton::NAME);                                \
-  template void NAME::save(boost::archive::polymorphic_oarchive& ar,           \
-                           const unsigned int version) const;                  \
-  template void NAME::load(boost::archive::polymorphic_iarchive& ar,           \
-                           const unsigned int version);
+  SKELETON_SPLIT_INSTANTIATE(NAME)
 
 #define SKELETON_BASE(NAME, BASE)                                              \
   boost::serialization::void_cast_register<Skeleton::NAME, Skeleton::BASE>();

@@ -23,12 +23,12 @@ doesn't need bear or intercept-build (bear's conda build needs a newer glibc
 than some of our hosts have), it just reads the compile lines make would run.
 """
 
+import glob
 import json
 import os
 import re
 import shlex
 import subprocess
-import glob
 import sys
 
 # gcc-only options that clang rejects with "unknown argument" (conda's debug
@@ -45,7 +45,7 @@ if clangd:
     prefix = os.environ.get("CONDA_PREFIX")
     if not prefix:
         sys.exit("--clangd: run inside the pixi environment")
-    gccdir = sorted(glob.glob(f"{prefix}/lib/gcc/x86_64-conda-linux-gnu/*"))[-1]
+    gccdir = max(glob.glob(f"{prefix}/lib/gcc/x86_64-conda-linux-gnu/*"))
     shim = os.path.abspath("clangd_shim")
     os.makedirs(f"{shim}/blitz/llvm", exist_ok=True)
     with open(f"{shim}/blitz/llvm/bzconfig.h", "w") as fh:
@@ -55,8 +55,14 @@ if clangd:
         f"--sysroot={prefix}/x86_64-conda-linux-gnu/sysroot",
         f"-isystem{shim}",
     ]
+# -o Makefile: make runs the rules that remake the Makefile even with -n,
+# and with -B a maintainer mode build then reruns aclocal and automake
+# (which rewrites Makefile.in, then fails), and no compile line is printed.
 out = subprocess.run(
-    ["make", "-n", "-B", *targets], capture_output=True, text=True, check=False
+    ["make", "-n", "-B", "-o", "Makefile", *targets],
+    capture_output=True,
+    text=True,
+    check=False,
 ).stdout
 out = out.replace("\\\n", " ")
 cwd = os.getcwd()

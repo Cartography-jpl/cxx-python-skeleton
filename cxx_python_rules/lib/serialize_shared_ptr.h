@@ -90,15 +90,14 @@ public:
   }
   void reset(T* r)
   {
-    // We'll put in a proper deleter shortly. Made with the aliasing
-    // constructor from a shared_ptr<void>, so a class with
-    // enable_shared_from_this doesn't take this non-owning pointer as its
-    // weak_this (see to_ptr in null_deleter.h).
-    std::shared_ptr<T> t2(
-      std::shared_ptr<void>(const_cast<void*>(static_cast<const void*>(r)),
-                            null_deleter()), r);
-    std::shared_ptr<CXX_PYTHON_RULES_NAMESPACE::GenericObject> v2 =
-      std::dynamic_pointer_cast<CXX_PYTHON_RULES_NAMESPACE::GenericObject>(t2);
+    // A pointer that doesn't own r (an empty owner, so no control block),
+    // only so the director hook can look at the object. The aliasing
+    // constructor doesn't set the weak_this of a class with
+    // enable_shared_from_this. (A temporary shared_ptr with a
+    // null_deleter, as this was, gives gcc 16 a false -Warray-bounds.)
+    std::shared_ptr<CXX_PYTHON_RULES_NAMESPACE::GenericObject> v2(
+      std::shared_ptr<CXX_PYTHON_RULES_NAMESPACE::GenericObject>(),
+      dynamic_cast<CXX_PYTHON_RULES_NAMESPACE::GenericObject*>(r));
     std::shared_ptr<CXX_PYTHON_RULES_NAMESPACE::GenericObject> v3;
     if(v2 && CXX_PYTHON_RULES_NAMESPACE::director_hook())
       v3 = CXX_PYTHON_RULES_NAMESPACE::director_hook()(v2);

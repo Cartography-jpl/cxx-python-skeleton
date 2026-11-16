@@ -61,9 +61,9 @@ INCLUDE_RE = re.compile(
     r'^[ \t]*#[ \t]*include[ \t]*[<"]boost/('
     + "|".join(re.escape(h) for h in HEADERS)
     + r')[>"][^\n]*\n',
-    re.M,
+    re.MULTILINE,
 )
-MEMORY_RE = re.compile(r"^[ \t]*#[ \t]*include[ \t]*<memory>", re.M)
+MEMORY_RE = re.compile(r"^[ \t]*#[ \t]*include[ \t]*<memory>", re.MULTILINE)
 REPORT_RE = re.compile(
     r"boost::(scoped_ptr|scoped_array|intrusive_ptr|shared_array)\b|BOOST_SP_\w+|"
     r"using\s+boost::(" + "|".join(NAMES) + r")\b"
@@ -77,8 +77,7 @@ def wanted(p: Path, swig: bool) -> bool:
     if name.endswith(("_wrap.cc", "_wrap.h", "_wrap.cxx")):
         return False
     for extra in (".sample", ".in"):
-        if name.endswith(extra):
-            name = name[: -len(extra)]
+        name = name.removesuffix(extra)
     suffix = Path(name).suffix
     return suffix in CXX_SUFFIXES or (swig and suffix == ".i")
 
