@@ -1373,6 +1373,16 @@ class Converter:
                 default = default.replace("boost::shared_ptr", "std::shared_ptr")
                 # SWIG .i files sometimes give a python default
                 default = {"False": "false", "True": "true"}.get(default, default)
+                # A scalar parameter whose default is a name (an enum value
+                # of a type python doesn't know, e.g. GDAL's GDT_Byte for an
+                # int): nanobind converts the default to python at import,
+                # so give it the parameter's type.
+                if (
+                    p.type in SCALARS
+                    and re.fullmatch(r"[A-Za-z_][\w:]*", default)
+                    and default not in ("true", "false")
+                ):
+                    default = f"static_cast<{p.type}>({default})"
             # SWIG accepted None (an empty pointer) for a shared_ptr argument;
             # nanobind only does with .none(). See allow_none. A parameter
             # whose default is a null pointer has to accept None too.
@@ -1654,7 +1664,11 @@ class Converter:
         )
         if ci.name in self.notabstract:
             abstract = False
-        ctors = list(ci.ctors)
+        # nanobind wants the zero-argument constructor before the others
+        # (else the import fails: "must define its zero-argument __new__
+        # before any other overloads").
+        # One whose arguments all have defaults counts as zero-argument.
+        ctors = sorted(ci.ctors, key=lambda f: any(p.default is None for p in f.params))
         if ci.name in self.copyctor:
             ctors.append(Func(ci.name, "", [Param(f"const {ci.name} &", "V")]))
         if not abstract:
@@ -1744,19 +1758,55 @@ class Converter:
             self.write_module(mod, out_dir)
         order: list[str] = []
         visiting: set[str] = set()
+        # The module that binds each class.
+        where = {
+            it.name: n
+            for n, mod in self.modules.items()
+            for k, it in mod.items
+            if k == "class"
+        }
 
         def visit(n: str) -> None:
-            # (An import cycle is broken where it is found.)
+            # The modules binding the nanobind bases of n's classes first (a
+            # base must be bound before its derived class), then n's other
+            # imports. (An import cycle is broken where it is found; with the
+            # bases first, it isn't broken between a base and its derived
+            # class.)
             if n in order or n in visiting or n not in self.modules:
                 return
             visiting.add(n)
-            for d in self.modules[n].imports:
+            bases = [
+                where[it.nb_base]
+                for k, it in self.modules[n].items
+                if k == "class" and it.nb_base in where
+            ]
+            for d in bases + self.modules[n].imports:
                 visit(d)
             visiting.discard(n)
             order.append(n)
 
         for n in self.modules:
             visit(n)
+        # A cycle can still put a module before the one binding a base of
+        # its classes (the cycle is entered at the base's module): move such
+        # a module to just after the base's, until none is left.
+        for _ in range(len(order) ** 2 + 1):
+            pos = {n: i for i, n in enumerate(order)}
+            bad = next(
+                (
+                    (n, where[it.nb_base])
+                    for n in order
+                    for k, it in self.modules[n].items
+                    if k == "class"
+                    and it.nb_base in where
+                    and pos[where[it.nb_base]] > pos[n]
+                ),
+                None,
+            )
+            if bad is None:
+                break
+            order.remove(bad[0])
+            order.insert(order.index(bad[1]) + 1, bad[0])
         lines = [
             "// Calls the init function of each binding file. A class has to be",
             "// bound before a class that has it as its nanobind base, so they are",

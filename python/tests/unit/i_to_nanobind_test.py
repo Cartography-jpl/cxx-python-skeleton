@@ -741,3 +741,54 @@ public:
     a = squash(out["a_nb.cc"])
     assert "&B::number_line," in a
     assert "overload_cast" not in a
+
+
+def test_zero_argument_constructor_first(tmp_path):
+    # nanobind refuses to import a class whose zero-argument __new__ comes
+    # after another overload.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  A(int X);
+  A();
+};
+class B : public GenericObject {
+public:
+  B(int X, int Y);
+  B(int Z = -1);
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert a.index("nb::new_([]() {") < a.index("nb::new_([](int X)")
+    # All arguments defaulted: also callable with none.
+    assert a.index("nb::new_([](int Z)") < a.index("nb::new_([](int X, int Y)")
+
+
+def test_scalar_default_that_is_a_name(tmp_path):
+    # nanobind converts defaults to python at import: an int parameter
+    # defaulting to an enum value python doesn't know (GDAL's GDT_Byte)
+    # must be given as an int.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  A(int Dt = GDT_Byte, double X = 1.5, bool B = true);
+};
+}
+"""
+        },
+    )
+    a = out["a_nb.cc"]
+    assert '"Dt"_a = static_cast<int>(GDT_Byte)' in a
+    assert '"X"_a = 1.5' in a
+    assert '"B"_a = true' in a
