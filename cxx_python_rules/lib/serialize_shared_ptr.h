@@ -37,30 +37,27 @@
 /// of C++ classes (director_hook.h).
 //-----------------------------------------------------------------------
 
-namespace boost {
-  namespace serialization{
-template<class T>
-struct version< ::std::shared_ptr< T > > {
-  typedef mpl::integral_c_tag tag;
-  typedef mpl::int_<1> type;
+namespace boost::serialization {
+template<class T> struct version<::std::shared_ptr<T>> {
+  using tag = mpl::integral_c_tag;
+  using type = mpl::int_<1>;
   static const int value = type::value;
 };
 // don't track shared pointers
-template<class T>
-struct tracking_level< ::std::shared_ptr< T > > {
-  typedef mpl::integral_c_tag tag;
-  typedef mpl::int_< ::boost::serialization::track_never> type;
+template<class T> struct tracking_level<::std::shared_ptr<T>> {
+  using tag = mpl::integral_c_tag;
+  using type = mpl::int_<::boost::serialization::track_never>;
   static const int value = type::value;
 };
 
-void * const shared_ptr_helper_id = nullptr;
+void* const shared_ptr_helper_id = nullptr;
 
 struct null_deleter {
-    void operator()(void const *) const {}
+  void operator()(void const*) const {}
 };
 
 //-----------------------------------------------------------------------
-/// MMS    
+/// MMS
 /// We actually want to modify shared_ptr_helper, but this is a bit
 /// involved code and copying it seemed like it would be fragile. So
 /// instead we add a special version of the shared_ptr, but just adds
@@ -69,25 +66,21 @@ struct null_deleter {
 /// but adds special handling for the pointer passed to reset.
 //-----------------------------------------------------------------------
 
-template<class T> class our_shared_ptr : public std::shared_ptr<T>
-{
+template<class T> class our_shared_ptr : public std::shared_ptr<T> {
 public:
-  typedef typename std::shared_ptr< T >::element_type element_type;
-  template< class Y >
-  our_shared_ptr(our_shared_ptr<Y> const & r, element_type * p )
+  using element_type = std::shared_ptr<T>::element_type;
+  template<class Y>
+  our_shared_ptr(our_shared_ptr<Y> const& r, element_type* p)
     : std::shared_ptr<T>(r, p)
   {
   }
-  template< class Y >
-  our_shared_ptr(our_shared_ptr<Y> const & r)
-    : std::shared_ptr<T>(r)
+  template<class Y>
+  // NOLINTNEXTLINE(google-explicit-constructor): converts like std::shared_ptr
+  our_shared_ptr(our_shared_ptr<Y> const& r) : std::shared_ptr<T>(r)
   {
   }
   our_shared_ptr() = default;
-  void reset() noexcept
-  {
-    std::shared_ptr<T>::reset();
-  }
+  void reset() noexcept { std::shared_ptr<T>::reset(); }
   void reset(T* r)
   {
     // A pointer that doesn't own r (an empty owner, so no control block),
@@ -96,8 +89,8 @@ public:
     // enable_shared_from_this. (A temporary shared_ptr with a
     // null_deleter, as this was, gives gcc 16 a false -Warray-bounds.)
     std::shared_ptr<CXX_PYTHON_RULES_NAMESPACE::GenericObject> v2(
-      std::shared_ptr<CXX_PYTHON_RULES_NAMESPACE::GenericObject>(),
-      dynamic_cast<CXX_PYTHON_RULES_NAMESPACE::GenericObject*>(r));
+        std::shared_ptr<CXX_PYTHON_RULES_NAMESPACE::GenericObject>(),
+        dynamic_cast<CXX_PYTHON_RULES_NAMESPACE::GenericObject*>(r));
     std::shared_ptr<CXX_PYTHON_RULES_NAMESPACE::GenericObject> v3;
     if(v2 && CXX_PYTHON_RULES_NAMESPACE::director_hook())
       v3 = CXX_PYTHON_RULES_NAMESPACE::director_hook()(v2);
@@ -108,58 +101,52 @@ public:
     }
   }
 };
-  
+
 template<class Archive, class T>
-inline void save(
-		 Archive & ar,
-		 const std::shared_ptr< T > &t,
-		 const unsigned int /* file_version */
-		 ){
+inline void save(Archive& ar, const std::shared_ptr<T>& t,
+                 const unsigned int /* file_version */
+)
+{
   // The most common cause of trapping here would be serializing
   // something like shared_ptr<int>.  This occurs because int
   // is never tracked by default.  Wrap int in a trackable type
-  BOOST_STATIC_ASSERT((tracking_level< T >::value != track_never));
-  const T * t_ptr = t.get();
+  BOOST_STATIC_ASSERT((tracking_level<T>::value != track_never));
+  const T* t_ptr = t.get();
   ar << boost::serialization::make_nvp("px", t_ptr);
 }
 
 template<class Archive, class T>
-inline void load(
-    Archive & ar,
-    std::shared_ptr< T > &t,
-    const unsigned int /*file_version*/
-){
+inline void load(Archive& ar, std::shared_ptr<T>& t,
+                 const unsigned int /*file_version*/
+)
+{
   // The most common cause of trapping here would be serializing
   // something like shared_ptr<int>.  This occurs because int
   // is never tracked by default.  Wrap int in a trackable type
-  BOOST_STATIC_ASSERT((tracking_level< T >::value != track_never));
+  BOOST_STATIC_ASSERT((tracking_level<T>::value != track_never));
   T* r;
   ar >> boost::serialization::make_nvp("px", r);
   /// MMS, use our_shared_ptr to get the proper handling of
   /// PythonRefPtrCleanup in place.
-  boost::serialization::shared_ptr_helper<our_shared_ptr> & h =
-    ar.template get_helper<shared_ptr_helper<our_shared_ptr> >(
-            shared_ptr_helper_id);
+  boost::serialization::shared_ptr_helper<our_shared_ptr>& h =
+      ar.template get_helper<shared_ptr_helper<our_shared_ptr>>(
+          shared_ptr_helper_id);
   our_shared_ptr<T> t2;
-  h.reset(t2,r);
+  h.reset(t2, r);
   t = t2;
 }
-    
+
 template<class Archive, class T>
-inline void serialize(
-    Archive & ar,
-    std::shared_ptr< T > &t,
-    const unsigned int file_version
-){
-    // correct shared_ptr serialization depends upon object tracking
-    // being used.
-    BOOST_STATIC_ASSERT(
-        boost::serialization::tracking_level< T >::value
-        != boost::serialization::track_never
-    );
-    boost::serialization::split_free(ar, t, file_version);
+inline void serialize(Archive& ar, std::shared_ptr<T>& t,
+                      const unsigned int file_version)
+{
+  // correct shared_ptr serialization depends upon object tracking
+  // being used.
+  BOOST_STATIC_ASSERT(boost::serialization::tracking_level<T>::value !=
+                      boost::serialization::track_never);
+  boost::serialization::split_free(ar, t, file_version);
 }
-    
-  }
+
 }
+
 #endif
