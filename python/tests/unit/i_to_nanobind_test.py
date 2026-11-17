@@ -792,3 +792,79 @@ public:
     assert '"Dt"_a = static_cast<int>(GDT_Byte)' in a
     assert '"X"_a = 1.5' in a
     assert '"B"_a = true' in a
+
+
+def test_implicit_default_constructor(tmp_path):
+    # SWIG gave a class the .i declares no constructor for a default one;
+    # only where C++ has one: A (no constructor in its header) and B (a
+    # public default one) get it, C (only a protected default one), D
+    # (constructors with arguments only) and E (abstract) don't.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  int f() const;
+};
+class B : public GenericObject {
+public:
+  int f() const;
+};
+class C : public GenericObject {
+public:
+  int f() const;
+};
+class D : public GenericObject {
+public:
+  int f() const;
+};
+class E : public GenericObject {
+public:
+  virtual int f() const = 0;
+};
+}
+"""
+        },
+        headers={
+            "a.h": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  int f() const;
+};
+class B : public GenericObject {
+public:
+  B() = default;
+  explicit B(int X);
+  int f() const;
+};
+class C : public GenericObject {
+public:
+  int f() const;
+protected:
+  C() = default;
+};
+class D : public GenericObject {
+public:
+  explicit D(int X);
+  int f() const;
+};
+class E : public GenericObject {
+public:
+  virtual int f() const = 0;
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    for cls, has in (
+        ("A", True),
+        ("B", True),
+        ("C", False),
+        ("D", False),
+        ("E", False),
+    ):
+        assert (f"std::make_shared<{cls}>()" in a) == has, cls

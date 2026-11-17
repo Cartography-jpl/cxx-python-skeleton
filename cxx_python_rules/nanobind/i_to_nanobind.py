@@ -1239,6 +1239,45 @@ class Converter:
                 res_a += a
         return res_m, res_a
 
+    def header_default_constructible(self, cls: str) -> bool:
+        """True if the class in its header declares no constructor (so C++
+        gives it the implicit default one) or declares a default one. False
+        if the header isn't found."""
+        name = cls.split("<")[0]
+        body = self.class_body(name)
+        if body is None:
+            return False
+        ctor = rf"(?<![\w~:]){re.escape(name)}\s*\("
+        if not re.search(ctor, body):
+            return True
+        m = re.search(ctor + r"\s*\)", body)
+        if not m:
+            return False
+        # Public? The last access specifier before it (a class starts
+        # private).
+        acc = re.findall(r"\b(public|protected|private)\s*:", body[: m.start()])
+        return bool(acc) and acc[-1] == "public"
+
+    def inherits_pure(self, ci: ClassInfo) -> bool:
+        """True if a pure virtual of ci or its bases (the .i files' classes)
+        isn't overridden by a non-pure declaration nearer ci."""
+        pure: set[str] = set()
+        done: set[str] = set()
+
+        def walk(c: ClassInfo) -> None:
+            for f in c.methods:
+                if f.name in done:
+                    continue
+                done.add(f.name)
+                if f.pure:
+                    pure.add(f.name)
+            for b in c.bases:
+                if b in self.classes:
+                    walk(self.classes[b])
+
+        walk(ci)
+        return bool(pure)
+
     def inherited_unbound(self, ci: ClassInfo):
         """Methods/attributes of the bases that python won't inherit."""
         res_m, res_a = [], []
@@ -1664,6 +1703,20 @@ class Converter:
         )
         if ci.name in self.notabstract:
             abstract = False
+        # SWIG gave a class that declares no constructor, isn't abstract
+        # (also through a pure virtual of a base it doesn't override) and
+        # isn't %nodefaultctor the implicit default constructor. Only where
+        # the C++ class has one (the .i may leave out constructors the
+        # header has, and the header may make the class abstract).
+        if (
+            not ci.ctors
+            and not abstract
+            and not ci.director
+            and ci.name not in self.nodefault
+            and not self.inherits_pure(ci)
+            and self.header_default_constructible(ci.name)
+        ):
+            ci.ctors = [Func(ci.name, "", [])]
         # nanobind wants the zero-argument constructor before the others
         # (else the import fails: "must define its zero-argument __new__
         # before any other overloads").
