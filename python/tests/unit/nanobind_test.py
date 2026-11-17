@@ -98,7 +98,12 @@ def test_docstrings():
 
 
 # Bound classes that aren't GenericObjects, so aren't in the type registry.
-_NOT_GENERIC_OBJECT = {"Range", "rational_int", "DirectorPureExample"}
+_NOT_GENERIC_OBJECT = {
+    "Range",
+    "rational_int",
+    "DirectorPureExample",
+    "ArrayOfObjectSample",
+}
 
 
 def test_every_class_registered():

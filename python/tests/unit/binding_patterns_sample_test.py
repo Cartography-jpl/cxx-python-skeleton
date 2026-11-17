@@ -2,8 +2,13 @@
 # with another name in python, operators, a class template with two
 # parameters. These are what SWIG gave python for them.
 import pytest
-
-from skeleton import OperatorEnumSample, PairSample_double_int, PairSample_string_double
+from skeleton import (
+    ArrayOfObjectSample,
+    OperatorEnumSample,
+    PairSample_double_int,
+    PairSample_string_double,
+    TwoPrintableSample,
+)
 
 
 def test_enums():
@@ -57,3 +62,45 @@ def test_two_parameter_template():
     q = PairSample_string_double("x", 2.5)
     assert q.first() == "x"
     assert q.second() == 2.5
+
+
+def test_std_array_of_objects():
+    # numpy can't hold the objects: a tuple out, any sequence in.
+    a = ArrayOfObjectSample.make3(1.0)
+    assert isinstance(a, tuple)
+    assert [v.value() for v in a] == [1.0, 2.0, 3.0]
+    assert ArrayOfObjectSample.sum3(a) == 6.0
+    assert ArrayOfObjectSample.sum3([OperatorEnumSample(1.0)] * 3) == 3.0
+    with pytest.raises(TypeError):
+        ArrayOfObjectSample.sum3([OperatorEnumSample(1.0)] * 2)
+    with pytest.raises(TypeError):
+        ArrayOfObjectSample.sum3([1.0, 2.0, 3.0])
+
+
+def test_blitz_array_of_objects():
+    a = ArrayOfObjectSample.make2d(2, 3)
+    assert isinstance(a, tuple) and len(a) == 2 and len(a[0]) == 3
+    assert [[v.value() for v in r] for r in a] == [[0, 1, 2], [10, 11, 12]]
+    assert ArrayOfObjectSample.sum2d(a) == 36 * 1000 + 2
+    # Lists work too; rows of different lengths don't.
+    assert ArrayOfObjectSample.sum2d([[OperatorEnumSample(1.0)]]) == 1001
+    with pytest.raises(TypeError):
+        ArrayOfObjectSample.sum2d(
+            [[OperatorEnumSample(1.0)], [OperatorEnumSample(1.0)] * 2]
+        )
+
+
+def test_complex_blitz_array():
+    import numpy as np
+
+    a = ArrayOfObjectSample.complex_array()
+    assert a.dtype == np.complex128
+    assert list(a) == [1 + 2j, 3 - 1j]
+    assert ArrayOfObjectSample.complex_sum(np.array([1 + 1j, 2j])) == 1 + 3j
+
+
+def test_two_printable_bases():
+    t = TwoPrintableSample(2.5)
+    assert str(t) == "TwoPrintableSample(2.5)"
+    assert t.print_to_string() == str(t)
+    assert t.value() == 2.5

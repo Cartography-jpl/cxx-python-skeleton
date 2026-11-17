@@ -73,4 +73,28 @@ void init_binding_patterns_sample(nb::module_& m)
   }
   bind_pair<double, int>(m, "PairSample_double_int");
   bind_pair<std::string, double>(m, "PairSample_string_double");
+  {
+    const auto doc = cxx_python_rules_nb::docs("Skeleton::ArrayOfObjectSample");
+    nb::class_<ArrayOfObjectSample> c(m, "ArrayOfObjectSample", doc());
+    c.def_static("make3", &ArrayOfObjectSample::make3, "V"_a, doc("make3"));
+    c.def_static("sum3", &ArrayOfObjectSample::sum3, "A"_a, doc("sum3"));
+    c.def_static("make2d", &ArrayOfObjectSample::make2d, "Nrow"_a, "Ncol"_a,
+                 doc("make2d"));
+    c.def_static("sum2d", &ArrayOfObjectSample::sum2d, "A"_a, doc("sum2d"));
+    c.def_static("complex_array", &ArrayOfObjectSample::complex_array,
+                 doc("complex_array"));
+    c.def_static("complex_sum", &ArrayOfObjectSample::complex_sum, "A"_a,
+                 doc("complex_sum"));
+  }
+  {
+    const auto doc = cxx_python_rules_nb::docs("Skeleton::TwoPrintableSample");
+    // The nanobind base is the first C++ base (OperatorEnumSample).
+    nb::class_<TwoPrintableSample, OperatorEnumSample> c(
+        m, "TwoPrintableSample", doc());
+    c.def(nb::new_(
+              [](double V) { return std::make_shared<TwoPrintableSample>(V); }),
+          "V"_a);
+    cxx_python_rules_nb::printable_via<OperatorEnumSample>(c);
+    cxx_python_rules_nb::register_type<TwoPrintableSample>();
+  }
 }

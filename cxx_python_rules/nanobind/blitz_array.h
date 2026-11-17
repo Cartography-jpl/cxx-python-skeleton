@@ -28,8 +28,10 @@
 #include <nanobind/nanobind.h>
 #include <nanobind/ndarray.h>
 #include "blitz_mdspan.h"
+#include "generic_object.h"
 #include <blitz/array.h>
 #include <array>
+#include <complex>
 #include <memory>
 #include <type_traits>
 #include <utility>
@@ -37,12 +39,24 @@
 namespace CXX_PYTHON_RULES_NAMESPACE::nbblitz {
 namespace nb = nanobind;
 
+// The element types numpy holds: numbers, bool and std::complex of float
+// or double. Arrays of anything else are python tuples (below).
+template<class T>
+inline constexpr bool is_numpy_scalar = std::is_arithmetic_v<T>;
+template<> inline constexpr bool is_numpy_scalar<std::complex<float>> = true;
+template<> inline constexpr bool is_numpy_scalar<std::complex<double>> = true;
+
 template<class T> constexpr const char* numpy_dtype_name()
 {
-  static_assert(std::is_arithmetic_v<T>,
-                "numpy_dtype_name: only numbers and bool are supported");
+  static_assert(
+      is_numpy_scalar<T>,
+      "numpy_dtype_name: only numbers, bool and complex are supported");
   if constexpr(std::is_same_v<T, bool>)
     return "bool";
+  else if constexpr(std::is_same_v<T, std::complex<float>>)
+    return "complex64";
+  else if constexpr(std::is_same_v<T, std::complex<double>>)
+    return "complex128";
   else if constexpr(std::is_floating_point_v<T>)
     return sizeof(T) == 4 ? "float32" : "float64";
   else if constexpr(std::is_signed_v<T>) {
@@ -153,10 +167,165 @@ nb::handle to_numpy(const blitz::Array<T, N>& A, bool Writable)
       .cast()
       .release();
 }
+//-----------------------------------------------------------------------
+// Arrays of something numpy can't hold (e.g. geocal's
+// AutoDerivative<double>, a bound class): python tuples of python objects,
+// nested for rank > 1. Always copies.
+//-----------------------------------------------------------------------
+
+// One element to python: a copy (a GenericObject through a shared_ptr, so
+// the type registry gives the most derived python type).
+template<class T> nb::object element_to_py(const T& V)
+{
+  if constexpr(std::is_base_of_v<GenericObject, T>)
+    return nb::cast(std::make_shared<T>(V));
+  else
+    return nb::cast(V, nb::rv_policy::copy);
+}
+
+template<class T> nb::object to_tuple(const T* Data, std::size_t N)
+{
+  nb::list l;
+  for(std::size_t i = 0; i < N; ++i)
+    l.append(element_to_py(Data[i]));
+  return nb::tuple(l);
+}
+
+// src, a sequence (not a str) of N objects that convert to T, into Res;
+// false if it isn't.
+template<class T> bool sequence_to(nb::handle Src, T* Res, std::size_t N)
+{
+  if(!PySequence_Check(Src.ptr()) || PyUnicode_Check(Src.ptr()) ||
+     PyBytes_Check(Src.ptr()))
+    return false;
+  if(PySequence_Size(Src.ptr()) != static_cast<Py_ssize_t>(N)) {
+    PyErr_Clear();
+    return false;
+  }
+  for(std::size_t i = 0; i < N; ++i) {
+    nb::object item =
+        nb::steal(PySequence_GetItem(Src.ptr(), static_cast<Py_ssize_t>(i)));
+    if(!item.is_valid()) {
+      PyErr_Clear();
+      return false;
+    }
+    if(!nb::try_cast<T>(item, Res[i]))
+      return false;
+  }
+  return true;
+}
+
+template<class T, int N>
+nb::object to_nested_tuple(const blitz::Array<T, N>& A,
+                           blitz::TinyVector<int, N>& Idx, int Dim)
+{
+  nb::list l;
+  for(int i = A.lbound(Dim); i <= A.ubound(Dim); ++i) {
+    Idx(static_cast<unsigned>(Dim)) = i;
+    if(Dim == N - 1)
+      l.append(element_to_py(A(Idx)));
+    else
+      l.append(to_nested_tuple(A, Idx, Dim + 1));
+  }
+  return nb::tuple(l);
+}
+
+// The shape of nested sequences (the length of the first sequence at each
+// depth); false if Src isn't nested that deep.
+template<int N>
+bool nested_shape(nb::handle Src, blitz::TinyVector<int, N>& Shape)
+{
+  nb::object cur = nb::borrow(Src);
+  for(int d = 0; d < N; ++d) {
+    if(!PySequence_Check(cur.ptr()) || PyUnicode_Check(cur.ptr()))
+      return false;
+    Py_ssize_t n = PySequence_Size(cur.ptr());
+    if(n < 0) {
+      PyErr_Clear();
+      return false;
+    }
+    Shape(static_cast<unsigned>(d)) = static_cast<int>(n);
+    if(d < N - 1) {
+      if(n == 0)
+        return false;
+      cur = nb::steal(PySequence_GetItem(cur.ptr(), 0));
+      if(!cur.is_valid()) {
+        PyErr_Clear();
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+template<class T, int N>
+bool from_nested(nb::handle Src, blitz::Array<T, N>& A,
+                 blitz::TinyVector<int, N>& Idx, int Dim)
+{
+  if(!PySequence_Check(Src.ptr()) ||
+     PySequence_Size(Src.ptr()) != A.extent(Dim)) {
+    PyErr_Clear();
+    return false;
+  }
+  for(int i = 0; i < A.extent(Dim); ++i) {
+    nb::object item = nb::steal(PySequence_GetItem(Src.ptr(), i));
+    if(!item.is_valid()) {
+      PyErr_Clear();
+      return false;
+    }
+    Idx(static_cast<unsigned>(Dim)) = i;
+    if(Dim == N - 1) {
+      if(!nb::try_cast<T>(item, A(Idx)))
+        return false;
+    } else if(!from_nested(item, A, Idx, Dim + 1))
+      return false;
+  }
+  return true;
+}
 }
 
 NAMESPACE_BEGIN(NB_NAMESPACE)
 NAMESPACE_BEGIN(detail)
+
+// Not numbers: nested tuples out, nested sequences in (see above). Rank 1
+// is a tuple of the elements.
+template<class T, int N>
+  requires(!CXX_PYTHON_RULES_NAMESPACE::nbblitz::is_numpy_scalar<T>)
+struct type_caster<blitz::Array<T, N>> {
+  using BlitzArray = blitz::Array<T, N>;
+  NB_TYPE_CASTER(BlitzArray, const_name("tuple"))
+
+  bool from_python(handle src, uint32_t, cleanup_list*) noexcept
+  {
+    try {
+      blitz::TinyVector<int, N> shape, idx;
+      if(!CXX_PYTHON_RULES_NAMESPACE::nbblitz::nested_shape<N>(src, shape))
+        return false;
+      BlitzArray a(shape);
+      if(!CXX_PYTHON_RULES_NAMESPACE::nbblitz::from_nested(src, a, idx, 0))
+        return false;
+      value.reference(a);
+      return true;
+    } catch(...) {
+      PyErr_Clear();
+      return false;
+    }
+  }
+
+  static handle from_cpp(const BlitzArray& v, rv_policy, cleanup_list*) noexcept
+  {
+    try {
+      blitz::TinyVector<int, N> idx;
+      return CXX_PYTHON_RULES_NAMESPACE::nbblitz::to_nested_tuple(v, idx, 0)
+          .release();
+    } catch(python_error& e) {
+      e.restore();
+    } catch(const std::exception& e) {
+      PyErr_SetString(PyExc_RuntimeError, e.what());
+    }
+    return handle();
+  }
+};
 
 template<class T, int N> struct type_caster<blitz::Array<T, N>> {
   using Value = blitz::Array<T, N>;

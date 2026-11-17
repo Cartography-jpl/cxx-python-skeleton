@@ -1,5 +1,8 @@
 #pragma once
 #include "printable.h"
+#include <blitz/array.h>
+#include <array>
+#include <complex>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -112,5 +115,103 @@ public:
 private:
   A x_;
   B y_;
+};
+/****************************************************************/ /**
+  Arrays whose elements numpy can't hold (geocal's
+  std::array<AutoDerivative<double>, 3> and
+  blitz::Array<AutoDerivative<double>, N>): python tuples (nested for
+  rank > 1) of the bound objects, and any sequence in. And a complex
+  blitz array (a numpy complex array).
+
+  Thread safety: only static functions, all thread safe.
+*******************************************************************/
+
+class ArrayOfObjectSample {
+public:
+  //-----------------------------------------------------------------------
+  /// Three objects with the values V, V + 1, V + 2.
+  //-----------------------------------------------------------------------
+
+  static std::array<OperatorEnumSample, 3> make3(double V)
+  {
+    return {OperatorEnumSample(V), OperatorEnumSample(V + 1),
+            OperatorEnumSample(V + 2)};
+  }
+
+  //-----------------------------------------------------------------------
+  /// The sum of the values.
+  //-----------------------------------------------------------------------
+
+  static double sum3(const std::array<OperatorEnumSample, 3>& A)
+  {
+    return A[0].value() + A[1].value() + A[2].value();
+  }
+
+  //-----------------------------------------------------------------------
+  /// A Nrow x Ncol array, element (i, j) with the value 10 * i + j.
+  //-----------------------------------------------------------------------
+
+  static blitz::Array<OperatorEnumSample, 2> make2d(int Nrow, int Ncol)
+  {
+    blitz::Array<OperatorEnumSample, 2> res(Nrow, Ncol);
+    for(int i = 0; i < Nrow; ++i)
+      for(int j = 0; j < Ncol; ++j)
+        res(i, j) = OperatorEnumSample(10.0 * i + j);
+    return res;
+  }
+
+  //-----------------------------------------------------------------------
+  /// The sum of the values, times 1000 plus the number of rows (so the
+  /// shape is checked too).
+  //-----------------------------------------------------------------------
+
+  static double sum2d(const blitz::Array<OperatorEnumSample, 2>& A)
+  {
+    double res = 0;
+    for(int i = 0; i < A.rows(); ++i)
+      for(int j = 0; j < A.cols(); ++j)
+        res += A(i, j).value();
+    return res * 1000 + A.rows();
+  }
+
+  //-----------------------------------------------------------------------
+  /// A complex array (numpy complex128), and the sum of one.
+  //-----------------------------------------------------------------------
+
+  static blitz::Array<std::complex<double>, 1> complex_array()
+  {
+    blitz::Array<std::complex<double>, 1> res(2);
+    res(0) = std::complex<double>(1, 2);
+    res(1) = std::complex<double>(3, -1);
+    return res;
+  }
+  static std::complex<double>
+  complex_sum(const blitz::Array<std::complex<double>, 1>& A)
+  {
+    return blitz::sum(A);
+  }
+};
+
+/****************************************************************/ /**
+  A class with two Printable bases (geocal's IgcMapProjected): its
+  print_to_string is ambiguous in C++, so the binding names one base
+  (cxx_python_rules_nb::printable_via).
+
+  Thread safety: as for a standard library type: const member functions
+  can be called from several threads at once; anything else needs
+  exclusive access.
+*******************************************************************/
+
+class TwoPrintableSample : public OperatorEnumSample,
+                           public PairSample<double, int> {
+public:
+  explicit TwoPrintableSample(double V)
+    : OperatorEnumSample(V), PairSample<double, int>(V, 1)
+  {
+  }
+  void print(std::ostream& Os) const override
+  {
+    Os << "TwoPrintableSample(" << value() << ")";
+  }
 };
 }

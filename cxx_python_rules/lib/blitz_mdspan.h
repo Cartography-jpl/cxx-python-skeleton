@@ -2,6 +2,7 @@
 #include "cxx_python_rules_mdspan.h"
 #include <blitz/array.h>
 #include <array>
+#include <complex>
 #include <concepts>
 #include <cstddef>
 #include <memory>
@@ -102,6 +103,8 @@ template<class T> struct BlockMember {
   X(unsigned char)                                                             \
   X(bool)                                                                      \
   X(long)                                                                      \
+  X(std::complex<float>)                                                       \
+  X(std::complex<double>)                                                      \
   X(std::string)
 
 template<class T> inline constexpr bool blitz_owner_supported = false;

@@ -12,6 +12,7 @@
 #include <nanobind/stl/string_view.h>
 #include <nanobind/stl/vector.h>
 #include <nanobind/stl/optional.h>
+#include <nanobind/stl/complex.h>
 #include <nanobind/stl/bind_vector.h>
 #include <nanobind/trampoline.h>
 #include "gc_shared_ptr.h"
@@ -297,6 +298,20 @@ template<class C> void printable(C& cls)
   using T = C::Type;
   cls.def("print_to_string", [](const T& s) { return s.print_to_string(); });
   cls.def("__str__", [](const T& s) { return s.print_to_string(); });
+}
+
+//-----------------------------------------------------------------------
+/// The same, for a class with more than one Printable base (print_to_string
+/// is then ambiguous): use Base's. Each Printable calls the same virtual
+/// print, so any base gives the same text.
+//-----------------------------------------------------------------------
+
+template<class Base, class C> void printable_via(C& cls)
+{
+  using T = C::Type;
+  cls.def("print_to_string",
+          [](const T& s) { return s.Base::print_to_string(); });
+  cls.def("__str__", [](const T& s) { return s.Base::print_to_string(); });
 }
 
 //-----------------------------------------------------------------------
