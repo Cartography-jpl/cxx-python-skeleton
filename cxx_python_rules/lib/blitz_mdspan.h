@@ -167,7 +167,7 @@ to_blitz(const Mdspan& M, std::shared_ptr<void> Owner = nullptr)
           "to_blitz was called during static initialization, before the "
           "initializers in blitz_mdspan.cc ran");
     blitz::MemoryBlockReference<T>& r = res;
-    r.*(detail::BlockMember<T>::ptr) = new detail::OwnerMemoryBlock<T>(
+    r.*detail::BlockMember<T>::ptr = new detail::OwnerMemoryBlock<T>(
         res.dataFirst(), span, std::move(Owner));
   }
   return res;
