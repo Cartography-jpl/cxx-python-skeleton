@@ -681,3 +681,63 @@ public:
         "nb::overload_cast<const GroundCoordinate &>(&B::undulation, nb::const_)" in a
     )
     assert "&A::c," in a
+
+
+def test_typedef_in_i_file(tmp_path):
+    # A typedef only the .i file has (for SWIG): the binding uses the type.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+typedef blitz::Array<double, 1> blitz_array_double_1d;
+class A : public GenericObject {
+public:
+  A();
+  void f(const blitz_array_double_1d& P) const;
+  void f(int I) const;
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert "nb::overload_cast<const blitz::Array<double, 1> &>(&A::f, nb::const_)" in a
+    assert "blitz_array_double_1d" not in a
+
+
+def test_inherited_method_declared_once_in_base(tmp_path):
+    # B doesn't declare number_line; its base A does, once: a plain member
+    # pointer (an overload_cast would also need the base's constness, which
+    # the .i file may leave out).
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class B : public A {
+public:
+  B();
+  virtual int number_line();
+};
+}
+"""
+        },
+        headers={
+            "a.h": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  virtual int number_line() const = 0;
+};
+class B : public A {
+public:
+  B();
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert "&B::number_line," in a
+    assert "overload_cast" not in a

@@ -615,6 +615,9 @@ class Converter:
         self.vectors: list[tuple[str, str, Module]] = []  # (type, pyname, module)
         self.directors: set[str] = set()
         self.header_text: dict[str, str] = {}
+        # typedef Type Name; at namespace or file level in the .i files (names
+        # SWIG knows but the C++ headers may not): Name -> Type.
+        self.typedefs: dict[str, str] = {}
         self.extend_pickle_vector: set[str] = set()
         # %define macros other than the ones handled here: name ->
         # (parameters, body). Expanded where they are used.
@@ -867,7 +870,12 @@ class Converter:
             if re.match(
                 r"^(template\b|class |struct |using\b|typedef\b|friend\b)", stmt
             ):
-                # Forward declarations, typedefs: nothing to bind.
+                # Forward declarations, typedefs: nothing to bind. Remember a
+                # typedef outside a class: the .i file may use the name in
+                # declarations where the header has the type.
+                td = re.match(r"^typedef\s+([^(){};]+?)\s+(\w+)\s*;?$", stmt, re.DOTALL)
+                if td and cls is None and "enum" not in td.group(1):
+                    self.typedefs[td.group(2)] = norm_type(td.group(1))
                 continue
             if cls is None:
                 if stmt.startswith(("namespace", "%")):
@@ -1039,15 +1047,13 @@ class Converter:
     def header_overloaded(self, cls: str | None, name: str) -> bool:
         """True if &Scope::name could be ambiguous in C++ although the .i
         file lists one signature: the class in its header declares name
-        more than once, or not at all (it comes from a base class, which may
-        overload it). For a free function (cls None): declared more than
-        once in the header directories. When unsure (no header), False."""
+        more than once, or doesn't declare it and the base class that does
+        declares it more than once. For a free function (cls None): declared
+        more than once in the header directories. When unsure (no header),
+        False."""
         decl = re.compile(rf"(?<![\w.~>:]){re.escape(name)}\s*\(")
         if cls is not None:
-            body = self.class_body(cls.split("<")[0])
-            if body is None:
-                return False
-            return len(decl.findall(body)) != 1
+            return self.class_overloads(cls.split("<")[0], decl, set()) is True
         n = 0
         for d in self.header_dirs:
             for h in d.glob("*.h"):
@@ -1059,6 +1065,33 @@ class Converter:
                     )
                 )
         return n > 1
+
+    def class_overloads(
+        self, cls: str, decl: re.Pattern, seen: set[str]
+    ) -> bool | None:
+        """Whether the first class declaring the name (cls, else its bases,
+        depth first) declares it more than once; None if no header found
+        declares it (then we can't tell, and assume not)."""
+        if cls in seen:
+            return None
+        seen.add(cls)
+        body = self.class_body(cls)
+        if body is None:
+            return None
+        n = len(decl.findall(body))
+        if n:
+            return n > 1
+        t = self.header_for(cls)
+        m = re.search(rf"\bclass\s+{cls}\s*:\s*([^{{]*)\{{", t)
+        if not m:
+            return None
+        for b in split_top(m.group(1)):
+            base = re.sub(r"^(public|protected|private|virtual|\s)+", "", b).strip()
+            base = base.split("<")[0].split("::")[-1]
+            r = self.class_overloads(base, decl, seen)
+            if r is not None:
+                return r
+        return None
 
     def virtual_bases(self, cls: str) -> set[str]:
         t = self.header_for(cls)
@@ -1189,6 +1222,8 @@ class Converter:
                 return f"{self.ns}::{w}"
             return w
 
+        for name, typ in self.typedefs.items():
+            t = re.sub(rf"(?<![:\w]){name}(?!\w)", typ, t)
         return re.sub(r"(?<![:\w])[A-Z]\w*", repl, t)
 
     # -- output ------------------------------------------------------------
