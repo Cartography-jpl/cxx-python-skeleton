@@ -52,6 +52,18 @@ def test_optional_range():
         t.optional_range_size("x")
 
 
+def test_range_constructors():
+    """blitz::Range from python: Range(), Range(i) (one index) and
+    Range(first, last[, stride]), as SWIG's blitz.i had them."""
+    import skeleton
+
+    r = skeleton.Range(3)
+    assert (r.first(), r.last()) == (3, 3)
+    r = skeleton.Range(2, 8, 2)
+    assert (r.first(), r.last(), r.stride(), r.length()) == (2, 8, 2, 4)
+    skeleton.Range()
+
+
 def test_rational():
     """boost::rational<int> returned from C++ and passed back in.
 
@@ -72,7 +84,9 @@ def test_boost_array():
     np.testing.assert_array_equal(t.position_, [4.0, 5.0, 6.0])
     t.position_ = np.array([7.0, 8.0, 9.0])
     np.testing.assert_array_equal(t.position_, [7.0, 8.0, 9.0])
-    with pytest.raises(RuntimeError):
+    # The wrong size in a setter is a ValueError (as geocal's SWIG
+    # typemaps had it)
+    with pytest.raises(ValueError):
         t.position_ = [1, 2]
     assert t.sum_array([1, 2, 3]) == 6
     assert t.sum_array(np.array([1.0, 2.0, 3.0])) == 6

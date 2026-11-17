@@ -48,6 +48,16 @@ public:
   const std::array<double, 3>& position_ref() const { return position_; }
 
   //-----------------------------------------------------------------------
+  /// An integer std::array argument (geocal's TiledFile index): python
+  /// passes any sequence of 2 integers; floats are a TypeError.
+  //-----------------------------------------------------------------------
+
+  static std::ptrdiff_t index_sum(const std::array<std::ptrdiff_t, 2>& Index)
+  {
+    return Index[0] + Index[1];
+  }
+
+  //-----------------------------------------------------------------------
   /// A 2 x 3 matrix, stored as an array of arrays.
   //-----------------------------------------------------------------------
 

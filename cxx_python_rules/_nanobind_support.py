@@ -22,19 +22,20 @@ from typing import Any
 # imported.
 
 
-def _new_from_serialization(data: bytes) -> Any:
+def _new_from_serialization(data: bytes | bytearray) -> Any:
     from . import _bindings
 
-    return _bindings.serialize_read_binary_generic_string(data)
+    # Some pickles the SWIG bindings wrote have the archive as a bytearray.
+    return _bindings.serialize_read_binary_generic_string(bytes(data))
 
 
-def _new_from_serialization_dir(directory: str, data: bytes) -> Any:
+def _new_from_serialization_dir(directory: str, data: bytes | bytearray) -> Any:
     from . import _bindings
 
     # Relative file names in the archive are relative to directory (the
     # directory the object was pickled in), through the archive base
     # directory rather than by changing the current directory.
-    return _bindings.serialize_read_binary_generic_string(data, directory)
+    return _bindings.serialize_read_binary_generic_string(bytes(data), directory)
 
 
 @contextlib.contextmanager

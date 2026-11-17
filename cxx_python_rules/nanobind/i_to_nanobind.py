@@ -24,9 +24,13 @@ The .i files are the specification of the python API, so the output
 follows them:
 
 * class + bases -> nb::class_. nanobind allows one bound base, and never a
-  virtual base (claude_notes/implementation_plan.md §2.1). The first base
-  is used if it isn't GenericObject and isn't virtual in the C++ header;
-  the methods of the other bases are bound on the class directly.
+  virtual base (claude_notes/implementation_plan.md §2.1), and it takes the
+  base to be at offset 0 in the C++ object. The .i's first base is used if
+  it isn't GenericObject and is the first non-virtual base in the C++
+  header (a .i may leave out a Printable<T> the header lists first); the
+  methods of the other bases are bound on the class directly. A class
+  without a nanobind base gets nb::dynamic_attr() (python may set its own
+  attributes, as with SWIG).
 * constructors -> nb::new_ returning std::make_shared (so a python
   constructed object has a C++ control block, decision 6), or nb::init
   for a director class (nanobind constructs the trampoline for python
@@ -41,11 +45,15 @@ follows them:
   variant keeps SWIG's _v_<name> method, which python overrides).
 * %python_attribute_std_array -> property using to_std_array.
 * %pickle_serialization(_dir), %pickle_init, %pickle_vector -> the
-  cxx_python_rules_nb helpers.
+  cxx_python_rules_nb helpers (a %pickle_init argument that isn't an
+  attribute name is HAND CONVERT).
 * %feature("director") -> a trampoline class with NB_OVERRIDE for every
   virtual function declared in the .i (for the class and its bases);
   CXX_PYTHON_RULES_NB_OVERRIDE_REF for one whose only argument is a
   reference to a bound class (NB_OVERRIDE would pass python a copy).
+  A name the trampoline overrides that nothing else binds (the _v_<name>
+  of %python_attribute(name, virtual T)) is bound too: nanobind's lookup
+  fails without it.
 * %skeleton_director_serialization -> CXX_PYTHON_RULES_NB_DIRECTOR_SERIALIZATION.
 * %template(Name) std::vector<...> -> nb::bind_vector; %template of a
   class template -> that class with the template argument filled in.
@@ -59,7 +67,11 @@ follows them:
   module, as SWIG had them; an anonymous enum -> int constants.
 * operators -> python's methods (__eq__, __lt__, __call__, __iadd__, ...;
   in-place ones return the object itself). %rename -> the python name
-  (Class::name, name, name(signature), an operator).
+  (Class::name, name, name(signature), an operator); a Class::name rename
+  applies to derived classes too, and a plain one at the top of a .i file
+  only to that file's declarations, as in SWIG.
+* a static function returning a non-const reference (a singleton) ->
+  nb::rv_policy::reference.
 * class templates with any number of parameters, also non-type ones, and
   explicit specializations (template<> class X<A, B>) for %template.
 * %define macros (other than the ones above) are expanded where used;
@@ -317,6 +329,10 @@ class Func:
     virtual: bool = False
     pure: bool = False
     pyname: str | None = None
+    # The class that declares it, and the module (.i file) it is in (set in
+    # finish).
+    owner: str | None = None
+    module: str | None = None
 
 
 @dataclass
@@ -626,7 +642,12 @@ class Converter:
         self.specializations: dict[str, ClassInfo] = {}
         # %rename: (class it applies to or None for any, C++ name,
         # parameter types or None for any overload, python name).
-        self.renames: list[tuple[str | None, str, list[str] | None, str]] = []
+        # (class, name, signature, python name, module): module is set for
+        # a %rename at the top of a .i file with no class, which SWIG
+        # applies to that module's declarations only.
+        self.renames: list[
+            tuple[str | None, str, list[str] | None, str, str | None]
+        ] = []
         # The text of each %pythoncode block (kept out of the parsing).
         self.pycode: list[str] = []
         self.nodefault: set[str] = set()
@@ -842,7 +863,8 @@ class Converter:
                 ci = ClassInfo(
                     name,
                     mod.name,
-                    [norm_type(b) for b in bases],
+                    # A base may be written with the namespace (Ns::Base).
+                    [norm_type(b).replace(f"{self.ns}::", "") for b in bases],
                     inner,
                     template=tparams or None,
                 )
@@ -950,7 +972,16 @@ class Converter:
                 cls.pickle.append("cxx_python_rules_nb::pickle_serialization_dir(c);")
                 return
             if name == "pickle_init":
-                attrs = ", ".join('"' + a.replace("self.", "") + '"' for a in args[1:])
+                names = [re.sub(r"^self\.", "", a.strip()) for a in args[1:]]
+                # pickle_init reads attributes by name; an expression
+                # (self.band(0).file_name) needs a __reduce__ by hand.
+                if not all(re.fullmatch(r"\w+", n) for n in names):
+                    cls.hand.append(
+                        f"%pickle_init({arg}): an argument isn't an attribute "
+                        "name; write __reduce__ by hand"
+                    )
+                    return
+                attrs = ", ".join(f'"{n}"' for n in names)
                 cls.pickle.append(
                     f"cxx_python_rules_nb::pickle_init(c, {args[0]}, {{{attrs}}});"
                 )
@@ -1004,7 +1035,10 @@ class Converter:
                 target = target[:k].strip()
             parts = target.replace(f"{self.ns}::", "").split("::")
             owner = parts[-2] if len(parts) > 1 else (cls.name if cls else None)
-            self.renames.append((owner, re.sub(r"\s+", "", parts[-1]), sig, pyname))
+            rmod = mod.name if owner is None else None
+            self.renames.append(
+                (owner, re.sub(r"\s+", "", parts[-1]), sig, pyname, rmod)
+            )
             return
         m = re.match(r"%nodefaultctor\s+(\S+)", d)
         if m:
@@ -1093,19 +1127,21 @@ class Converter:
                 return r
         return None
 
-    def virtual_bases(self, cls: str) -> set[str]:
+    def header_bases(self, cls: str) -> list[tuple[str, bool]]:
+        """The bases of cls in its C++ header, in order: (name without the
+        namespace, virtual or not). Empty if the header isn't found."""
         t = self.header_for(cls)
-        m = re.search(rf"\bclass\s+{cls}\s*:\s*([^{{]*)\{{", t)
-        res = set()
+        m = re.search(rf"\bclass\s+{cls}\s*(?:final\s*)?:\s*([^{{;]*)\{{", t)
+        res = []
         if m:
             for b in split_top(m.group(1)):
-                if "virtual" in b.split():
-                    res.add(
-                        re.sub(
-                            r"^(public|protected|private|virtual|\s)+", "", b
-                        ).strip()
-                    )
+                n = re.sub(r"^(public|protected|private|virtual|\s)+", "", b)
+                n = norm_type(n).replace(f"{self.ns}::", "")
+                res.append((n, "virtual" in b.split()))
         return res
+
+    def virtual_bases(self, cls: str) -> set[str]:
+        return {n for n, v in self.header_bases(cls) if v}
 
     def instantiate(self, typ: str, pyname: str) -> ClassInfo | None:
         """The class for %template(pyname) typ: an explicit specialization,
@@ -1193,6 +1229,13 @@ class Converter:
             ci.cpp = f"{self.ns}::{name}" if "<" not in name else self.qualify(name)
             ci.director = name in self.directors
             ci.nodefaultctor = name in nodefault
+        for ci in self.classes.values():
+            for f in ci.methods:
+                f.owner = ci.cpp
+                f.module = ci.module
+        for mod in self.modules.values():
+            for f in mod.functions:
+                f.module = mod.name
         for n in self.pending_director_serialization:
             n = norm_type(n).replace(f"{self.ns}::", "")
             if n in self.classes:
@@ -1202,9 +1245,19 @@ class Converter:
         self.secondary: set[str] = {"GenericObject"}
         for name, ci in self.classes.items():
             ci.nb_base = None
-            vb = self.virtual_bases(name.split("<")[0]) if "<" not in name else set()
+            hb = self.header_bases(name) if "<" not in name else []
+            vb = {n for n, v in hb if v}
+            # nanobind takes the base to be at offset 0 in the C++ object:
+            # the header's first base (the .i may leave out one before it,
+            # e.g. Printable<T>, which has a vtable pointer).
+            hfirst = next((n for n, v in hb if not v), None)
             for i, b in enumerate(ci.bases):
-                usable = b != "GenericObject" and b in self.classes and b not in vb
+                usable = (
+                    b != "GenericObject"
+                    and b in self.classes
+                    and b not in vb
+                    and (not hb or b == hfirst)
+                )
                 if i == 0 and usable:
                     ci.nb_base = b
                 elif b != "GenericObject":
@@ -1287,12 +1340,30 @@ class Converter:
             bound_m, bound_a = [], []
         bound_names = {f.name for f in bound_m} | {a.pyname for a in bound_a}
         own = {f.name for f in ci.methods} | {a.pyname for a in ci.attrs}
+
+        def sig(f: Func) -> tuple:
+            return (f.name, tuple(self.qualify(p.type) for p in f.params))
+
+        own_sigs = {sig(f) for f in ci.methods}
+        # A method the class declares hides every overload of that name in
+        # python (a nanobind class attribute), as it does in C++: bind the
+        # base's other overloads here too (SWIG's python kept them).
+        for f in bound_m:
+            if f.name in own and sig(f) not in own_sigs and not f.static:
+                res_m.append(f)
+                own_sigs.add(sig(f))
         for b in ci.extra_bases:
             m, a = self.all_methods(self.classes[b])
             for f in m:
-                if f.name not in bound_names and f.name not in own and not f.static:
+                if (
+                    f.name not in bound_names
+                    and sig(f) not in own_sigs
+                    and not f.static
+                    and not any(x.pyname == f.name for x in ci.attrs)
+                ):
                     res_m.append(f)
-                    own.add(f.name)
+                    own_sigs.add(sig(f))
+                    own.add(self.pyname_of(ci.name, f))
             for at in a:
                 if at.pyname not in bound_names and at.pyname not in own:
                     res_a.append(at)
@@ -1321,10 +1392,13 @@ class Converter:
         for p in f.params:
             t = self.qualify(p.type)
             if p.name.startswith("OUTPUT"):
-                base = re.sub(r"\s*&$", "", t)
+                # T& OUTPUT or T* OUTPUT: a T, passed by reference or by
+                # its address (a null pointer would leave it unset).
+                is_ptr = t.endswith("*")
+                base = re.sub(r"\s*[&*]$", "", t)
                 o = f"out{len(outs)}"
                 pre.append(f"{base} {o}{{}};")
-                ca.append(o)
+                ca.append(f"&{o}" if is_ptr else o)
                 outs.append(o)
                 continue
             if re.match(r"^std::ostream &$", t):
@@ -1455,6 +1529,12 @@ class Converter:
         # An in-place operator returns the object itself, not a copy.
         if pyname in INPLACE:
             pol += ", nb::rv_policy::reference_internal"
+        # A static function returning a non-const reference returns an
+        # object C++ owns (a singleton, e.g. geocal's ThreadPool): python
+        # must not copy it or take it over (it would delete it).
+        rt = norm_type(f.ret)
+        if f.static and rt.endswith("&") and not rt.startswith("const "):
+            pol += ", nb::rv_policy::reference"
         if self.is_simple(f) and not dispatch:
             return (
                 f'    c.{d}("{pyname}", {self.fptr(ci_cpp, f, overloaded)}'
@@ -1569,6 +1649,9 @@ class Converter:
         if ci.director_serialization:
             out.append(f"  {name}() : {ci.cpp}() {{}}")
         seen = set()
+        # The python names the trampoline overrides, for class_def to bind
+        # any that nothing else binds.
+        self.overrides: list[tuple[str, Func]] = []
         virt = [f for f in ms if f.virtual and not f.static]
         for a in attrs:
             if a.kind in ("python_attribute_with_set_virtual",):
@@ -1625,6 +1708,7 @@ class Converter:
             an = ", ".join(p.name for p in f.params)
             macro = "NB_OVERRIDE_PURE_NAME" if f.pure else "NB_OVERRIDE_NAME"
             pyn = f.pyname or f.name
+            self.overrides.append((pyn, f))
             refs = [p for p in f.params if self.is_bound_ref(p.type)]
             # NB_OVERRIDE_NAME would pass a copy of such an object to python.
             if refs and len(f.params) == 1 and not f.pure:
@@ -1647,8 +1731,21 @@ class Converter:
         operator's python method, or its own name."""
         base = owner.split("<")[0] if owner else None
         types = [norm_type(p.type) for p in f.params]
-        for o, n, sig, py in self.renames:
-            if n != f.name or (o is not None and o != base):
+        # A %rename of a class's member applies to derived classes too (as
+        # in SWIG).
+        scope: set[str] = set()
+        todo = [base] if base else []
+        while todo:
+            c = todo.pop()
+            if c in scope:
+                continue
+            scope.add(c)
+            if c in self.classes:
+                todo += [b.split("<")[0] for b in self.classes[c].bases]
+        for o, n, sig, py, rmod in self.renames:
+            if n != f.name or (o is not None and o not in scope):
+                continue
+            if rmod is not None and f.module is not None and rmod != f.module:
                 continue
             if sig is not None and [norm_type(t) for t in sig] != types:
                 continue
@@ -1687,14 +1784,20 @@ class Converter:
         body = [
             "  {",
             f'    const auto doc = cxx_python_rules_nb::docs("{ci.cpp}");',
-            f'    nb::class_<{", ".join(targs)}> c(m, "{ci.pyname}", doc());',
+            # Python code may set attributes of its own on the object, as it
+            # could with SWIG: a class without a nanobind base takes them
+            # (derived classes inherit it).
+            f'    nb::class_<{", ".join(targs)}> c(m, "{ci.pyname}", doc()'
+            + ("" if ci.nb_base else ", nb::dynamic_attr()")
+            + ");",
         ]
         unused = [b for b in ci.bases if b not in (ci.nb_base, "GenericObject")]
         if unused:
             body.insert(
                 1,
-                f"    // Not nanobind bases (nanobind allows one, never a virtual "
-                f"one): {', '.join(unused)}; their methods are bound here.",
+                f"    // Not nanobind bases (nanobind allows one, at offset 0, "
+                f"never a virtual one): {', '.join(unused)}; their methods are "
+                "bound here.",
             )
         for e in ci.enums:
             body += self.enum_def("c", ci.cpp, e)
@@ -1711,7 +1814,6 @@ class Converter:
         if (
             not ci.ctors
             and not abstract
-            and not ci.director
             and ci.name not in self.nodefault
             and not self.inherits_pure(ci)
             and self.header_default_constructible(ci.name)
@@ -1736,10 +1838,18 @@ class Converter:
                         else f"arg{i}"
                         for i, p in enumerate(f.params)
                     ]
-                    lp = ", ".join(
-                        f"{self.qualify(p.type)} {n}" for p, n in zip(f.params, nm)
+                    # A reference to a secondary or virtual base comes in as
+                    # a shared_ptr (the type registry converts a derived
+                    # object to it), as for methods (ptype).
+                    pts = [self.ptype(p.type) for p in f.params]
+                    lp = ", ".join(f"{t} {n}" for t, n in zip(pts, nm))
+                    an = ", ".join(
+                        f"*{n}"
+                        if t.startswith("const std::shared_ptr<")
+                        and not self.qualify(p.type).startswith("const std::shared_ptr")
+                        else n
+                        for t, n, p in zip(pts, nm, f.params)
                     )
-                    an = ", ".join(nm)
                     body.append(
                         f"    c.def(nb::new_([]({lp}) {{ return std::make_shared<{ci.cpp}>({an}); }}){self.arg_names(f)});"
                     )
@@ -1757,9 +1867,18 @@ class Converter:
                     "add a %rename, or bind it by hand"
                 )
                 continue
+            # A base's overload of a name the class declares too is hidden
+            # in C++: take it from the class that declares it.
+            scope = ci.cpp
+            if (
+                f not in ci.methods
+                and f.owner
+                and any(x.name == f.name for x in ci.methods)
+            ):
+                scope = f.owner
             body.append(
                 self.method_def(
-                    ci.cpp,
+                    scope,
                     f,
                     pyname=py,
                     tramp=tramp if f in ci.methods else None,
@@ -1772,6 +1891,23 @@ class Converter:
         for x in ci.members:
             kind = ("def_ro" if x.const else "def_rw") + ("_static" if x.static else "")
             body.append(f'    c.{kind}("{x.name}", &{ci.cpp}::{x.name});')
+        if tramp:
+            # nanobind looks an overridden name up in the python class; if
+            # nothing binds it the lookup fails (instead of calling the C++
+            # function). The _v_ names of %python_attribute(name, virtual T)
+            # are only in the trampoline.
+            bound = set(re.findall(r'c\.def\w*\(\s*"(\w+)"', "\n".join(body)))
+            extra = [(n, f) for n, f in self.overrides if n not in bound]
+            if extra:
+                body.append(
+                    "    // The names the trampoline overrides that nothing else "
+                    "binds (a python subclass may define them)."
+                )
+            for n, f in extra:
+                if n in bound:
+                    continue
+                bound.add(n)
+                body.append(self.method_def(ci.cpp, f, pyname=n, tramp=tramp))
         if has_print or any(
             f.name == "print_to_string" for f in self.all_methods(ci)[0]
         ):

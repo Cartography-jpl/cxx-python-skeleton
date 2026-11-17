@@ -868,3 +868,361 @@ public:
         ("E", False),
     ):
         assert (f"std::make_shared<{cls}>()" in a) == has, cls
+
+
+def test_nanobind_base_is_first_header_base(tmp_path):
+    # nanobind takes a bound base to be at offset 0 in the C++ object. The
+    # .i gives B one base, but the header has Printable<B> (a vtable
+    # pointer) first: X isn't B's nanobind base, its methods are bound in B
+    # (geocal's Orbit, Camera, TimeTable, MspiGimbal). C's header has X
+    # first: X is C's nanobind base.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class X : public GenericObject {
+public:
+  X();
+  int x() const;
+};
+class B : public X {
+public:
+  B();
+};
+class C : public X {
+public:
+  C();
+};
+}
+"""
+        },
+        headers={
+            "a.h": """
+namespace Ns {
+class X : public virtual GenericObject {
+public:
+  X();
+  int x() const;
+};
+class B : public Printable<B>, public X {
+public:
+  B();
+};
+class C : public X, public Printable<C> {
+public:
+  C();
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert 'nb::class_<B> c(m, "B", doc(), nb::dynamic_attr());' in a
+    assert (
+        "Not nanobind bases (nanobind allows one, at offset 0, never a virtual one): X;"
+        in a
+    )
+    assert 'c.def("x", &B::x' in a
+    assert 'nb::class_<C, X> c(m, "C", doc());' in a
+
+
+def test_qualified_base(tmp_path):
+    # A base written with the namespace is the same class.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  A();
+};
+class B : public Ns::A {
+public:
+  B();
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert 'nb::class_<B, A> c(m, "B", doc());' in a
+    assert "Not nanobind bases" not in a
+
+
+def test_dynamic_attr(tmp_path):
+    # Python code may set attributes on an object, as with SWIG: the
+    # classes without a nanobind base allow it (derived classes inherit).
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  A();
+};
+class B : public A {
+public:
+  B();
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert 'nb::class_<A> c(m, "A", doc(), nb::dynamic_attr());' in a
+    assert 'nb::class_<B, A> c(m, "B", doc());' in a
+
+
+def test_rename_at_file_level_is_for_that_file(tmp_path):
+    # SWIG applies a %rename at the top of a .i file (no class) to that
+    # module's declarations only: b.i's C::copy keeps its name (geocal's
+    # %rename(copy_raster) copy had renamed ArrayAd::copy).
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+%rename(copy_raster) copy;
+namespace Ns {
+int copy(int x);
+}
+""",
+            "b.i": """
+namespace Ns {
+class C : public GenericObject {
+public:
+  C();
+  C copy() const;
+};
+}
+""",
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    b = squash(out["b_nb.cc"])
+    assert 'm.def("copy_raster"' in a
+    assert 'c.def("copy"' in b
+    assert "copy_raster" not in b
+
+
+def test_pickle_init_expression(tmp_path):
+    # pickle_init reads attributes by name: an argument that is an
+    # expression is left for a hand written __reduce__ (geocal's
+    # GdalMultiBand).
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  A(const std::string& F, int N);
+  %pickle_init(1, self.band(0).file_name, self.number);
+};
+class B : public GenericObject {
+public:
+  B(const std::string& F, int N);
+  %pickle_init(1, self.file_name, self.number);
+};
+}
+"""
+        },
+    )
+    a = out["a_nb.cc"]
+    assert [h for h in hand(a) if "pickle_init" in h]
+    assert 'pickle_init(c, 1, {"file_name", "number"});' in a
+    assert "band(0)" not in a.split("HAND CONVERT")[0]
+
+
+def test_static_reference_return(tmp_path):
+    # A static function returning a non-const reference (a singleton):
+    # python neither copies it nor takes it over.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class Pool : public GenericObject {
+public:
+  static Pool& instance();
+  static const Pool& const_instance();
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert re.search(r'"instance".*?nb::rv_policy::reference, doc', a)
+    assert not re.search(r'"const_instance"[^;]*rv_policy', a)
+
+
+def test_override_names_bound(tmp_path):
+    # nanobind's override lookup fails if the python class has no binding
+    # of the name. The trampoline overrides number_line as _v_number_line
+    # (%python_attribute(..., virtual int)), which only the property used.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+%feature("director") A;
+class A : public GenericObject {
+public:
+  A();
+  %python_attribute(number_line, virtual int)
+  virtual int f() const;
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert 'NB_OVERRIDE_NAME("_v_number_line", number_line)' in a
+    assert 'c.def("_v_number_line"' in a
+    assert a.count('c.def("f"') == 1
+
+
+def test_constructor_reference_to_secondary_base(tmp_path):
+    # A constructor taking a reference to a class that is only a secondary
+    # base (not a nanobind base) takes a shared_ptr (the type registry
+    # converts a derived object to it), as methods do.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class P : public GenericObject {
+public:
+  P();
+};
+class S : public GenericObject {
+public:
+  S();
+};
+class D : public P, public S {
+public:
+  D();
+};
+class E : public GenericObject {
+public:
+  E(const S& Sv, int N);
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert (
+        "[](const std::shared_ptr<S>& Sv, int N) { return std::make_shared<E>(*Sv, N); }"
+        in a
+    )
+
+
+def test_base_overload_hidden_by_declaration(tmp_path):
+    # B declares f(int), which hides A's f(double) in C++ and, as a
+    # nanobind class attribute, in python. SWIG's python had both: B binds
+    # A's overload too, through A.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  A();
+  int f(double x) const;
+};
+class B : public A {
+public:
+  B();
+  int f(int x) const;
+};
+}
+"""
+        },
+    )
+    b = squash(out["a_nb.cc"]).split('"B"')[1]
+    assert "(&A::f" in b and "(&B::f" in b
+
+
+def test_rename_applies_to_derived_class(tmp_path):
+    # A %rename of a class's member applies to its derived classes too.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+%rename(_v_g) A::g;
+class A : public GenericObject {
+public:
+  A();
+  int g() const;
+};
+class B : public A {
+public:
+  B();
+  int g() const;
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    b = a.split('"B"')[1]
+    assert 'c.def("_v_g"' in b
+    assert 'c.def("g"' not in b
+
+
+def test_director_implicit_default_constructor(tmp_path):
+    # The implicit default constructor rule includes directors (as an
+    # nb::init, which a python subclass's __init__ calls).
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+%feature("director") A;
+class A : public GenericObject {
+public:
+  virtual int f() const;
+};
+}
+"""
+        },
+        headers={
+            "a.h": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  virtual int f() const;
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert "c.def(nb::init<>());" in a
+
+
+def test_pointer_output_argument(tmp_path):
+    # T* OUTPUT: the binding passes the address of a T it returns (a null
+    # pointer would leave nothing to return).
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  A();
+  void f(int X, double* OUTPUT) const;
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert "double out0{};" in a
+    assert "self.f(X, &out0)" in a

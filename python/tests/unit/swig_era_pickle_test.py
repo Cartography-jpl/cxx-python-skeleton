@@ -85,3 +85,18 @@ def test_fresh_process():
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     assert r.stdout.strip() == "SimpleCameraLike"
+
+
+def test_bytearray_archive():
+    """Some pickles the SWIG bindings wrote (geocal's rsm_polynomial and
+    image_to_image test data) have the archive as a bytearray rather than
+    bytes."""
+    import skeleton_swig.generic_object_sample as old
+
+    a = GenericObjectA(4)
+    data = pickle.dumps(a)
+    reduce_args = a.__reduce__()[1]
+    a2 = old._new_from_serialization(bytearray(reduce_args[0]))
+    assert isinstance(a2, GenericObjectA)
+    assert a2.v == 4
+    assert pickle.loads(data).v == 4

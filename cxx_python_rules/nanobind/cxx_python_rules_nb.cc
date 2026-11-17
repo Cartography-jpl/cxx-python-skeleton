@@ -32,6 +32,8 @@ director_hook_func(const std::shared_ptr<GenericObject>& V)
 void bind_common_types(nb::module_& m)
 {
   nb::class_<blitz::Range>(m, "Range")
+      .def(nb::init<>())
+      .def(nb::init<int>(), nb::arg("slice_position"))
       .def(nb::init<int, int>(), nb::arg("first"), nb::arg("last"))
       .def(nb::init<int, int, int>(), nb::arg("first"), nb::arg("last"),
            nb::arg("stride"))

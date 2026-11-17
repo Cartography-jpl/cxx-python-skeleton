@@ -18,9 +18,12 @@
 
 namespace CXX_PYTHON_RULES_NAMESPACE::nbblitz {
 //-----------------------------------------------------------------------
-/// Python object -> std::array, throwing std::runtime_error (python
-/// RuntimeError) if it isn't N numbers. For property setters, where
-/// the wrong size is a RuntimeError.
+/// Python object -> std::array, throwing nb::value_error (python
+/// ValueError) if it isn't N numbers, and nb::type_error (TypeError) if
+/// T is an integer type and they aren't integers. For property setters,
+/// where the wrong size is a ValueError (as SWIG's typemaps had it). As a
+/// function argument (the type caster below) either is a TypeError, from
+/// nanobind's overload resolution.
 //-----------------------------------------------------------------------
 
 template<class T, std::size_t N> std::array<T, N> to_std_array(nb::handle src)
@@ -28,17 +31,23 @@ template<class T, std::size_t N> std::array<T, N> to_std_array(nb::handle src)
   if constexpr(!is_numpy_scalar<T>) {
     std::array<T, N> res{};
     if(!sequence_to(src, res.data(), N))
-      throw std::runtime_error("Expected a sequence of length " +
-                               std::to_string(N));
+      throw nb::value_error(
+          ("Expected a sequence of length " + std::to_string(N)).c_str());
     return res;
   } else {
-    nb::object a =
-        numpy().attr("asarray")(src, nb::arg("dtype") = numpy_dtype_name<T>());
+    nb::object a = numpy().attr("asarray")(src);
+    // numpy would cast floats to an integer type silently (0.5 -> 0).
+    if constexpr(std::is_integral_v<T> && !std::is_same_v<T, bool>) {
+      const std::string kind = nb::str(a.attr("dtype").attr("kind")).c_str();
+      if(kind != "i" && kind != "u")
+        throw nb::type_error("Expected integers");
+    }
+    a = numpy().attr("asarray")(a, nb::arg("dtype") = numpy_dtype_name<T>());
     nb::detail::make_caster<nb::ndarray<const T, nb::ndim<1>, nb::device::cpu>>
         c;
     if(!c.from_python(a, 0, nullptr) || c.value.shape(0) != N)
-      throw std::runtime_error("Expected an array of length " +
-                               std::to_string(N));
+      throw nb::value_error(
+          ("Expected an array of length " + std::to_string(N)).c_str());
     std::array<T, N> res{};
     for(std::size_t i = 0; i < N; ++i)
       res[i] =

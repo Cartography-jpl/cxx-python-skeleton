@@ -30,9 +30,22 @@ def test_position(value):
 
 
 def test_position_wrong_size():
+    # ValueError, as geocal's SWIG typemaps had it
     a = ArraySample()
-    with pytest.raises(RuntimeError):
+    with pytest.raises(ValueError):
         a.position_ = [1, 2]
+
+
+def test_integer_std_array_argument():
+    assert ArraySample.index_sum([1, 2]) == 3
+    assert ArraySample.index_sum(np.array([3, 4])) == 7
+    assert ArraySample.index_sum((5, 6)) == 11
+    # numpy would cast 0.5 to 0; the caster refuses floats instead
+    with pytest.raises(TypeError):
+        ArraySample.index_sum([0.5, 1])
+    # As an argument the wrong length is a TypeError (it doesn't convert)
+    with pytest.raises(TypeError):
+        ArraySample.index_sum([1, 2, 3])
 
 
 def test_matrix():
