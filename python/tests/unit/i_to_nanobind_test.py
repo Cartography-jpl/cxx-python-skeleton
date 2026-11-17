@@ -27,12 +27,20 @@ sys.modules["i_to_nanobind"] = i2nb
 _spec.loader.exec_module(i2nb)
 
 
-def convert(tmp_path: Path, files: dict[str, str], **kw) -> dict[str, str]:
-    """Convert the .i files (name -> text) and return the output files
-    (name -> text)."""
+def convert(
+    tmp_path: Path,
+    files: dict[str, str],
+    headers: dict[str, str] | None = None,
+    **kw,
+) -> dict[str, str]:
+    """Convert the .i files (name -> text), with the C++ headers (name ->
+    text) in the header directory, and return the output files (name ->
+    text)."""
     src = tmp_path / "src"
     out = tmp_path / "out"
     src.mkdir()
+    for name, text in (headers or {}).items():
+        (src / name).write_text(text)
     paths = []
     for name, text in files.items():
         p = src / name
@@ -517,3 +525,159 @@ public:
     assert "std::make_shared<V>()" in a
     assert "std::make_shared<R>(V)" in a
     assert hand(a) == []
+
+
+def test_parameter_name_on_next_line_and_unused(tmp_path):
+    # geocal's .i files break lines before a parameter name, and its
+    # headers write unused parameters as UNUSED(name).
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  A(const std::vector<boost::shared_ptr<B> >&
+\t     Bv);
+};
+%feature("director") D;
+class D : public GenericObject {
+public:
+  D();
+  %python_attribute_with_set_virtual(v, double);
+};
+}
+"""
+        },
+        headers={
+            "d.h": """
+namespace Ns {
+class D : public GenericObject {
+public:
+  virtual double v() const { return 0; }
+  virtual void v(double UNUSED(V)) {}
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert "const std::vector<std::shared_ptr<B>> & Bv)" in a
+    assert '"Bv"_a' in a
+    assert "arg0" not in a
+    assert "UNUSED" not in a
+    assert "void v(double V) override" in a
+
+
+def test_python_bool_default(tmp_path):
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  A(bool Skip = False, bool Load = True);
+};
+}
+"""
+        },
+    )
+    a = out["a_nb.cc"]
+    assert '"Skip"_a = false' in a
+    assert '"Load"_a = true' in a
+
+
+def test_setter_type_given_as_const_reference(tmp_path):
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  A();
+  %python_attribute_with_set(off, const blitz::Array<double, 1>&);
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert "const blitz::Array<double, 1>& v) { self.off(v); }" in a
+    assert "const const" not in a
+
+
+def test_print_to_string_not_overridden(tmp_path):
+    # Printable::print_to_string isn't virtual, so a trampoline can't
+    # override it, even if the .i file says virtual.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+%feature("director") A;
+class A : public GenericObject {
+public:
+  A();
+  virtual int f(int X) const;
+  virtual std::string print_to_string() const;
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert 'NB_OVERRIDE_NAME("f", f, X)' in a
+    assert "print_to_string() const override" not in a
+
+
+def test_overload_only_in_header(tmp_path):
+    # The .i file lists one undulation, the header two: &A::undulation
+    # would be ambiguous. B doesn't declare it (a base class does, and may
+    # overload it). c is declared once: a plain member pointer.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  A();
+  double undulation(const GroundCoordinate& Gc) const;
+  int c() const;
+};
+class B : public A {
+public:
+  B();
+  double undulation(const GroundCoordinate& Gc) const;
+};
+}
+"""
+        },
+        headers={
+            "a.h": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  A();
+  double undulation(const GroundCoordinate& Gc) const;
+  double undulation(const Geodetic& Gc) const;
+  int c() const;
+};
+class B : public A {
+public:
+  B();
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    assert (
+        "nb::overload_cast<const GroundCoordinate &>(&A::undulation, nb::const_)" in a
+    )
+    assert (
+        "nb::overload_cast<const GroundCoordinate &>(&B::undulation, nb::const_)" in a
+    )
+    assert "&A::c," in a

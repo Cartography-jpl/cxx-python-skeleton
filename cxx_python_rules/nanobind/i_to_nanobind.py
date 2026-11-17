@@ -411,7 +411,10 @@ def parse_params(s: str) -> list[Param]:
         if "=" in p:
             p, default = p.split("=", 1)
             default = default.strip()
-        p = p.strip()
+        # A declaration can break the line anywhere (before the name, too).
+        p = re.sub(r"\s+", " ", p).strip()
+        # UNUSED(name), geocal's macro for an unused parameter
+        p = re.sub(r"\bUNUSED\(\s*(\w+)\s*\)", r"\1", p)
         m = re.match(r"^(.*?)(\w+)$", p)
         if m and m.group(1).strip() and not m.group(1).strip().endswith("::"):
             typ, name = m.group(1), m.group(2)
@@ -1011,7 +1014,7 @@ class Converter:
         txt = ""
         for d in self.header_dirs:
             for h in d.glob("*.h"):
-                t = h.read_text()
+                t = re.sub(r"\bUNUSED\(\s*(\w+)\s*\)", r"\1", h.read_text())
                 if re.search(rf"\bclass\s+{cls}\b[^;]*\{{", t):
                     txt = t
                     break
@@ -1019,6 +1022,43 @@ class Converter:
                 break
         self.header_text[cls] = txt
         return txt
+
+    def class_body(self, cls: str) -> str | None:
+        """The text between the braces of class cls in its header, or None
+        if the header isn't found."""
+        t = self.header_for(cls)
+        m = re.search(rf"\bclass\s+{cls}\b[^;{{]*\{{", t)
+        if not m:
+            return None
+        depth, i = 1, m.end()
+        while i < len(t) and depth:
+            depth += {"{": 1, "}": -1}.get(t[i], 0)
+            i += 1
+        return t[m.end() : i - 1]
+
+    def header_overloaded(self, cls: str | None, name: str) -> bool:
+        """True if &Scope::name could be ambiguous in C++ although the .i
+        file lists one signature: the class in its header declares name
+        more than once, or not at all (it comes from a base class, which may
+        overload it). For a free function (cls None): declared more than
+        once in the header directories. When unsure (no header), False."""
+        decl = re.compile(rf"(?<![\w.~>:]){re.escape(name)}\s*\(")
+        if cls is not None:
+            body = self.class_body(cls.split("<")[0])
+            if body is None:
+                return False
+            return len(decl.findall(body)) != 1
+        n = 0
+        for d in self.header_dirs:
+            for h in d.glob("*.h"):
+                n += len(
+                    re.findall(
+                        rf"^[^/#\n]*\b[\w:<>,*& ]+\s{re.escape(name)}\s*\(",
+                        h.read_text(),
+                        re.MULTILINE,
+                    )
+                )
+        return n > 1
 
     def virtual_bases(self, cls: str) -> set[str]:
         t = self.header_for(cls)
@@ -1296,6 +1336,8 @@ class Converter:
             default = p.default
             if default is not None:
                 default = default.replace("boost::shared_ptr", "std::shared_ptr")
+                # SWIG .i files sometimes give a python default
+                default = {"False": "false", "True": "true"}.get(default, default)
             # SWIG accepted None (an empty pointer) for a shared_ptr argument;
             # nanobind only does with .none(). See allow_none. A parameter
             # whose default is a null pointer has to accept None too.
@@ -1405,6 +1447,9 @@ class Converter:
         # setter may have the same name). The setter stays a lambda taking
         # const T&, which works whether the C++ takes T or const T&.
         cq = "" if "nonconst" in a.kind else ", nb::const_"
+        # The setter's value type: the attribute type without const and &
+        # (the macro may give "const T&").
+        t = re.sub(r"\s*&$", "", re.sub(r"^const\s+", "", t.strip()))
         getter = f"nb::overload_cast<>(&{ci_cpp}::{a.cppname}{cq})"
         setter = f"[]({self_t}& self, const {t}& v) {{ self.{a.cppname}(v); }}"
         if a.kind == "python_attribute_with_set_virtual" and tramp:
@@ -1485,6 +1530,9 @@ class Converter:
                     )
                 )
         for f in virt:
+            # Printable::print_to_string isn't virtual (print is).
+            if f.name == "print_to_string":
+                continue
             key = (f.name, tuple(self.qualify(p.type) for p in f.params), f.const)
             if key in seen:
                 continue
@@ -1613,7 +1661,8 @@ class Converter:
                     f,
                     pyname=py,
                     tramp=tramp if f in ci.methods else None,
-                    overloaded=names.count(f.name) > 1,
+                    overloaded=names.count(f.name) > 1
+                    or self.header_overloaded(ci.name, f.name),
                 )
             )
         for a in ci.attrs + extra_a:
@@ -1716,7 +1765,8 @@ class Converter:
                         self.ns,
                         Func(f.name, f.ret, f.params, static=True),
                         pyname=self.pyname_of(None, f),
-                        overloaded=fnames.count(f.name) > 1,
+                        overloaded=fnames.count(f.name) > 1
+                        or self.header_overloaded(None, f.name),
                         doc_expr=f'cxx_python_rules_nb::doc("{self.ns}::{f.name}")',
                     ).replace("c.def_static", "m.def")
                 )
