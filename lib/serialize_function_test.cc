@@ -376,14 +376,15 @@ BOOST_AUTO_TEST_CASE(read_errors_name_the_file)
                         std::runtime_error,
                         names_file(empty, "Trouble reading file"));
   // XML read as binary (this was std::bad_alloc), and not gzip as gzip.
-  // AddressSanitizer stops the process at the huge allocation boost asks
-  // for, rather than throwing std::bad_alloc (allocator_may_return_null
-  // only covers malloc and nothrow new), so that case is left out there.
-#if !SKELETON_TEST_HAS_ASAN
-  BOOST_CHECK_EXCEPTION(std::ignore = serialize_read_binary_generic(good),
-                        std::runtime_error,
-                        names_file(good, "Trouble reading file"));
-#endif
+  // AddressSanitizer and valgrind stop the process at the huge allocation
+  // boost asks for, rather than throwing std::bad_alloc
+  // (allocator_may_return_null only covers malloc and nothrow new), so
+  // that case is left out there.
+  if(test_can_provoke_bad_alloc()) {
+    BOOST_CHECK_EXCEPTION(std::ignore = serialize_read_binary_generic(good),
+                          std::runtime_error,
+                          names_file(good, "Trouble reading file"));
+  }
   const std::string notgz = d.file("notgz.xml.gz");
   std::ofstream(notgz) << content;
   BOOST_CHECK_EXCEPTION(std::ignore = serialize_read_generic(notgz),

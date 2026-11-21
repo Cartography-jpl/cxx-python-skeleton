@@ -216,3 +216,30 @@ def test_library_error_through_pool(method):
         pytest.raises(RuntimeError, match="library error for test"),
     ):
         p.map(_read_missing, [1, 2])
+
+
+# --- objects across processes (P11) ---
+
+
+class DirectorForPool(DirectorExample):
+    def __init__(self, v, name):
+        super().__init__(v, name)
+        self.note = "pool"
+
+
+def _describe(o):
+    if isinstance(o, DirectorForPool):
+        return (type(o).__name__, o.func(1), o.note)
+    return (type(o).__name__, o.position_.tolist())
+
+
+@pytest.mark.parametrize("method", ["fork", "spawn", "forkserver"])
+def test_objects_through_pool(method):
+    """Bound objects and python subclasses of them pickle to a worker
+    process and back (the boost archive inside the pickle)."""
+    a = ArraySample()
+    a.position_ = [4, 5, 6]
+    d = DirectorForPool(3, "x")
+    with multiprocessing.get_context(method).Pool(2) as p:
+        res = p.map(_describe, [a, d])
+    assert res == [("ArraySample", [4.0, 5.0, 6.0]), ("DirectorForPool", 4, "pool")]

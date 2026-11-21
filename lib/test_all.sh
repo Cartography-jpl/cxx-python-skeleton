@@ -16,7 +16,8 @@ echo ""
 echo "==========================================================="
 
 if [ ${valgrind} ] ; then
-    tool_command="valgrind --max-stackframe=5000000 --error-exitcode=1 --track-origins=yes --suppressions=$(dirname $0)/../config/valgrind.suppressions"
+    export SKELETON_TEST_NO_BAD_ALLOC=1
+    tool_command="valgrind --num-callers=50 --max-stackframe=5000000 --error-exitcode=1 --track-origins=yes --suppressions=$(dirname $0)/../config/valgrind.suppressions"
 elif [ ${gdb} ]; then
     tool_command="gdb --args"
 else

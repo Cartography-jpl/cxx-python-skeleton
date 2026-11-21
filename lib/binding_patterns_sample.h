@@ -1,5 +1,6 @@
 #pragma once
 #include "printable.h"
+#include "skeleton_exception.h"
 #include <blitz/array.h>
 #include <array>
 #include <complex>
@@ -153,6 +154,10 @@ public:
 
   static blitz::Array<OperatorEnumSample, 2> make2d(int Nrow, int Ncol)
   {
+    // Blitz would try an allocation of a negative size (found by
+    // script/bug_hunt).
+    range_min_check(Nrow, 0);
+    range_min_check(Ncol, 0);
     blitz::Array<OperatorEnumSample, 2> res(Nrow, Ncol);
     for(int i = 0; i < Nrow; ++i)
       for(int j = 0; j < Ncol; ++j)

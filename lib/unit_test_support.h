@@ -3,6 +3,7 @@
 #include "serialize_function.h"
 #include <boost/test/unit_test.hpp>
 #include <boost/test/tools/floating_point_comparison.hpp>
+#include <cstdlib>
 #include <memory>
 
 // True in an AddressSanitizer build (gcc defines __SANITIZE_ADDRESS__,
@@ -19,6 +20,19 @@
 #ifndef SKELETON_TEST_HAS_ASAN
 #define SKELETON_TEST_HAS_ASAN 0
 #endif
+
+//-----------------------------------------------------------------------
+/// False where a test can't provoke std::bad_alloc: AddressSanitizer stops
+/// the process at the allocation, and valgrind can't throw from a failed
+/// new (lib/test_all.sh's valgrind mode and script/bug_hunt/cxx_suites.sh
+/// set SKELETON_TEST_NO_BAD_ALLOC).
+//-----------------------------------------------------------------------
+
+inline bool test_can_provoke_bad_alloc()
+{
+  return !SKELETON_TEST_HAS_ASAN &&
+         std::getenv("SKELETON_TEST_NO_BAD_ALLOC") == nullptr;
+}
 
 //-----------------------------------------------------------------------
 /// Check that two Blitz arrays are equal to within a tolerance. (geocal

@@ -500,6 +500,12 @@ if it ever wants this shape.
 
 ### P11. A bug-finding kit, run on the skeleton first
 
+**Done 2026-11-21:** the kit is `script/bug_hunt/` (README with the planted bug results and "What the kit
+needs from a project", item 4 below); the run and its findings are `bug_hunt_findings_2026-11-21.md` (seven
+findings, all fixed with tests; two in the rules library, the `Range` binding and, through the factory, a
+nanobind base at a non-zero offset in a sample). `cmp.py` is carried untested (no old release); the API
+comparison is `script/api_snapshot.py`.
+
 Added 2026-11-20, from geocal's Phase 10 (`../geocal-repo/claude_notes/bug_finding_plan.md`, results in
 `bug_hunt_findings.md`, tools in `../geocal-repo/script/bug_hunt/` with a `README.md`). The maintainer
 (2026-11-19): finding and fixing bugs was one of the most valuable parts of geocal's modernization, and

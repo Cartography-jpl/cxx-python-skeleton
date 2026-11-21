@@ -104,3 +104,11 @@ def test_two_printable_bases():
     assert str(t) == "TwoPrintableSample(2.5)"
     assert t.print_to_string() == str(t)
     assert t.value() == 2.5
+
+
+@pytest.mark.parametrize("args", [(-1, 1), (1, -1)])
+def test_make2d_negative_size(args):
+    """Blitz would try an allocation of a negative size (an abort under
+    AddressSanitizer). Found by script/bug_hunt."""
+    with pytest.raises(RuntimeError, match="range"):
+        ArrayOfObjectSample.make2d(*args)

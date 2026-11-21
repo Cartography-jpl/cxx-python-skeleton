@@ -389,13 +389,13 @@ def test_director_example_object_tracking(isolated_dir, serial):
     assert e2_nest.obj1.obj1.same_object(e2_nest.obj2.obj1)
 
     # Test pickle C++
-    pickle.dump(e1_nest, open("e1_nest.pkl", "wb"))
-    e1_nest_p = pickle.load(open("e1_nest.pkl", "rb"))
+    Path("e1_nest.pkl").write_bytes(pickle.dumps(e1_nest))
+    e1_nest_p = pickle.loads(Path("e1_nest.pkl").read_bytes())
     assert e1_nest_p.obj1.obj.same_object(e1_nest_p.obj2.obj)
 
     # Test pickle python
-    pickle.dump(e2_nest, open("e2_nest.pkl", "wb"))
-    e2_nest_p = pickle.load(open("e2_nest.pkl", "rb"))
+    Path("e2_nest.pkl").write_bytes(pickle.dumps(e2_nest))
+    e2_nest_p = pickle.loads(Path("e2_nest.pkl").read_bytes())
     assert not e2_nest_p.obj1.same_object(e2_nest_p.obj2)
     assert e2_nest_p.obj1.obj1.same_object(e2_nest_p.obj2.obj1)
 

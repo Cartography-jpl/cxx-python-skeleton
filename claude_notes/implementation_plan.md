@@ -34,7 +34,9 @@ locale**, so a C++ program that set a decimal comma locale wrote `1,5` and could
 must do the same, as `golden_archive_test.cc` and the generator now do). Python hosts weren't affected
 (python's `setlocale` leaves the C++ global locale alone). Also: `Exception << 2.5` gave `2,5` while the
 format constructor gave `2.5` (now classic, like `std::format`); two tests matched the English text of
-`ENOSPC` (now the system's own text). Item 2 (P11, the bug-finding kit) next.
+`ENOSPC` (now the system's own text). Item 2 done: P11's kit in `script/bug_hunt/`, each tool tested on a
+planted bug, run on the skeleton (`bug_hunt_findings_2026-11-21.md`: seven findings fixed with tests). All of
+§0's 2026-11-20 items are done.
 
 **Open (2026-11-20, from geocal; written by geocal's Phase 10 session at the maintainer's request, nothing
 built):** four additions from geocal's work since 2026-11-16 (its Phase 6, review pass 2 and its re-review,

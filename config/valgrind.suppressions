@@ -1,4 +1,36 @@
 # valgrind suppressions for the C++ tests (valgrind=1 lib/test_all.sh, and
-# script/bug_hunt/cxx_suites.sh). Empty: no accepted reports yet. Add an
-# entry with a comment saying why it is accepted (valgrind --gen-suppressions=all
-# writes the entry).
+# script/bug_hunt/cxx_suites.sh). Each entry has a comment saying why it is
+# accepted (valgrind --gen-suppressions=all writes an entry). Run with
+# --num-callers=50 (as lib/test_all.sh and cxx_suites.sh do): the entries
+# below match the test case's frame, deep in the stack.
+
+# The Boost.Serialization leak of an object whose load fails, accepted for
+# the same three tests as in script/lsan.supp (that file has the reason):
+# Boost gives up the object it allocated before its data is read.
+{
+   boost_failed_load_directory_restored
+   Memcheck:Leak
+   match-leak-kinds: definite
+   ...
+   fun:*heap_allocation*
+   ...
+   fun:*directory_restored*
+}
+{
+   boost_failed_load_read_errors_name_the_file
+   Memcheck:Leak
+   match-leak-kinds: definite
+   ...
+   fun:*heap_allocation*
+   ...
+   fun:*read_errors_name_the_file*
+}
+{
+   boost_failed_load_load_throws
+   Memcheck:Leak
+   match-leak-kinds: definite
+   ...
+   fun:*heap_allocation*
+   ...
+   fun:*load_throws*
+}
