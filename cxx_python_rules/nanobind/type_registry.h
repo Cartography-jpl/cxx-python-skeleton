@@ -101,6 +101,13 @@ template<class B> void register_type()
       [](nb::handle h) -> std::shared_ptr<GenericObject> {
         return nb::cast<std::shared_ptr<B>>(h);
       }};
+  // Mark the python class as a GenericObject in C++, for the stubs
+  // (stub_postprocess.py): GenericObject isn't a nanobind base, so
+  // isinstance(x, GenericObject) is False, but functions taking one (e.g.
+  // serialize_write) take any of these.
+  nb::handle t = nb::type<B>();
+  if(t.is_valid())
+    nb::setattr(t, "_cxx_generic_object", nb::bool_(true));
 }
 
 //-----------------------------------------------------------------------

@@ -9,7 +9,9 @@ using namespace Skeleton;
 void init_with_parameter_like(nb::module_& m)
 {
   const auto doc = cxx_python_rules_nb::docs("Skeleton::WithParameterLike");
-  nb::class_<WithParameterLike> c(m, "WithParameterLike", doc());
+  nb::class_<WithParameterLike> c(m, "WithParameterLike", doc(),
+                                  nb::dynamic_attr(),
+                                  nb::is_weak_referenceable());
   c.def("parameter_sum", &WithParameterLike::parameter_sum,
         doc("parameter_sum"));
   // The property goes through the _v_parameter methods, which a python

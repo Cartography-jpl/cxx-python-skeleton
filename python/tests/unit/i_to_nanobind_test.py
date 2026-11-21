@@ -918,7 +918,10 @@ public:
         },
     )
     a = squash(out["a_nb.cc"])
-    assert 'nb::class_<B> c(m, "B", doc(), nb::dynamic_attr());' in a
+    assert (
+        'nb::class_<B> c(m, "B", doc(), nb::dynamic_attr(), '
+        "nb::is_weak_referenceable());" in a
+    )
     assert (
         "Not nanobind bases (nanobind allows one, at offset 0, never a virtual one): X;"
         in a
@@ -952,8 +955,9 @@ public:
 
 
 def test_dynamic_attr(tmp_path):
-    # Python code may set attributes on an object, as with SWIG: the
-    # classes without a nanobind base allow it (derived classes inherit).
+    # Python code may set attributes on an object and take weak references
+    # to it, as with SWIG: the classes without a nanobind base allow both
+    # (derived classes inherit).
     out = convert(
         tmp_path,
         {
@@ -972,7 +976,10 @@ public:
         },
     )
     a = squash(out["a_nb.cc"])
-    assert 'nb::class_<A> c(m, "A", doc(), nb::dynamic_attr());' in a
+    assert (
+        'nb::class_<A> c(m, "A", doc(), nb::dynamic_attr(), '
+        "nb::is_weak_referenceable());" in a
+    )
     assert 'nb::class_<B, A> c(m, "B", doc());' in a
 
 

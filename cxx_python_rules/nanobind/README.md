@@ -4,11 +4,11 @@ The nanobind replacement for the SWIG rules.
 
 | File | What |
 |---|---|
-| `cxx_python_rules_nb.h`, `cxx_python_rules_nb.cc` | Include first in every binding file. Exception translation, pickling helpers (`pickle_serialization`, `pickle_init`, ...), `printable`, docstring lookup (`doc`, and `docs` for one class), director serialization (`CXX_PYTHON_RULES_NB_DIRECTOR_SERIALIZATION`), `blitz::Range` and `boost::rational<int>`. |
+| `cxx_python_rules_nb.h`, `cxx_python_rules_nb.cc` | Include first in every binding file. Exception translation, pickling helpers (`pickle_serialization`, `pickle_init`, ...), `printable`, docstring lookup (`doc`, and `docs` for one class), director serialization (`CXX_PYTHON_RULES_NB_DIRECTOR_SERIALIZATION`), `abstract_init` (the `__init__` of an abstract class with a trampoline: `TypeError` for the class itself, a python subclass constructs), `unhashable` (`__hash__ = None` for a class whose `==` compares values), and the override macros (nanobind's `NB_OVERRIDE_NAME`/`NB_OVERRIDE_PURE_NAME` redefined, and `CXX_PYTHON_RULES_NB_OVERRIDE_REF(S)`): an override that returns the wrong type is a `TypeError` naming it. `blitz::Range` and `boost::rational<int>`. |
 | `gc_shared_ptr.h` | Fork of nanobind's `std::shared_ptr` caster (nanobind 3.1.0), for classes with virtual bases. The changes are marked `CXX_PYTHON_RULES FORK`; re-check against upstream at each nanobind upgrade. Never include `nanobind/stl/shared_ptr.h` as well. |
 | `type_registry.h` | Bound classes by C++ type: most derived python type for a returned `shared_ptr`, and passing a derived object for a parameter typed as a secondary or virtual base (or `GenericObject`). Shared by all extension modules through a capsule in `builtins`. |
-| `blitz_array.h` | numpy <-> `blitz::Array<T, N>` through an `mdspan` view (`cxx_python_rules/lib/blitz_mdspan.h`). |
-| `std_array.h` | `std::array<number, N>` <-> numpy. Use instead of `nanobind/stl/array.h`. |
+| `blitz_array.h` | numpy <-> `blitz::Array<T, N>` through an `mdspan` view (`cxx_python_rules/lib/blitz_mdspan.h`). An argument of another dtype (or a list) is converted with `numpy.asarray`, as the SWIG typemaps did (integer widths, integer to float, strings to numbers, complex to float with a numpy warning), except that a float or complex array (or a list of floats) is never converted to an integer or `bool` array: it doesn't match, so a function taking only an integer array raises `TypeError` rather than truncating. When no overload matches exactly, nanobind takes the first that converts, so bind a `double` overload before an `int` one. A returned array keeps the C++ object alive only when it is a view of memory blitz doesn't own. |
+| `std_array.h` | `std::array<number, N>` <-> numpy. Use instead of `nanobind/stl/array.h`. A returned array is a read only copy (a write to it would change nothing). |
 | `iostream.h` | A python file object as `std::istream` / `std::ostream`. |
 | `nanobind.am`, `nb_combined.cc` | Automake rules: nanobind's source compiled once, the extension module, docstrings, `.pyi` stubs. |
 | `doxy2nanobind.py`, `doxygen_nanobind.cfg` | Docstrings from the doxygen comments. |
@@ -31,7 +31,7 @@ using namespace Skeleton;
 void init_foo(nb::module_& m)
 {
   const auto doc = cxx_python_rules_nb::docs("Skeleton::Foo");
-  nb::class_<Foo> c(m, "Foo", doc());
+  nb::class_<Foo> c(m, "Foo", doc(), nb::dynamic_attr(), nb::is_weak_referenceable());
   c.def(nb::new_([](int Count) { return std::make_shared<Foo>(Count); }), "Count"_a);
   c.def("sum", &Foo::sum, "A"_a, doc("sum"));
   c.def("value", nb::overload_cast<>(&Foo::value, nb::const_), doc("value"));
@@ -79,6 +79,20 @@ void init_foo(nb::module_& m)
 
 ## Rules for binding code
 
+* **A class without a nanobind base** (and every `nb::bind_vector`) gets `nb::dynamic_attr()`
+  and `nb::is_weak_referenceable()`; derived classes inherit both. Python code may then set its
+  own attributes on an object and take weak references to it, as with SWIG.
+  `tests/unit/rules_behavior_test.py` checks every bound class.
+* **An abstract class with a trampoline** is constructed with
+  `cxx_python_rules_nb::abstract_init<Args...>(c, "Arg"_a...)`, not `nb::init`: `nb::init`
+  constructs the trampoline for the class itself too, so the class could be constructed and its
+  pure virtual functions failed later. With `abstract_init` it is a `TypeError`; a python
+  subclass constructs.
+* **A class whose `==` compares values** and whose objects can change is
+  `cxx_python_rules_nb::unhashable` (`__hash__ = None`, python's rule, which nanobind doesn't
+  apply). So is every `nb::bind_vector` (a list is unhashable).
+* **The library's exception class** calls `cxx_python_rules_nb::exception_pickle(c)`, so a
+  library error raised in a `multiprocessing` worker reaches the parent.
 * Never declare a virtual base as a nanobind base (`nb::class_<Derived, VirtualBase>`): nanobind
   uses a static offset, which is wrong for a virtual base and crashes. Bind the first
   non-virtual base only; bind the other bases' methods on the class (the converter does).

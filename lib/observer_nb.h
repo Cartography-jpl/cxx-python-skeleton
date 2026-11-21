@@ -47,7 +47,8 @@ namespace nb_observer __attribute__((visibility("hidden"))) {
   {
     using O = Observable<T>;
     const auto doc = cxx_python_rules_nb::docs(Doc_name);
-    nb::class_<O> c(m, Name, doc());
+    nb::class_<O> c(m, Name, doc(), nb::dynamic_attr(),
+                    nb::is_weak_referenceable());
     c.def("add_observer_and_keep_reference",
           &O::add_observer_and_keep_reference, "Obs"_a,
           doc("add_observer_and_keep_reference"));
@@ -77,7 +78,8 @@ namespace nb_observer __attribute__((visibility("hidden"))) {
     using O = Observer<T>;
     using Py = PyObserver<T>;
     const auto doc = cxx_python_rules_nb::docs(Doc_name);
-    nb::class_<O, Py> c(m, Name, doc());
+    nb::class_<O, Py> c(m, Name, doc(), nb::dynamic_attr(),
+                        nb::is_weak_referenceable());
     c.def(nb::init<>());
     // Call the C++ implementation directly for a python subclass, so an
     // override calling super() doesn't run twice (see observer_nb.cc).

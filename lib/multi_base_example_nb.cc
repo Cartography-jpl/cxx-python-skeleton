@@ -42,6 +42,9 @@ void init_multi_base_example(nb::module_& m)
         [](nb::handle self, nb::handle v) { self.attr("_v_parameter")(v); },
         doc("parameter"));
     cxx_python_rules_nb::printable(c);
+    // The C++ bases that aren't the nanobind base, for the stub
+    // (stub_postprocess.py) and for python code adding methods to them.
+    cxx_python_rules_nb::cxx_bases(c, {"WithParameterLike"});
     cxx_python_rules_nb::register_type<CameraLike>();
   }
   {
@@ -58,7 +61,9 @@ void init_multi_base_example(nb::module_& m)
   }
   {
     const auto doc = cxx_python_rules_nb::docs("Skeleton::MultiBaseExample");
-    nb::class_<MultiBaseExample> c(m, "MultiBaseExample", doc());
+    nb::class_<MultiBaseExample> c(m, "MultiBaseExample", doc(),
+                                   nb::dynamic_attr(),
+                                   nb::is_weak_referenceable());
     c.def(nb::new_([](const std::shared_ptr<CameraLike>& Cam) {
             return std::make_shared<MultiBaseExample>(Cam);
           }),

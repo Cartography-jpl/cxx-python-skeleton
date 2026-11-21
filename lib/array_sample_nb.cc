@@ -12,10 +12,12 @@ void init_array_sample(nb::module_& m)
 {
   {
     const auto doc = cxx_python_rules_nb::docs("Skeleton::ArraySample");
-    nb::class_<ArraySample> c(m, "ArraySample", doc());
+    nb::class_<ArraySample> c(m, "ArraySample", doc(), nb::dynamic_attr(),
+                              nb::is_weak_referenceable());
     c.def(nb::new_([]() { return std::make_shared<ArraySample>(); }));
     c.def("position", &ArraySample::position, doc("position"));
     c.def("position_ref", &ArraySample::position_ref, doc("position_ref"));
+    c.def("position_view", &ArraySample::position_view, doc("position_view"));
     c.def_static("index_sum", &ArraySample::index_sum, "Index"_a,
                  doc("index_sum"));
     // A std::array member: the setter takes anything numpy converts to
@@ -44,7 +46,9 @@ void init_array_sample(nb::module_& m)
   }
   {
     const auto doc = cxx_python_rules_nb::docs("Skeleton::ColumnMajorSample");
-    nb::class_<ColumnMajorSample> c(m, "ColumnMajorSample", doc());
+    nb::class_<ColumnMajorSample> c(m, "ColumnMajorSample", doc(),
+                                    nb::dynamic_attr(),
+                                    nb::is_weak_referenceable());
     c.def(nb::new_([](int Rows, int Cols) {
             return std::make_shared<ColumnMajorSample>(Rows, Cols);
           }),

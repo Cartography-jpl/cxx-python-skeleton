@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <string_view>
 #include <thread>
 #include <tuple>
 #include <vector>
@@ -194,6 +195,25 @@ BOOST_AUTO_TEST_CASE(archive_base_directory_scope)
   BOOST_CHECK(archive_base_directory().empty());
 }
 
+BOOST_AUTO_TEST_CASE(load_throws)
+{
+  // An object whose load throws (here the file it reads is gone, geocal
+  // Phase 10 finding 19): the error from the class's code is passed on as
+  // it is. Boost (1.84 to 1.92) has already given up the object it
+  // allocated, so nothing frees it: script/lsan.supp accepts that leak for
+  // this test, as for the other two damaged archive tests.
+  TempDir d;
+  std::ofstream(d.file("f.txt")) << "contents\n";
+  auto t = std::make_shared<FileReferenceSample>(d.file("f.txt"));
+  serialize_write(d.file("t.xml"), t);
+  std::filesystem::remove(d.file("f.txt"));
+  BOOST_CHECK_EXCEPTION(
+      std::ignore = serialize_read<FileReferenceSample>(d.file("t.xml")),
+      Exception, [](const Exception& e) {
+        return std::string_view(e.what()).contains("Can't open");
+      });
+}
+
 BOOST_AUTO_TEST_CASE(relative_file_in_archive)
 {
   // An object that reads a file when loaded finds it relative to the
@@ -352,9 +372,14 @@ BOOST_AUTO_TEST_CASE(read_errors_name_the_file)
                         std::runtime_error,
                         names_file(empty, "Trouble reading file"));
   // XML read as binary (this was std::bad_alloc), and not gzip as gzip.
+  // AddressSanitizer stops the process at the huge allocation boost asks
+  // for, rather than throwing std::bad_alloc (allocator_may_return_null
+  // only covers malloc and nothrow new), so that case is left out there.
+#if !SKELETON_TEST_HAS_ASAN
   BOOST_CHECK_EXCEPTION(std::ignore = serialize_read_binary_generic(good),
                         std::runtime_error,
                         names_file(good, "Trouble reading file"));
+#endif
   const std::string notgz = d.file("notgz.xml.gz");
   std::ofstream(notgz) << content;
   BOOST_CHECK_EXCEPTION(std::ignore = serialize_read_generic(notgz),

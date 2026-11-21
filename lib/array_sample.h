@@ -48,6 +48,20 @@ public:
   const std::array<double, 3>& position_ref() const { return position_; }
 
   //-----------------------------------------------------------------------
+  /// position_ as a blitz array that is a view of the member: blitz
+  /// doesn't own the memory (neverDeleteData), this object does. The
+  /// pattern of a member array wrapping memory the object frees itself
+  /// (geocal's FFTW buffers, a memory map). The numpy view python gets
+  /// keeps this object alive (cxx_python_rules/nanobind/blitz_array.h,
+  /// "To python"), so it can't be read after the object is freed.
+  //-----------------------------------------------------------------------
+
+  blitz::Array<double, 1> position_view()
+  {
+    return {position_.data(), blitz::shape(3), blitz::neverDeleteData};
+  }
+
+  //-----------------------------------------------------------------------
   /// An integer std::array argument (geocal's TiledFile index): python
   /// passes any sequence of 2 integers; floats are a TypeError.
   //-----------------------------------------------------------------------

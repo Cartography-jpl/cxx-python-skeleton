@@ -545,5 +545,78 @@ def test_override_reference_argument_pure():
     assert d.call_combine(2, other) == 2000
     assert d.seen[0] is other
     assert other.value_to_add() == 6
+    # Abstract: only a python subclass can be constructed
+    with pytest.raises(TypeError, match="abstract"):
+        DirectorPureExample()
+
+
+# --- reading a python subclass from an archive that fails partway
+# (geocal review pass 2 §3.13) ---
+
+
+class DirectorCounted(DirectorExample):
+    deleted = 0
+
+    def __init__(self, v, name):
+        super().__init__(v, name)
+        self.note = "hello"
+
+    def __del__(self):
+        type(self).deleted += 1
+
+
+def test_read_fails_after_python_object():
+    """The archive's C++ data after the python part is damaged: the python
+    object was made and owns its C++ object, but nothing claims it. It is
+    freed when the read ends, not kept forever."""
+    import skeleton_cxx._bindings as b
+
+    from skeleton import serialize_read_generic_string, serialize_write_string
+
+    data = serialize_write_string(DirectorCounted(3, "x"))
+    gc.collect()
+    before = DirectorCounted.deleted
+    bad = data.replace(
+        b"<value_to_add>3</value_to_add>", b"<value_to_add>x</value_to_add>"
+    )
+    assert bad != data
     with pytest.raises(RuntimeError):
-        DirectorPureExample().call_combine(2, other)
+        serialize_read_generic_string(bad)
+    assert b._pending_director_count() == 0
+    gc.collect()
+    assert DirectorCounted.deleted == before + 1
+    # And the next read works
+    assert serialize_read_generic_string(data).note == "hello"
+    assert b._pending_director_count() == 0
+
+
+def test_read_state_restore_fails(monkeypatch):
+    """The python state can't be restored (here director_loads gives
+    something that isn't a dict). The read raises; python never owned the
+    C++ object, which is destroyed, and the memory is left to Boost."""
+    import skeleton_cxx._bindings as b
+    import skeleton_cxx._nanobind_support as support
+
+    from skeleton import serialize_read_generic_string, serialize_write_string
+
+    data = serialize_write_string(DirectorCounted(3, "x"))
+    real = support.director_loads
+
+    def bad_loads(d):
+        cls, _ = real(d)
+        return cls, 5
+
+    monkeypatch.setattr(support, "director_loads", bad_loads)
+    with pytest.raises(TypeError):
+        serialize_read_generic_string(data)
+    assert b._pending_director_count() == 0
+    monkeypatch.setattr(support, "director_loads", real)
+    assert serialize_read_generic_string(data).note == "hello"
+
+
+def test_pickle_python_subclass_leaves_nothing_pending():
+    import skeleton_cxx._bindings as b
+
+    d = pickle.loads(pickle.dumps(DirectorCounted(2, "p")))
+    assert d.note == "hello"
+    assert b._pending_director_count() == 0

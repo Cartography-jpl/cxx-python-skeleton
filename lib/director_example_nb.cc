@@ -39,13 +39,21 @@ CXX_PYTHON_RULES_NB_DIRECTOR_SERIALIZATION(PyDirectorExample, DirectorExample,
 void init_director_example(nb::module_& m)
 {
   using DirectorVec = std::vector<std::shared_ptr<DirectorExample>>;
-  nb::bind_vector<DirectorVec>(m, "Vector_DirectorExample");
-  nb::bind_vector<std::vector<DirectorVec>>(m, "Vector_Vector_DirectorExample");
-  nb::bind_vector<std::vector<std::vector<int>>>(m, "Vector_Vector_int");
+  cxx_python_rules_nb::unhashable(nb::bind_vector<DirectorVec>(
+      m, "Vector_DirectorExample", nb::dynamic_attr(),
+      nb::is_weak_referenceable()));
+  cxx_python_rules_nb::unhashable(nb::bind_vector<std::vector<DirectorVec>>(
+      m, "Vector_Vector_DirectorExample", nb::dynamic_attr(),
+      nb::is_weak_referenceable()));
+  cxx_python_rules_nb::unhashable(
+      nb::bind_vector<std::vector<std::vector<int>>>(
+          m, "Vector_Vector_int", nb::dynamic_attr(),
+          nb::is_weak_referenceable()));
   {
     const auto doc = cxx_python_rules_nb::docs("Skeleton::DirectorExample");
-    nb::class_<DirectorExample, PyDirectorExample> c(m, "DirectorExample",
-                                                     doc());
+    nb::class_<DirectorExample, PyDirectorExample> c(
+        m, "DirectorExample", doc(), nb::dynamic_attr(),
+        nb::is_weak_referenceable());
     c.def(nb::init<int, std::string>(), "value_to_add"_a, "name"_a);
     // The virtual functions call the C++ base implementation directly when
     // self is a python subclass (the trampoline): a python override that
@@ -94,8 +102,11 @@ void init_director_example(nb::module_& m)
   {
     const auto doc = cxx_python_rules_nb::docs("Skeleton::DirectorPureExample");
     nb::class_<DirectorPureExample, PyDirectorPureExample> c(
-        m, "DirectorPureExample", doc());
-    c.def(nb::init<>());
+        m, "DirectorPureExample", doc(), nb::dynamic_attr(),
+        nb::is_weak_referenceable());
+    // Abstract (combine is pure virtual): only a python subclass can be
+    // constructed.
+    cxx_python_rules_nb::abstract_init<>(c);
     c.def("combine", &DirectorPureExample::combine, "v"_a, "Other"_a,
           doc("combine"));
     c.def("call_combine", &DirectorPureExample::call_combine, "v"_a, "Other"_a,
@@ -120,7 +131,9 @@ void init_director_example(nb::module_& m)
   {
     const auto doc =
         cxx_python_rules_nb::docs("Skeleton::DirectorExampleWeakPtr");
-    nb::class_<DirectorExampleWeakPtr> c(m, "DirectorExampleWeakPtr", doc());
+    nb::class_<DirectorExampleWeakPtr> c(m, "DirectorExampleWeakPtr", doc(),
+                                         nb::dynamic_attr(),
+                                         nb::is_weak_referenceable());
     c.def(nb::new_([](const std::shared_ptr<DirectorExample>& V) {
             return std::make_shared<DirectorExampleWeakPtr>(V);
           }),
@@ -139,7 +152,9 @@ void init_director_example(nb::module_& m)
   }
   {
     const auto doc = cxx_python_rules_nb::docs("Skeleton::DirectorExampleUser");
-    nb::class_<DirectorExampleUser> c(m, "DirectorExampleUser", doc());
+    nb::class_<DirectorExampleUser> c(m, "DirectorExampleUser", doc(),
+                                      nb::dynamic_attr(),
+                                      nb::is_weak_referenceable());
     c.def(nb::new_([]() { return std::make_shared<DirectorExampleUser>(); }));
     c.def("value_vec", &DirectorExampleUser::value_vec, doc("value_vec"));
     c.def("set_vec", &DirectorExampleUser::set_vec, "V"_a, doc("set_vec"));

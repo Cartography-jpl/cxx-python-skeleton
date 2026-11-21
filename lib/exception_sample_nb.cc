@@ -18,7 +18,9 @@ public:
 void init_exception_sample(nb::module_& m)
 {
   const auto doc = cxx_python_rules_nb::docs("Skeleton::ExceptionSample");
-  nb::class_<ExceptionSample, PyExceptionSample> c(m, "ExceptionSample", doc());
+  nb::class_<ExceptionSample, PyExceptionSample> c(m, "ExceptionSample", doc(),
+                                                   nb::dynamic_attr(),
+                                                   nb::is_weak_referenceable());
   c.def(nb::init<>());
   c.def("throw_skeleton_exception", &ExceptionSample::throw_skeleton_exception,
         "Msg"_a, doc("throw_skeleton_exception"));

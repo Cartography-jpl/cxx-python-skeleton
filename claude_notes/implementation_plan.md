@@ -18,6 +18,12 @@ Related documents:
 
 ## 0. Handoff: where to pick up (read this first)
 
+**Progress (2026-11-21, maintainer: "do the geocal work first", committing as it goes for the maintainer to
+review as a block):** item 1 done (the sync both ways and `director_load`, with its second half, the
+unclaimed entries); item 4's second check done as far as it can be (the leak is Boost's, test
+`serialize_function/load_throws`, accepted in `script/lsan.supp`). What geocal takes back, and the reasons:
+`geocal_rules_sync_2026-11-21.md`. Items 2 (P11), 3 (locale) and 4's first check (a name bound twice) next.
+
 **Open (2026-11-20, from geocal; written by geocal's Phase 10 session at the maintainer's request, nothing
 built):** four additions from geocal's work since 2026-11-16 (its Phase 6, review pass 2 and its re-review,
 and Phase 10, the bug-finding phase: `../geocal-repo/claude_notes/bug_finding_plan.md`,

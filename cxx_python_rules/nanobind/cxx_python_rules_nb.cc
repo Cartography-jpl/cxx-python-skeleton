@@ -29,9 +29,29 @@ director_hook_func(const std::shared_ptr<GenericObject>& V)
   return nb::cast<std::shared_ptr<GenericObject>>(inst);
 }
 
+namespace {
+// director_read_end_hook (director_hook.h): the outermost read on this
+// thread has ended, so an entry still in pending_director is from a read
+// that failed after making it. Python owns that object; dropping it frees
+// it.
+void director_read_end_func() noexcept
+{
+  auto& p = pending_director();
+  if(p.empty())
+    return;
+  nb::gil_scoped_acquire gil;
+  // Swapped out first: dropping an object runs python code (__del__).
+  std::map<GenericObject*, nb::object> unclaimed;
+  unclaimed.swap(p);
+}
+}
+
 void bind_common_types(nb::module_& m)
 {
-  nb::class_<blitz::Range>(m, "Range")
+  // nb::dynamic_attr() and nb::is_weak_referenceable(), as for every class
+  // without a nanobind base (README, "Rules for binding code").
+  nb::class_<blitz::Range>(m, "Range", nb::dynamic_attr(),
+                           nb::is_weak_referenceable())
       .def(nb::init<>())
       .def(nb::init<int>(), nb::arg("slice_position"))
       .def(nb::init<int, int>(), nb::arg("first"), nb::arg("last"))
@@ -42,7 +62,8 @@ void bind_common_types(nb::module_& m)
       .def("stride", [](const blitz::Range& r) { return r.stride(); })
       .def("length", [](const blitz::Range& r) { return r.length(); });
   using R = boost::rational<int>;
-  nb::class_<R>(m, "rational_int")
+  nb::class_<R>(m, "rational_int", nb::dynamic_attr(),
+                nb::is_weak_referenceable())
       .def(nb::init<int, int>(), nb::arg("numerator"),
            nb::arg("denominator") = 1)
       .def_prop_ro("numerator", [](const R& r) { return r.numerator(); })
@@ -58,10 +79,14 @@ void bind_common_types(nb::module_& m)
 void init_module(nb::module_& m)
 {
   CXX_PYTHON_RULES_NAMESPACE::director_hook() = director_hook_func;
+  CXX_PYTHON_RULES_NAMESPACE::director_read_end_hook() = director_read_end_func;
   init_statics();
   // For tests: is the class registered with register_type (or
   // register_alias)? A bound GenericObject class that isn't would come
   // back from C++ as the wrong python type.
+  // For tests: python subclass objects read but not claimed (0 after
+  // every read, also a failed one).
+  m.def("_pending_director_count", &pending_director_count);
   m.def("_is_registered", [](nb::handle T) {
     return nb::type_check(T) &&
            CXX_PYTHON_RULES_NAMESPACE::nbreg::find(nb::type_info(T)) != nullptr;

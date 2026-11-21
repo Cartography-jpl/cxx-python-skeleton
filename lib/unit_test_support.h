@@ -5,6 +5,21 @@
 #include <boost/test/tools/floating_point_comparison.hpp>
 #include <memory>
 
+// True in an AddressSanitizer build (gcc defines __SANITIZE_ADDRESS__,
+// clang has __has_feature), for the few checks that can't run under it:
+// it stops the process at an allocation too large to make, rather than
+// throwing std::bad_alloc.
+#if defined(__SANITIZE_ADDRESS__)
+#define SKELETON_TEST_HAS_ASAN 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define SKELETON_TEST_HAS_ASAN 1
+#endif
+#endif
+#ifndef SKELETON_TEST_HAS_ASAN
+#define SKELETON_TEST_HAS_ASAN 0
+#endif
+
 //-----------------------------------------------------------------------
 /// Check that two Blitz arrays are equal to within a tolerance. (geocal
 /// has the same macros with a BOOST_ prefix, which is Boost's own.)

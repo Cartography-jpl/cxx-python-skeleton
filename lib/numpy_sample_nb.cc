@@ -9,7 +9,8 @@ using namespace Skeleton;
 void init_numpy_sample(nb::module_& m)
 {
   const auto doc = cxx_python_rules_nb::docs("Skeleton::NumpySample");
-  nb::class_<NumpySample> c(m, "NumpySample", doc());
+  nb::class_<NumpySample> c(m, "NumpySample", doc(), nb::dynamic_attr(),
+                            nb::is_weak_referenceable());
   c.def(nb::new_([]() { return std::make_shared<NumpySample>(); }));
   c.def(nb::new_([](const blitz::Array<double, 2>& Din) {
           return std::make_shared<NumpySample>(Din);

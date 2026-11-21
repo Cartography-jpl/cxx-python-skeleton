@@ -983,6 +983,7 @@ EXTRA_DIST = README.md bootstrap config/m4_local/README config/m4 \
 	@srclib@/observer_nb.h @srclib@/unit_test_support.h \
 	@srclib@/global_fixture.h \
 	@cxxpythonrules@/nanobind/i_to_nanobind.py \
+	@cxxpythonrules@/nanobind/stub_postprocess.py \
 	@cxxpythonrules@/nanobind/doxy2nanobind.py \
 	@cxxpythonrules@/nanobind/doxygen_nanobind.cfg \
 	@cxxpythonrules@/nanobind/README.md
@@ -1211,6 +1212,12 @@ skeleton_test_all_LDADD = libskeleton.la
 skeleton_test_all_LDFLAGS = $(UNINSTALLED_PROGRAM_LINK_FLAGS)
 skeleton_test_all_CPPFLAGS = $(AM_CPPFLAGS)
 skeleton_test_all_CXXFLAGS = $(AM_CXXFLAGS) $(SKELETON_TEST_CXXFLAGS)
+# The stub (_bindings.pyi) also has the methods the python package adds to
+# the bound classes (stub_postprocess.py imports it to find them). The
+# skeleton package adds none; a project's package does (geocal's).
+NB_STUB_PYTHON_MODULES = skeleton
+NB_STUB_PYTHONPATH = $(abs_srcdir)/python
+NB_STUB_DEPENDS = $(wildcard $(srcdir)/python/skeleton/*.py)
 NB_LIBADD = libskeleton.la
 @BUILD_PYTHON_BINDINGS_TRUE@_skeleton_downstream_la_SOURCES = @srclib@/downstream_nb.cc
 @BUILD_PYTHON_BINDINGS_TRUE@_skeleton_downstream_la_CPPFLAGS = $(_bindings_la_CPPFLAGS)
@@ -3472,14 +3479,23 @@ vpath %.i $(srcdir)/@srclib@
 @BUILD_PYTHON_BINDINGS_TRUE@nb_docstrings.cc: nb_docstrings.stamp
 @BUILD_PYTHON_BINDINGS_TRUE@	@test -f $@ || { rm -f nb_docstrings.stamp; $(MAKE) $(AM_MAKEFLAGS) nb_docstrings.stamp; }
 
-# Python stubs (.pyi) for mypy and editors, from the built module.
-@BUILD_PYTHON_BINDINGS_TRUE@nb_pyi/_bindings.pyi: _bindings.la
+# Python stubs (.pyi) for mypy and editors, from the built module, finished
+# by stub_postprocess.py: the C++ bases nanobind lacks, and the members the
+# project's python code adds to the bound classes. For those, set
+# NB_STUB_PYTHON_MODULES to the python modules that add them (imported
+# with NB_STUB_PYTHONPATH added to PYTHONPATH), and NB_STUB_DEPENDS to their
+# files, so the stub is remade when they change.
+@BUILD_PYTHON_BINDINGS_TRUE@nb_pyi/_bindings.pyi: _bindings.la $(NB_STUB_DEPENDS)
 @BUILD_PYTHON_BINDINGS_TRUE@	rm -rf nb_pyi && mkdir -p nb_pyi/$(notdir $(pkgpythoncxxdir))
 @BUILD_PYTHON_BINDINGS_TRUE@	cp $(srcdir)/@cxxpythonrules@/__init__.py $(srcdir)/@cxxpythonrules@/_nanobind_support.py nb_pyi/$(notdir $(pkgpythoncxxdir))/
 @BUILD_PYTHON_BINDINGS_TRUE@	cp .libs/_bindings$(PYTHON_EXT_SUFFIX_SO) nb_pyi/$(notdir $(pkgpythoncxxdir))/ 2>/dev/null || cp .libs/_bindings.so nb_pyi/$(notdir $(pkgpythoncxxdir))/
 @BUILD_PYTHON_BINDINGS_TRUE@	cd nb_pyi && PYTHONPATH=.:$${PYTHONPATH} LD_LIBRARY_PATH=$(abs_top_builddir)/.libs:$${LD_LIBRARY_PATH} \
 @BUILD_PYTHON_BINDINGS_TRUE@	  $(SANITIZER_PYTHON_ENV) LD_PRELOAD="$(SANITIZER_PRELOAD) $${LD_PRELOAD}" \
-@BUILD_PYTHON_BINDINGS_TRUE@	  $(PYTHON) -m nanobind.stubgen -m $(notdir $(pkgpythoncxxdir))._bindings -o _bindings.pyi -q
+@BUILD_PYTHON_BINDINGS_TRUE@	  $(PYTHON) -m nanobind.stubgen -m $(notdir $(pkgpythoncxxdir))._bindings -o _bindings.pyi -q -P
+@BUILD_PYTHON_BINDINGS_TRUE@	cd nb_pyi && PYTHONPATH=.:$(NB_STUB_PYTHONPATH):$${PYTHONPATH} LD_LIBRARY_PATH=$(abs_top_builddir)/.libs:$${LD_LIBRARY_PATH} \
+@BUILD_PYTHON_BINDINGS_TRUE@	  $(SANITIZER_PYTHON_ENV) LD_PRELOAD="$(SANITIZER_PRELOAD) $${LD_PRELOAD}" \
+@BUILD_PYTHON_BINDINGS_TRUE@	  $(PYTHON) $(abs_srcdir)/@cxxpythonrules@/nanobind/stub_postprocess.py \
+@BUILD_PYTHON_BINDINGS_TRUE@	  $(notdir $(pkgpythoncxxdir))._bindings _bindings.pyi $(NB_STUB_PYTHON_MODULES)
 @BUILD_PYTHON_BINDINGS_TRUE@	rm -rf nb_pyi/$(notdir $(pkgpythoncxxdir))
 
 # Nothing here yet, but put in place as a placeholder

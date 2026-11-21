@@ -98,6 +98,12 @@ NB_SRC += @srclib@/thread_example_nb.cc
 NB_SRC += @srclib@/virtual_diamond_example_nb.cc
 NB_SRC += @srclib@/with_parameter_like_nb.cc
 NB_SRC += @srclib@/skeleton_nb_module.cc
+# The stub (_bindings.pyi) also has the methods the python package adds to
+# the bound classes (stub_postprocess.py imports it to find them). The
+# skeleton package adds none; a project's package does (geocal's).
+NB_STUB_PYTHON_MODULES = skeleton
+NB_STUB_PYTHONPATH = $(abs_srcdir)/python
+NB_STUB_DEPENDS = $(wildcard $(srcdir)/python/skeleton/*.py)
 EXTRA_DIST += @srclib@/skeleton_nb_opaque.h
 EXTRA_DIST += @srclib@/observer_nb.h
 NB_LIBADD = libskeleton.la

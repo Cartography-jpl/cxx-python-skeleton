@@ -24,7 +24,9 @@ void init_array_typemap_sample(nb::module_& m)
 {
   using Sample = ArrayTypemapSample;
   const auto doc = cxx_python_rules_nb::docs("Skeleton::ArrayTypemapSample");
-  nb::class_<Sample, PyArrayTypemapSample> c(m, "ArrayTypemapSample", doc());
+  nb::class_<Sample, PyArrayTypemapSample> c(m, "ArrayTypemapSample", doc(),
+                                             nb::dynamic_attr(),
+                                             nb::is_weak_referenceable());
   c.def(nb::init<>());
   c.def("echo_double_1", &Sample::echo_double_1, "A"_a, doc("echo_double_1"));
   c.def("echo_double_2", &Sample::echo_double_2, "A"_a, doc("echo_double_2"));

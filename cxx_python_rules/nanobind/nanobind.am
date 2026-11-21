@@ -64,20 +64,30 @@ nb_docstrings.cc: nb_docstrings.stamp
 	@test -f $@ || { rm -f nb_docstrings.stamp; $(MAKE) $(AM_MAKEFLAGS) nb_docstrings.stamp; }
 MOSTLYCLEANFILES += nb_docstrings.cc nb_docstrings.stamp
 
-# Python stubs (.pyi) for mypy and editors, from the built module.
-nb_pyi/_bindings.pyi: _bindings.la
+# Python stubs (.pyi) for mypy and editors, from the built module, finished
+# by stub_postprocess.py: the C++ bases nanobind lacks, and the members the
+# project's python code adds to the bound classes. For those, set
+# NB_STUB_PYTHON_MODULES to the python modules that add them (imported
+# with NB_STUB_PYTHONPATH added to PYTHONPATH), and NB_STUB_DEPENDS to their
+# files, so the stub is remade when they change.
+nb_pyi/_bindings.pyi: _bindings.la $(NB_STUB_DEPENDS)
 	rm -rf nb_pyi && mkdir -p nb_pyi/$(notdir $(pkgpythoncxxdir))
 	cp $(srcdir)/@cxxpythonrules@/__init__.py $(srcdir)/@cxxpythonrules@/_nanobind_support.py nb_pyi/$(notdir $(pkgpythoncxxdir))/
 	cp .libs/_bindings$(PYTHON_EXT_SUFFIX_SO) nb_pyi/$(notdir $(pkgpythoncxxdir))/ 2>/dev/null || cp .libs/_bindings.so nb_pyi/$(notdir $(pkgpythoncxxdir))/
 	cd nb_pyi && PYTHONPATH=.:$${PYTHONPATH} LD_LIBRARY_PATH=$(abs_top_builddir)/.libs:$${LD_LIBRARY_PATH} \
 	  $(SANITIZER_PYTHON_ENV) LD_PRELOAD="$(SANITIZER_PRELOAD) $${LD_PRELOAD}" \
-	  $(PYTHON) -m nanobind.stubgen -m $(notdir $(pkgpythoncxxdir))._bindings -o _bindings.pyi -q
+	  $(PYTHON) -m nanobind.stubgen -m $(notdir $(pkgpythoncxxdir))._bindings -o _bindings.pyi -q -P
+	cd nb_pyi && PYTHONPATH=.:$(NB_STUB_PYTHONPATH):$${PYTHONPATH} LD_LIBRARY_PATH=$(abs_top_builddir)/.libs:$${LD_LIBRARY_PATH} \
+	  $(SANITIZER_PYTHON_ENV) LD_PRELOAD="$(SANITIZER_PRELOAD) $${LD_PRELOAD}" \
+	  $(PYTHON) $(abs_srcdir)/@cxxpythonrules@/nanobind/stub_postprocess.py \
+	  $(notdir $(pkgpythoncxxdir))._bindings _bindings.pyi $(NB_STUB_PYTHON_MODULES)
 	rm -rf nb_pyi/$(notdir $(pkgpythoncxxdir))
 nodist_pkgpythoncxx_DATA = nb_pyi/_bindings.pyi
 MOSTLYCLEANFILES += nb_pyi/_bindings.pyi
 endif
 
 EXTRA_DIST+= @cxxpythonrules@/nanobind/i_to_nanobind.py
+EXTRA_DIST+= @cxxpythonrules@/nanobind/stub_postprocess.py
 EXTRA_DIST+= @cxxpythonrules@/nanobind/doxy2nanobind.py
 EXTRA_DIST+= @cxxpythonrules@/nanobind/doxygen_nanobind.cfg
 EXTRA_DIST+= @cxxpythonrules@/nanobind/README.md

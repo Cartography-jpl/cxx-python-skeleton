@@ -8,6 +8,7 @@
 // nanobind.am passes on the command line.
 #include "generic_object.h"
 #include <nanobind/nanobind.h>
+#include <initializer_list>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/string_view.h>
 #include <nanobind/stl/vector.h>
@@ -177,6 +178,26 @@ inline void set_error(PyObject* Type, const char* Msg)
   PyErr_SetString(Type, Msg);
 }
 
+//-----------------------------------------------------------------------
+/// Make the bound library exception class C (the ExceptionT of
+/// register_exceptions) picklable, so the python exception that carries
+/// it as cpp_exception can be pickled too. multiprocessing pickles an
+/// exception to send it from a worker to the parent; without this the
+/// parent got MaybeEncodingError in place of the error (geocal Phase 10
+/// finding 12). The copy is rebuilt from what() alone, as an object of
+/// C (a derived class's own constructor arguments aren't known here),
+/// and has no stack trace: the trace is addresses in another process.
+//-----------------------------------------------------------------------
+
+template<class C> void exception_pickle(C& c)
+{
+  using T = C::Type;
+  c.def("__reduce__", [](const T& self) {
+    return nb::make_tuple(nb::type<T>(),
+                          nb::make_tuple(std::string(self.what())));
+  });
+}
+
 template<class ExceptionT, class TypeErrorT> void register_exceptions()
 {
   // Translators are tried newest first, so register the catch all first.
@@ -301,6 +322,56 @@ template<class C> void printable(C& cls)
 }
 
 //-----------------------------------------------------------------------
+/// Record the C++ base classes of a bound class that aren't its nanobind
+/// base: a virtual base, or a second base (nanobind has single, non
+/// virtual inheritance only), by their python names. Python doesn't
+/// inherit from them (isinstance is False), but:
+///  * the stubs list them as bases (stub_postprocess.py, run after
+///    nanobind.stubgen), so mypy follows the C++ hierarchy;
+///  * python code adding a method to such a base can add it to these
+///    classes too (they are in the class's own _cxx_bases).
+//-----------------------------------------------------------------------
+
+template<class C>
+void cxx_bases(C& cls, std::initializer_list<const char*> Bases)
+{
+  nanobind::list l;
+  for(const char* b : Bases)
+    l.append(b);
+  cls.attr("_cxx_bases") = nanobind::tuple(l);
+}
+
+//-----------------------------------------------------------------------
+/// A constructor for an abstract class with a trampoline: use
+/// abstract_init<Args...>(cls, extra...) where nb::init<Args...>() would
+/// go. nb::init constructs the trampoline for the class itself too
+/// (the class can't be constructed, the trampoline can), so the class was
+/// constructible from python and its pure virtual functions then failed.
+/// This raises TypeError unless the python type is a subclass.
+//-----------------------------------------------------------------------
+
+template<class... Args, class C, class... Extra>
+void abstract_init(C& cls, const Extra&... extra)
+{
+  using T = C::Type;
+  using Alias = C::Alias;
+  static_assert(!std::is_same_v<T, Alias>,
+                "abstract_init is for a class with a trampoline");
+  cls.def(
+      "__init__",
+      [](nb::pointer_and_handle<T> v, Args... args) {
+        if(!nb::inst_python_derived(v.h))
+          throw nb::type_error(
+              (std::string(nb::type_name(v.h.type()).c_str()) +
+               " is abstract: only a python subclass of it can be "
+               "constructed")
+                  .c_str());
+        new(static_cast<void*>(v.p)) Alias(std::forward<Args>(args)...);
+      },
+      extra...);
+}
+
+//-----------------------------------------------------------------------
 /// The same, for a class with more than one Printable base (print_to_string
 /// is then ambiguous): use Base's. Each Printable calls the same virtual
 /// print, so any base gives the same text.
@@ -334,18 +405,45 @@ inline std::string director_dumps(nb::handle Self)
   return std::string(b.c_str(), b.size());
 }
 
-// Make the python object for the C++ object at D (not yet constructed).
-// Construct must placement-new the C++ object at D.
+// Make the python object for the C++ object at D (not yet constructed;
+// Boost allocated the memory). Construct must placement-new the C++
+// object at D.
+//
+// The python object is made first, because nanobind's trampoline
+// constructor finds it by address, but only as a reference to D, not its
+// owner. Until D is constructed and the python state restored, a failure
+// must leave the memory to Boost (which frees it or not, by version, as
+// for any object whose construction failed) and must not have python run
+// the destructor of an object that was never constructed. So python owns
+// D only once nothing else can fail. (geocal review pass 2 §3.13: this
+// took ownership first.)
 template<class Tramp, class Construct>
 void director_load(const std::string& Python_object, Tramp* D,
                    Construct Construct_func)
 {
   nb::tuple cs = nb::cast<nb::tuple>(support().attr("director_loads")(
       nb::bytes(Python_object.data(), Python_object.size())));
-  nb::object inst = nb::inst_take_ownership(cs[0], static_cast<void*>(D));
+  nb::object inst = nb::inst_reference(cs[0], static_cast<void*>(D));
   Construct_func(D);
-  nb::getattr(inst, "__dict__").attr("update")(cs[1]);
-  pending_director()[static_cast<GenericObject*>(D)] = inst;
+  try {
+    nb::getattr(inst, "__dict__").attr("update")(cs[1]);
+    pending_director()[static_cast<GenericObject*>(D)] = inst;
+  } catch(...) {
+    // inst doesn't own D, so dropping it leaves D alone.
+    D->~Tramp();
+    throw;
+  }
+  // Python owns D from here: it runs the destructor and frees the memory
+  // when the python object goes. An entry director_hook_func doesn't
+  // claim (the read fails later) is dropped by director_read_end_func.
+  nb::inst_set_state(inst, true, true);
+}
+
+// The number of python subclass objects read but not yet claimed, on this
+// thread. For tests: 0 after any read.
+inline std::size_t pending_director_count()
+{
+  return pending_director().size();
 }
 }
 
@@ -367,9 +465,10 @@ void director_load(const std::string& Python_object, Tramp* D,
   constexpr uint64_t nb_hash = nanobind::detail::str_hash(name);               \
   nanobind::detail::ticket nb_ticket(nb_trampoline, name, nb_hash, false);     \
   if(nb_ticket.key.is_valid()) {                                               \
-    return nanobind::cast<nb_ret_type>(                                        \
+    return cxx_python_rules_nb::override_result<nb_ret_type>(                  \
         nb_trampoline.base().attr(nb_ticket.key)(                              \
-            nanobind::cast(&(arg), nanobind::rv_policy::reference)));          \
+            nanobind::cast(&(arg), nanobind::rv_policy::reference)),           \
+        name);                                                                 \
   } else                                                                       \
     return NBBase::func(arg)
 
@@ -395,6 +494,42 @@ nanobind::object call_override(nanobind::handle F, const A&... Args)
 {
   return F(override_arg(Args)...);
 }
+
+//-----------------------------------------------------------------------
+/// Make a bound class unhashable (__hash__ = None), for a class whose ==
+/// compares values and whose objects can change: python's rule for such a
+/// class, which nanobind doesn't apply (it keeps the identity hash, so
+/// two equal objects would be two dictionary keys). Returns cls.
+//-----------------------------------------------------------------------
+
+template<class C> C unhashable(C cls)
+{
+  cls.attr("__hash__") = nanobind::none();
+  return cls;
+}
+
+//-----------------------------------------------------------------------
+/// The result of a python override as the C++ return type T. If it
+/// isn't one, a TypeError that names the override and what it returned
+/// (nanobind's cast gives only "std::bad_cast").
+//-----------------------------------------------------------------------
+
+template<class T> T override_result(nanobind::handle R, const char* Name)
+{
+  try {
+    return nanobind::cast<T>(R);
+  } catch(const nanobind::cast_error&) {
+    throw nanobind::type_error(
+        (std::string("python override of ") + Name + " returned " +
+         nanobind::type_name(R.type()).c_str() +
+         ", which doesn't convert to the C++ return type")
+            .c_str());
+  }
+}
+
+template<> inline void override_result<void>(nanobind::handle, const char*)
+{
+}
 }
 
 //-----------------------------------------------------------------------
@@ -410,8 +545,10 @@ nanobind::object call_override(nanobind::handle F, const A&... Args)
   constexpr uint64_t nb_hash = nanobind::detail::str_hash(name);               \
   nanobind::detail::ticket nb_ticket(nb_trampoline, name, nb_hash, false);     \
   if(nb_ticket.key.is_valid()) {                                               \
-    return nanobind::cast<nb_ret_type>(cxx_python_rules_nb::call_override(     \
-        nb_trampoline.base().attr(nb_ticket.key), __VA_ARGS__));               \
+    return cxx_python_rules_nb::override_result<nb_ret_type>(                  \
+        cxx_python_rules_nb::call_override(                                    \
+            nb_trampoline.base().attr(nb_ticket.key), __VA_ARGS__),            \
+        name);                                                                 \
   } else                                                                       \
     return NBBase::func(__VA_ARGS__)
 
@@ -419,8 +556,35 @@ nanobind::object call_override(nanobind::handle F, const A&... Args)
   using nb_ret_type = decltype(NBBase::func(__VA_ARGS__));                     \
   constexpr uint64_t nb_hash = nanobind::detail::str_hash(name);               \
   nanobind::detail::ticket nb_ticket(nb_trampoline, name, nb_hash, true);      \
-  return nanobind::cast<nb_ret_type>(cxx_python_rules_nb::call_override(       \
-      nb_trampoline.base().attr(nb_ticket.key), __VA_ARGS__))
+  return cxx_python_rules_nb::override_result<nb_ret_type>(                    \
+      cxx_python_rules_nb::call_override(                                      \
+          nb_trampoline.base().attr(nb_ticket.key), __VA_ARGS__),              \
+      name)
+
+//-----------------------------------------------------------------------
+/// nanobind's NB_OVERRIDE_NAME and NB_OVERRIDE_PURE_NAME (trampoline.h),
+/// the same except that a result of the wrong type is a TypeError naming
+/// the override (override_result).
+//-----------------------------------------------------------------------
+
+#undef NB_OVERRIDE_NAME
+#define NB_OVERRIDE_NAME(name, func, ...)                                      \
+  using nb_ret_type = decltype(NBBase::func(__VA_ARGS__));                     \
+  constexpr uint64_t nb_hash = nanobind::detail::str_hash(name);               \
+  nanobind::detail::ticket nb_ticket(nb_trampoline, name, nb_hash, false);     \
+  if(nb_ticket.key.is_valid()) {                                               \
+    return cxx_python_rules_nb::override_result<nb_ret_type>(                  \
+        nb_trampoline.base().attr(nb_ticket.key)(__VA_ARGS__), name);          \
+  } else                                                                       \
+    return NBBase::func(__VA_ARGS__)
+
+#undef NB_OVERRIDE_PURE_NAME
+#define NB_OVERRIDE_PURE_NAME(name, func, ...)                                 \
+  using nb_ret_type = decltype(NBBase::func(__VA_ARGS__));                     \
+  constexpr uint64_t nb_hash = nanobind::detail::str_hash(name);               \
+  nanobind::detail::ticket nb_ticket(nb_trampoline, name, nb_hash, true);      \
+  return cxx_python_rules_nb::override_result<nb_ret_type>(                    \
+      nb_trampoline.base().attr(nb_ticket.key)(__VA_ARGS__), name)
 
 //-----------------------------------------------------------------------
 /// Boost serialization of the trampoline TRAMP for BASE (NAME is BASE

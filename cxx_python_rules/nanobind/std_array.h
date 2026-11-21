@@ -2,7 +2,9 @@
 // std::array<T, N> of numbers <-> numpy: in,
 // anything numpy converts to a 1-D array of
 // length N (list, tuple, any dtype or strides; always a copy); out, a new
-// numpy array (a copy). Use this instead of nanobind/stl/array.h, which
+// numpy array (a copy), read only: a write to it would change nothing in
+// the object (ecr.position[0] = 5 is a ValueError, as with SWIG; set the
+// whole property instead). Use this instead of nanobind/stl/array.h, which
 // gives a python list (never include both).
 //
 // std::array<T, N> of anything else (e.g. geocal's AutoDerivative<double>,
@@ -117,7 +119,9 @@ template<class T, std::size_t N> struct type_caster<std::array<T, N>> {
                     [](void* p) noexcept { delete static_cast<StdArray*>(p); });
       T* data = d.release()->data();
       const std::array<size_t, 1> shape{N};
-      return ndarray<numpy, T>(data, 1, shape.data(), owner).cast().release();
+      return ndarray<numpy, const T>(data, 1, shape.data(), owner)
+          .cast()
+          .release();
     } catch(python_error& e) {
       e.restore();
     } catch(const std::exception& e) {

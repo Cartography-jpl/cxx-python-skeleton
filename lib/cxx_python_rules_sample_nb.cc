@@ -21,12 +21,16 @@ public:
 void init_cxx_python_rules_sample(nb::module_& m)
 {
   {
-    auto c = nb::bind_vector<std::vector<ValueSample>>(m, "Vector_ValueSample");
+    auto c = cxx_python_rules_nb::unhashable(
+        nb::bind_vector<std::vector<ValueSample>>(m, "Vector_ValueSample",
+                                                  nb::dynamic_attr(),
+                                                  nb::is_weak_referenceable()));
     cxx_python_rules_nb::pickle_vector(c);
   }
   {
     const auto doc = cxx_python_rules_nb::docs("Skeleton::ValueSample");
-    nb::class_<ValueSample> c(m, "ValueSample", doc());
+    nb::class_<ValueSample> c(m, "ValueSample", doc(), nb::dynamic_attr(),
+                              nb::is_weak_referenceable());
     c.def(nb::new_([](double V) { return std::make_shared<ValueSample>(V); }),
           "V"_a = 0);
     c.def_prop_ro("v", &ValueSample::v, doc("v"));
@@ -38,7 +42,9 @@ void init_cxx_python_rules_sample(nb::module_& m)
     using S = CxxPythonRulesSample;
     const auto doc =
         cxx_python_rules_nb::docs("Skeleton::CxxPythonRulesSample");
-    nb::class_<S, PyCxxPythonRulesSample> c(m, "CxxPythonRulesSample", doc());
+    nb::class_<S, PyCxxPythonRulesSample> c(m, "CxxPythonRulesSample", doc(),
+                                            nb::dynamic_attr(),
+                                            nb::is_weak_referenceable());
     c.def(nb::init<int, std::string>(), "Count"_a = 0, "Name"_a = "");
     c.def("optional_double",
           nb::overload_cast<>(&S::optional_double, nb::const_),

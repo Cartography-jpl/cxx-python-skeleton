@@ -70,9 +70,32 @@ def test_conversion_from_other_types():
     # Different dtype: converted (a copy)
     r = t.echo_double_2(np.array([[1, 2], [3, 4]], dtype=np.int64))
     assert r.dtype == np.float64
-    # float to int: numpy's asarray(..., int32) truncates (records what
-    # happens, not a requirement).
-    np.testing.assert_array_equal(t.echo_int_1(np.array([1.7, -2.7])), [1, -2])
+    # int to float, and between integer widths, are converted
+    np.testing.assert_array_equal(
+        t.echo_int_1(np.array([1, -2], dtype=np.int64)), [1, -2]
+    )
+    np.testing.assert_array_equal(t.echo_bool_1([1, 0]), [True, False])
+
+
+@pytest.mark.parametrize(
+    "arg",
+    [
+        np.array([1.7, -2.7]),
+        np.array([1.0, 2.0], dtype=np.float32),
+        np.array([1 + 1j, 2]),
+        [1.5, 2.0],
+    ],
+    ids=["float64", "float32", "complex", "list_of_floats"],
+)
+def test_no_float_to_integer(arg):
+    """A float or complex array (or a list of floats) isn't converted to an
+    integer or bool array: it would be truncated. For a function taking
+    only an integer array that is a TypeError."""
+    t = ArrayTypemapSample()
+    with pytest.raises(TypeError):
+        t.echo_int_1(arg)
+    with pytest.raises(TypeError):
+        t.echo_bool_1(arg)
 
 
 def test_wrong_rank_or_type():

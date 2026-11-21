@@ -10,7 +10,9 @@ using namespace Skeleton;
 void init_generic_object_map(nb::module_& m)
 {
   const auto doc = cxx_python_rules_nb::docs("Skeleton::GenericObjectMap");
-  nb::class_<GenericObjectMap> c(m, "GenericObjectMap", doc());
+  nb::class_<GenericObjectMap> c(m, "GenericObjectMap", doc(),
+                                 nb::dynamic_attr(),
+                                 nb::is_weak_referenceable());
   c.def(nb::new_([]() { return std::make_shared<GenericObjectMap>(); }));
   c.def("keys", &GenericObjectMap::keys, doc("keys"));
   c.def("set_generic", &GenericObjectMap::set_generic, "Key"_a, "V"_a.none(),

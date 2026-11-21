@@ -29,8 +29,9 @@ follows them:
   it isn't GenericObject and is the first non-virtual base in the C++
   header (a .i may leave out a Printable<T> the header lists first); the
   methods of the other bases are bound on the class directly. A class
-  without a nanobind base gets nb::dynamic_attr() (python may set its own
-  attributes, as with SWIG).
+  without a nanobind base gets nb::dynamic_attr() and
+  nb::is_weak_referenceable() (python may set its own attributes and take
+  weak references, as with SWIG).
 * constructors -> nb::new_ returning std::make_shared (so a python
   constructed object has a C++ control block, decision 6), or nb::init
   for a director class (nanobind constructs the trampoline for python
@@ -1788,7 +1789,11 @@ class Converter:
             # could with SWIG: a class without a nanobind base takes them
             # (derived classes inherit it).
             f'    nb::class_<{", ".join(targs)}> c(m, "{ci.pyname}", doc()'
-            + ("" if ci.nb_base else ", nb::dynamic_attr()")
+            + (
+                ""
+                if ci.nb_base
+                else ", nb::dynamic_attr(), nb::is_weak_referenceable()"
+            )
             + ");",
         ]
         unused = [b for b in ci.bases if b not in (ci.nb_base, "GenericObject")]

@@ -10,7 +10,8 @@ using namespace Skeleton;
 void init_iostream_sample(nb::module_& m)
 {
   const auto doc = cxx_python_rules_nb::docs("Skeleton::IostreamSample");
-  nb::class_<IostreamSample> c(m, "IostreamSample", doc());
+  nb::class_<IostreamSample> c(m, "IostreamSample", doc(), nb::dynamic_attr(),
+                               nb::is_weak_referenceable());
   c.def(nb::new_([](const std::string& To_write, int Word_to_read) {
           return std::make_shared<IostreamSample>(To_write, Word_to_read);
         }),

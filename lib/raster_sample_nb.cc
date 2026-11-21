@@ -55,7 +55,8 @@ void init_raster_sample(nb::module_& m)
   {
     // Abstract, no constructor.
     const auto doc = cxx_python_rules_nb::docs("Skeleton::RasterSample");
-    nb::class_<RasterSample> c(m, "RasterSample", doc());
+    nb::class_<RasterSample> c(m, "RasterSample", doc(), nb::dynamic_attr(),
+                               nb::is_weak_referenceable());
     c.def_prop_ro("number_line", &RasterSample::number_line);
     c.def_prop_ro("number_sample", &RasterSample::number_sample);
     c.def("read", &RasterSample::read, "Lstart"_a, "Sstart"_a, "Number_line"_a,
@@ -125,8 +126,10 @@ void init_raster_sample(nb::module_& m)
     const auto doc = cxx_python_rules_nb::docs("Skeleton::CalcRasterSample");
     nb::class_<CalcRasterSample, RasterSample, PyCalcRasterSample> c(
         m, "CalcRasterSample", doc());
-    // Abstract: only a python subclass can be constructed.
-    c.def(nb::init<int, int>(), "Number_line"_a, "Number_sample"_a);
+    // Abstract: only a python subclass can be constructed (nb::init would
+    // construct the trampoline for CalcRasterSample itself too).
+    cxx_python_rules_nb::abstract_init<int, int>(c, "Number_line"_a,
+                                                 "Number_sample"_a);
     // The protected scratch array, as a writable numpy view (geocal's
     // %python_attribute2_nonconst(data, data_ptr, ...)). A view of the
     // current array: get it again after each resize (each calc).

@@ -10,7 +10,9 @@ void init_file_reference_sample(nb::module_& m)
 {
   {
     const auto doc = cxx_python_rules_nb::docs("Skeleton::FileReferenceSample");
-    nb::class_<FileReferenceSample> c(m, "FileReferenceSample", doc());
+    nb::class_<FileReferenceSample> c(m, "FileReferenceSample", doc(),
+                                      nb::dynamic_attr(),
+                                      nb::is_weak_referenceable());
     c.def(nb::new_([](const std::string& Fname) {
             return std::make_shared<FileReferenceSample>(Fname);
           }),

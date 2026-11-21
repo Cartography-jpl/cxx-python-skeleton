@@ -29,21 +29,27 @@ void init_virtual_diamond_example(nb::module_& m)
 {
   {
     const auto doc = cxx_python_rules_nb::docs("Skeleton::NestedLike");
-    nb::class_<NestedLike> c(m, "NestedLike", doc());
+    nb::class_<NestedLike> c(m, "NestedLike", doc(), nb::dynamic_attr(),
+                             nb::is_weak_referenceable());
     c.def("nested_name", &NestedLike::nested_name, doc("nested_name"));
     c.def("parameter_sum", &NestedLike::parameter_sum, doc("parameter_sum"));
     bind_parameter(c, doc("parameter"));
+    // The C++ bases that aren't the nanobind base, for the stub
+    // (stub_postprocess.py) and for python code adding methods to them.
+    cxx_python_rules_nb::cxx_bases(c, {"WithParameterLike"});
     cxx_python_rules_nb::register_type<NestedLike>();
   }
   {
     const auto doc = cxx_python_rules_nb::docs("Skeleton::RootLike");
-    nb::class_<RootLike> c(m, "RootLike", doc());
+    nb::class_<RootLike> c(m, "RootLike", doc(), nb::dynamic_attr(),
+                           nb::is_weak_referenceable());
     c.def("root_name", &RootLike::root_name, doc("root_name"));
     cxx_python_rules_nb::register_type<RootLike>();
   }
   {
     const auto doc = cxx_python_rules_nb::docs("Skeleton::Diamond");
-    nb::class_<Diamond> c(m, "Diamond", doc());
+    nb::class_<Diamond> c(m, "Diamond", doc(), nb::dynamic_attr(),
+                          nb::is_weak_referenceable());
     c.def(nb::new_([](const std::string& Name, double P0, double P1) {
             return std::make_shared<Diamond>(Name, P0, P1);
           }),
@@ -55,12 +61,17 @@ void init_virtual_diamond_example(nb::module_& m)
     bind_parameter(c, doc("parameter"));
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::pickle_serialization(c);
+    // The C++ bases that aren't the nanobind base, for the stub
+    // (stub_postprocess.py) and for python code adding methods to them.
+    cxx_python_rules_nb::cxx_bases(c, {"RootLike", "NestedLike"});
     cxx_python_rules_nb::register_type<Diamond>();
   }
   {
     const auto doc =
         cxx_python_rules_nb::docs("Skeleton::VirtualDiamondExample");
-    nb::class_<VirtualDiamondExample> c(m, "VirtualDiamondExample", doc());
+    nb::class_<VirtualDiamondExample> c(m, "VirtualDiamondExample", doc(),
+                                        nb::dynamic_attr(),
+                                        nb::is_weak_referenceable());
     c.def(nb::new_([](const std::shared_ptr<Diamond>& D) {
             return std::make_shared<VirtualDiamondExample>(D);
           }),

@@ -12,7 +12,15 @@
 //    C++ writes are seen by python.
 //  * anything else (a list, another dtype, negative strides) is converted
 //    with numpy.asarray (a copy), but only in nanobind's second
-//    (converting) pass of overload resolution.
+//    (converting) pass of overload resolution. The conversion isn't
+//    otherwise checked (integer widths, integer to float, strings to
+//    numbers), as with SWIG, except that a floating point or complex
+//    array (or a list of floats) doesn't convert to an integer or bool
+//    array: it would be truncated silently. So for a function overloaded
+//    on Array<int, N> and Array<double, N>, a float32 array or a list of
+//    floats picks the double one whatever the order they were bound in,
+//    and a function that only takes an integer array raises TypeError.
+//    (Overload order still decides between overloads that both convert.)
 //  * the wrong rank, or something numpy can't convert, doesn't match
 //    (TypeError if no overload does).
 // A non-const reference parameter (blitz::Array<T, N>&), which C++ may
@@ -24,7 +32,14 @@
 // To python (return value):
 //  * a numpy view of the C++ memory, which keeps the blitz data alive.
 //    Read only, except for a non-const reference return (T&), which is
-//    writable (python writes are seen by C++).
+//    writable (python writes are seen by C++). The blitz reference count
+//    only covers memory blitz allocated (or memory to_blitz gave an owner).
+//    A member array can wrap memory the object frees itself
+//    (blitz::neverDeleteData, e.g. FFTW buffers or a memory map), which a
+//    view outliving the object would read after it is freed; so for a
+//    method returning such an array, and only then, the view also keeps the
+//    object (self) alive. An array with its own memory (a copy, e.g. a
+//    raster read) doesn't, so dropping the object still closes its file.
 #include <nanobind/nanobind.h>
 #include <nanobind/ndarray.h>
 #include "blitz_mdspan.h"
@@ -137,18 +152,47 @@ bool view_of(nb::handle src, blitz::Array<T, N>& res)
   return true;
 }
 
+// What the capsule owning a returned numpy view holds: a blitz array
+// sharing the memory (blitz reference counts it), and the object the
+// array came from, if any (see "To python" above).
+// The parent is a plain PyObject* rather than an nb::object, whose hidden
+// visibility a member would give this struct (-Wattributes). Made and
+// deleted with the GIL held.
+template<class T, int N> struct NumpyViewOwner {
+  NumpyViewOwner(const blitz::Array<T, N>& A, nb::handle Parent)
+    : a(A), parent(Parent.ptr())
+  {
+    Py_XINCREF(parent);
+  }
+  NumpyViewOwner(const NumpyViewOwner&) = delete;
+  NumpyViewOwner& operator=(const NumpyViewOwner&) = delete;
+  ~NumpyViewOwner() { Py_XDECREF(parent); }
+  blitz::Array<T, N> a;
+  PyObject* parent;
+};
+
 template<class T, int N>
-nb::handle to_numpy(const blitz::Array<T, N>& A, bool Writable)
+nb::handle to_numpy(const blitz::Array<T, N>& A, bool Writable,
+                    nb::handle Parent = nb::handle())
 {
-  // The capsule holds a blitz array sharing A's memory (blitz reference
-  // counts it), so the numpy array keeps the data alive.
+  // Keep Parent alive only if blitz doesn't reference count the memory
+  // (an array made with neverDeleteData has no memory block): see "To
+  // python" above. For an element type BlockMember doesn't cover, always
+  // keep it.
+  if constexpr(CXX_PYTHON_RULES_NAMESPACE::detail::blitz_owner_supported<T>) {
+    const blitz::MemoryBlockReference<T>& r = A;
+    auto block = CXX_PYTHON_RULES_NAMESPACE::detail::BlockMember<T>::ptr;
+    if(A.size() == 0 || (block && r.*block != nullptr))
+      Parent = nb::handle();
+  }
   // Owned by the unique_ptr until the capsule has it, so nothing leaks
-  // if making the capsule throws.
-  auto keep = std::make_unique<blitz::Array<T, N>>(A);
+  // if making the capsule throws. The capsule destructor runs with the
+  // GIL held, so it can drop the reference to Parent.
+  auto keep = std::make_unique<NumpyViewOwner<T, N>>(A, Parent);
   nb::capsule owner(keep.get(), [](void* p) noexcept {
-    delete static_cast<blitz::Array<T, N>*>(p);
+    delete static_cast<NumpyViewOwner<T, N>*>(p);
   });
-  blitz::Array<T, N>* kept = keep.release();
+  blitz::Array<T, N>* kept = &keep.release()->a;
   constexpr auto rank = static_cast<std::size_t>(N);
   std::array<size_t, rank> shape{};
   std::array<int64_t, rank> stride{};
@@ -370,8 +414,16 @@ template<class T, int N> struct type_caster<blitz::Array<T, N>> {
         return true;
       if(!(flags & static_cast<uint32_t>(cast_flags::convert)))
         return false;
+      object s = borrow(src);
+      if constexpr(std::is_integral_v<T>) {
+        // No float or complex to integer (or bool): that truncates
+        s = b::numpy().attr("asarray")(src);
+        const str kind(s.attr("dtype").attr("kind"));
+        if(kind.equal(str("f")) || kind.equal(str("c")))
+          return false;
+      }
       object a = b::numpy().attr("array")(
-          src, arg("dtype") = b::numpy_dtype_name<T>(), arg("copy") = true);
+          s, arg("dtype") = b::numpy_dtype_name<T>(), arg("copy") = true);
       return b::view_of<T, N, false>(a, value);
     } catch(...) {
       PyErr_Clear();
@@ -379,17 +431,17 @@ template<class T, int N> struct type_caster<blitz::Array<T, N>> {
     }
   }
 
-  static handle from_cpp(Value& v, rv_policy, cleanup_list*) noexcept
+  static handle from_cpp(Value& v, rv_policy, cleanup_list* list) noexcept
   {
-    return convert(v, true);
+    return convert(v, true, list);
   }
-  static handle from_cpp(const Value& v, rv_policy, cleanup_list*) noexcept
+  static handle from_cpp(const Value& v, rv_policy, cleanup_list* list) noexcept
   {
-    return convert(v, false);
+    return convert(v, false, list);
   }
-  static handle from_cpp(Value&& v, rv_policy, cleanup_list*) noexcept
+  static handle from_cpp(Value&& v, rv_policy, cleanup_list* list) noexcept
   {
-    return convert(v, false);
+    return convert(v, false, list);
   }
 private:
   // True if value is a view of the python array itself, which is
@@ -404,10 +456,14 @@ private:
                        "the changes)");
     return value;
   }
-  static handle convert(const Value& v, bool Writable) noexcept
+  // list->self() is the method's self (null for a function without
+  // arguments, and no list at all in some calls, e.g. nb::cast).
+  static handle convert(const Value& v, bool Writable,
+                        cleanup_list* list) noexcept
   {
     try {
-      return CXX_PYTHON_RULES_NAMESPACE::nbblitz::to_numpy<T, N>(v, Writable);
+      return CXX_PYTHON_RULES_NAMESPACE::nbblitz::to_numpy<T, N>(
+          v, Writable, list ? handle(list->self()) : handle());
     } catch(python_error& e) {
       e.restore();
     } catch(const std::exception& e) {

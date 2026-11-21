@@ -92,6 +92,8 @@ def test_std_array_return():
         assert isinstance(v, np.ndarray)
         assert v.dtype == np.float64
         assert v.tolist() == [0.5, -1.25, 3e8]
-    v = a.position()
-    v[0] = 99
+    # Read only: a write would change nothing in the object.
+    for v in (a.position(), a.position_ref(), a.position_):
+        with pytest.raises(ValueError):
+            v[0] = 99
     assert a.position_[0] == 0.5

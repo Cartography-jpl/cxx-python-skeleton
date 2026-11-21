@@ -8,3 +8,12 @@
 # ASAN_OPTIONS=fast_unwind_on_malloc=0 for the full stack, which make check
 # sets.
 leak:directory_restored
+
+# The same Boost path, two more tests: read_errors_name_the_file reads a
+# truncated archive, and load_throws an archive whose object's load throws
+# (geocal Phase 10 finding 19). Not fixable in serialize_function.cc:
+# Boost's delete_created_pointers would also free the objects the shared_ptr
+# helper already owns. Boost's development branch frees these itself
+# (implementation_plan.md §0, 2026-11-20 item 4).
+leak:read_errors_name_the_file
+leak:load_throws

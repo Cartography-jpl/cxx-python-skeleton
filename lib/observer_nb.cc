@@ -32,7 +32,8 @@ void init_observer(nb::module_& m)
   const auto doc =
       cxx_python_rules_nb::docs("Skeleton::CacheInvalidatedObserver");
   nb::class_<CacheInvalidatedObserver, PyCacheInvalidatedObserver> c(
-      m, "CacheInvalidatedObserver", doc());
+      m, "CacheInvalidatedObserver", doc(), nb::dynamic_attr(),
+      nb::is_weak_referenceable());
   c.def(nb::init<>());
   // The virtual functions call the C++ base implementation directly when
   // self is a python subclass (the trampoline): a python override that
