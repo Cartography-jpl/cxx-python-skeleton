@@ -38,7 +38,7 @@ format constructor gave `2.5` (now classic, like `std::format`); two tests match
 planted bug, run on the skeleton (`bug_hunt_findings_2026-11-21.md`: seven findings fixed with tests). All of
 §0's 2026-11-20 items are done.
 
-**Open (2026-11-20, from geocal; written by geocal's Phase 10 session at the maintainer's request, nothing
+**Done 2026-11-21, see the progress paragraph above (opened 2026-11-20, from geocal; written by geocal's Phase 10 session at the maintainer's request, nothing
 built):** four additions from geocal's work since 2026-11-16 (its Phase 6, review pass 2 and its re-review,
 and Phase 10, the bug-finding phase: `../geocal-repo/claude_notes/bug_finding_plan.md`,
 `bug_hunt_findings.md`). framework's changes of the same days (the RT interface generator, the pip package)
