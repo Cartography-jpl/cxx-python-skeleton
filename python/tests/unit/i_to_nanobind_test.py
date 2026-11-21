@@ -1233,3 +1233,51 @@ public:
     a = squash(out["a_nb.cc"])
     assert "double out0{};" in a
     assert "self.f(X, &out0)" in a
+
+
+def test_name_bound_twice(tmp_path):
+    # geocal Phase 10 finding 21: a %python_attribute and a method of the
+    # same name. nanobind keeps only the later one, so it is reported.
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class MaterialDetect : public GenericObject {
+public:
+  MaterialDetect();
+  %python_attribute(material_raster_image, std::shared_ptr<RasterImage>)
+  std::shared_ptr<RasterImage> material_raster_image(int Class_id) const;
+  int band(int i) const;
+  int band(int i, int j) const;
+};
+}
+"""
+        },
+    )
+    a = squash(out["a_nb.cc"])
+    h = hand(out["a_nb.cc"])
+    assert len(h) == 1, h
+    assert '"material_raster_image" is bound as method and property' in h[0]
+    # Overloads are fine
+    assert "band" not in h[0]
+    assert len(re.findall(r'c\.def\(\s*"band"', a)) == 2
+
+
+def test_names_bound_twice_rule():
+    lines = [
+        '    c.def("f", &C::f);',
+        '    c.def("f", &C::g);',
+        '    c.def_prop_ro("p", &C::p);',
+        '    c.def_prop_rw("p", &C::p, &C::set_p);',
+        '    c.def("s", &C::s);',
+        '    c.def_static("s", &C::t);',
+        '    c.def_rw("x", &C::x);',
+        "    c.def(",
+        '        "x", &C::x2);',
+    ]
+    assert dict(i2nb.names_bound_twice(lines)) == {
+        "p": "a property twice",
+        "s": "method and static method",
+        "x": "property and method",
+    }

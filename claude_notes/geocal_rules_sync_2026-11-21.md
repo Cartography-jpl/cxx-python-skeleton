@@ -64,7 +64,11 @@ Each with its test here. In order of importance:
    format` (the skeleton's rule), so the diff is larger than the change. Test:
    `stub_postprocess_test.py` (the stub made again from the module: C++ bases, a python added member,
    vectors as sequences, a `_v_` property).
-5. **A comment:** `cxx_bases` in `cxx_python_rules_nb.h` named `stub_cxx_bases.py`; it is
+5. **`check_binding_names.py`** (new, `nanobind/`) and `names_bound_twice` in `i_to_nanobind.py` (a
+   `HAND CONVERT` mark), with `nanobind.am`'s `EXTRA_DIST` and a README rule. Tests:
+   `check_binding_names_test.py`, `i_to_nanobind_test.py::test_name_bound_twice`. geocal can run it from its
+   CI script over `lib/**/*_nb.cc`; today it reports the two below.
+6. **A comment:** `cxx_bases` in `cxx_python_rules_nb.h` named `stub_cxx_bases.py`; it is
    `stub_postprocess.py`.
 
 Outside `cxx_python_rules/`, for geocal to check against its own files:

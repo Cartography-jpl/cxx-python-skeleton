@@ -87,6 +87,7 @@ MOSTLYCLEANFILES += nb_pyi/_bindings.pyi
 endif
 
 EXTRA_DIST+= @cxxpythonrules@/nanobind/i_to_nanobind.py
+EXTRA_DIST+= @cxxpythonrules@/nanobind/check_binding_names.py
 EXTRA_DIST+= @cxxpythonrules@/nanobind/stub_postprocess.py
 EXTRA_DIST+= @cxxpythonrules@/nanobind/doxy2nanobind.py
 EXTRA_DIST+= @cxxpythonrules@/nanobind/doxygen_nanobind.cfg

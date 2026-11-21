@@ -8,7 +8,9 @@
 # "make lint" (make lint reads the compile commands of a gcc build, so put
 # a gcc build first); "script/samples.py --check" (the .sample files
 # match their live files); and "script/check_engine_names.py" (class code
-# doesn't name Boost.Serialization). Prints a summary table, and exits non-zero if anything
+# doesn't name Boost.Serialization); and
+# "cxx_python_rules/nanobind/check_binding_names.py" (no name bound twice
+# in one class of the bindings). Prints a summary table, and exits non-zero if anything
 # failed. Logs are in each DIR, check_all_<step>.log. The warning check
 # only sees what is compiled in this run: for a full check, start from a
 # clean build ("make clean" first).
@@ -29,7 +31,7 @@ if [ "${1:-}" = "-j" ]; then
   shift 2
 fi
 if [ $# -eq 0 ]; then
-  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
   exit 2
 fi
 
@@ -112,6 +114,19 @@ else
   status=1
 fi
 summary+=("$(printf '%-40s %-14s %s' "(source)" engine_names "$result")")
+
+# No name bound twice in one class (a later binding replaces the earlier
+# one without an error).
+log="$dir/check_all_binding_names.log"
+if python3 "$srcdir/cxx_python_rules/nanobind/check_binding_names.py" \
+  "$srcdir"/lib/*_nb.cc "$srcdir"/lib/*_nb.h \
+  "$srcdir"/cxx_python_rules/nanobind/*.cc > "$log" 2>&1; then
+  result=ok
+else
+  result="FAILED (see $log)"
+  status=1
+fi
+summary+=("$(printf '%-40s %-14s %s' "(source)" binding_names "$result")")
 
 echo
 printf '%-40s %-14s %s\n' "build directory" "step" "result"

@@ -22,7 +22,10 @@ Related documents:
 review as a block):** item 1 done (the sync both ways and `director_load`, with its second half, the
 unclaimed entries); item 4's second check done as far as it can be (the leak is Boost's, test
 `serialize_function/load_throws`, accepted in `script/lsan.supp`). What geocal takes back, and the reasons:
-`geocal_rules_sync_2026-11-21.md`. Items 2 (P11), 3 (locale) and 4's first check (a name bound twice) next.
+`geocal_rules_sync_2026-11-21.md`. Item 4's first check done: `i_to_nanobind.py` marks a name bound twice
+`HAND CONVERT`, and `cxx_python_rules/nanobind/check_binding_names.py` (in `script/check_all.sh`, and a test
+over `lib/*_nb.cc`) checks hand-written bindings; over geocal's bindings it finds finding 21 and a second
+case, `Camera.number_band` (in the sync note). Items 2 (P11) and 3 (locale) next.
 
 **Open (2026-11-20, from geocal; written by geocal's Phase 10 session at the maintainer's request, nothing
 built):** four additions from geocal's work since 2026-11-16 (its Phase 6, review pass 2 and its re-review,

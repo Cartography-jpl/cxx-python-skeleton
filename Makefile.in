@@ -983,6 +983,7 @@ EXTRA_DIST = README.md bootstrap config/m4_local/README config/m4 \
 	@srclib@/observer_nb.h @srclib@/unit_test_support.h \
 	@srclib@/global_fixture.h \
 	@cxxpythonrules@/nanobind/i_to_nanobind.py \
+	@cxxpythonrules@/nanobind/check_binding_names.py \
 	@cxxpythonrules@/nanobind/stub_postprocess.py \
 	@cxxpythonrules@/nanobind/doxy2nanobind.py \
 	@cxxpythonrules@/nanobind/doxygen_nanobind.cfg \

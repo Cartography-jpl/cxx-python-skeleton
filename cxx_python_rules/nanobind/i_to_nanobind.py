@@ -608,6 +608,29 @@ def statements(body: str):
 # ---------------------------------------------------------------------------
 
 
+def names_bound_twice(lines: list[str]) -> list[tuple[str, str]]:
+    """The names the binding lines of one class (c.def..., the class
+    variable is c) bind as two kinds: as a property (or data member) and
+    anything else, as a property twice, or as a method and a static method.
+    Several .def of one name are overloads, which is fine. The same rule as
+    check_binding_names.py, for hand-written bindings."""
+    kinds: dict[str, list[str]] = {}
+    for m in re.finditer(r'\bc\.(def\w*)\(\s*"(\w+)"', "\n".join(lines)):
+        method, name = m.groups()
+        if method.startswith(("def_prop", "def_ro", "def_rw")):
+            k = "property"
+        elif method == "def_static":
+            k = "static method"
+        else:
+            k = "method"
+        kinds.setdefault(name, []).append(k)
+    return [
+        (n, " and ".join(dict.fromkeys(k)) if len(set(k)) > 1 else "a property twice")
+        for n, k in kinds.items()
+        if len(set(k)) > 1 or k.count("property") > 1
+    ]
+
+
 class Converter:
     def __init__(
         self,
@@ -1913,6 +1936,16 @@ class Converter:
                     continue
                 bound.add(n)
                 body.append(self.method_def(ci.cpp, f, pyname=n, tramp=tramp))
+        # A name bound twice: the later binding replaces the earlier in
+        # python (nanobind sets an attribute), without an error. SWIG files
+        # have this (a %python_attribute and a method of the same name,
+        # geocal Phase 10 finding 21), and SWIG kept only one of them too.
+        for n, kinds in names_bound_twice(body):
+            ci.hand.append(
+                f'"{n}" is bound as {kinds}: the later binding replaces the '
+                "earlier in python, so only one can be used. Rename one "
+                "(%rename) or drop it"
+            )
         if has_print or any(
             f.name == "print_to_string" for f in self.all_methods(ci)[0]
         ):

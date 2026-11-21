@@ -93,6 +93,11 @@ void init_foo(nb::module_& m)
   apply). So is every `nb::bind_vector` (a list is unhashable).
 * **The library's exception class** calls `cxx_python_rules_nb::exception_pickle(c)`, so a
   library error raised in a `multiprocessing` worker reaches the parent.
+* **One name, one kind of binding, in a class.** A later `.def`/`.def_prop_*`/`.def_static` of a
+  name replaces the earlier one without an error (nanobind sets an attribute), so a method and a
+  property of the same name leave only the property. Overloads (several `.def` of one name) are
+  fine. `check_binding_names.py` finds the others (`script/check_all.sh` runs it), and
+  `i_to_nanobind.py` marks them `HAND CONVERT`.
 * Never declare a virtual base as a nanobind base (`nb::class_<Derived, VirtualBase>`): nanobind
   uses a static offset, which is wrong for a virtual base and crashes. Bind the first
   non-virtual base only; bind the other bases' methods on the class (the converter does).
