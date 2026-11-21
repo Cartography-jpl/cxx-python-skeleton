@@ -1,7 +1,7 @@
 # `Exception::operator<<` and gcc's `-fsanitize=vptr` (2026-11-13)
 
-Found in geocal on 2026-11-13; written here so the skeleton does the same. **Not done in the skeleton
-yet** (the maintainer asked for this note only, no code change yet).
+Found in geocal on 2026-11-13; written here so the skeleton does the same. **Done in the skeleton
+2026-11-21** (`lib/skeleton_exception.h`, test `skeleton_exception/long_chain`).
 
 ## The problem
 

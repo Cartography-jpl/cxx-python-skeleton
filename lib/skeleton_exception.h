@@ -128,10 +128,11 @@ public:
   //-----------------------------------------------------------------------
   /// Write to exception what() string. Stream manipulators carry over
   /// to later values, as for a stream (e.g. e << std::setprecision(8)
-  /// << x << y formats both x and y with 8 digits).
+  /// << x << y formats both x and y with 8 digits). Normally used
+  /// through operator<< (see below), e << x is the same as e.append(x).
   //-----------------------------------------------------------------------
 
-  template<class T> Exception& operator<<(const T& V)
+  template<class T> Exception& append(const T& V)
   {
     Data& d = own();
     std::ostringstream os;
@@ -224,6 +225,28 @@ private:
   void capture();
   std::shared_ptr<Data> d_;
 };
+
+//-----------------------------------------------------------------------
+/// Write to an exception's what() string, like a stream: e << "Line "
+/// << ln << " out of range". This works for the derived exception
+/// classes too.
+///
+/// This is a free function rather than a member on purpose. gcc's
+/// -fsanitize=vptr (part of -fsanitize=undefined, so
+/// --enable-sanitizers) checks the object of every member function
+/// call on a polymorphic class. In a chain e << a << b << ..., that
+/// object is the whole chain to its left, and gcc 15 instruments it so
+/// the compile time doubles with each <<. A 22 << chain in a geocal file
+/// including blitz took more than 11 hours to compile (17 << took 8 s,
+/// 20 took 25 s, 23 more than 4 minutes). The other checks, and the
+/// non-member operator<<, compile it in seconds. See
+/// claude_notes/exception_operator_vptr_note.md.
+//-----------------------------------------------------------------------
+
+template<class T> inline Exception& operator<<(Exception& E, const T& V)
+{
+  return E.append(V);
+}
 
 /****************************************************************/ /**
   An Exception for an argument of the wrong type. The python bindings

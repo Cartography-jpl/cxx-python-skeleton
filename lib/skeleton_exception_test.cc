@@ -221,4 +221,36 @@ BOOST_AUTO_TEST_CASE(copy_shares_message)
   BOOST_CHECK_EQUAL(std::string(e2.what()), "first second"); // NOLINT
 }
 
+BOOST_AUTO_TEST_CASE(long_chain)
+{
+  // operator<< is a free function so long chains compile quickly with
+  // gcc's -fsanitize=vptr (see skeleton_exception.h). A 22 << chain, the
+  // length that took geocal's sanitizer build hours with the member
+  // operator<<.
+  int lstart = 1, sstart = 2, nline = 3, nsamp = 4, nl = 5, ns = 6;
+  Exception e;
+  e << "Data out of range\n"
+    << "  Lstart: " << lstart << "\n"
+    << "  Sstart: " << sstart << "\n"
+    << "  Nline:  " << nline << "\n"
+    << "  Nsamp:  " << nsamp << "\n"
+    << "  Raster number line: " << nl << "\n"
+    << "  Raster number sample: " << ns << "\n"
+    << "  End\n";
+  BOOST_CHECK_EQUAL(std::string(e.what()),
+                    "Data out of range\n  Lstart: 1\n  Sstart: 2\n"
+                    "  Nline:  3\n  Nsamp:  4\n  Raster number line: 5\n"
+                    "  Raster number sample: 6\n  End\n");
+  // append is the same as <<
+  Exception e2;
+  e2.append("a").append(1);
+  e2 << 2.5;
+  BOOST_CHECK_EQUAL(std::string(e2.what()), "a12.5");
+  // << on a derived class, which then is still thrown as that class.
+  TypeError te("none");
+  te << " here " << 3;
+  BOOST_CHECK_EQUAL(std::string(te.what()), "none here 3");
+  BOOST_CHECK_THROW(throw te, TypeError);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

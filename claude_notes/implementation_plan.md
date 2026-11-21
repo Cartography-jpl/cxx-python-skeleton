@@ -78,10 +78,9 @@ drops the owner (findings 1 and 2). `nb::keep_alive` is not the fix (with `nb::n
 `std::shared_ptr<const GenericObject> owner = x.weak_from_this().lock()`. The skeleton has no sample that
 holds a reference; if one is added, P11's probe run with the owner dropped is its test.
 
-**Open (2026-11-13, from geocal):** make `Exception`'s `operator<<` in `lib/skeleton_exception.h` a free
-function calling a member `append`, as geocal's `geocal_exception.h` now does. With gcc's
-`-fsanitize=vptr`, long `e << ...` chains on the member operator take hours to compile. The maintainer
-wants it done here too (small change, no reason not to); not done yet. Details:
+**Done (2026-11-21, from geocal 2026-11-13):** `Exception`'s `operator<<` in `lib/skeleton_exception.h` is a
+free function calling the member `append`, as in geocal's `geocal_exception.h` (gcc's `-fsanitize=vptr` takes hours
+on long `e << ...` chains through the member operator). Test `skeleton_exception/long_chain`. Details:
 `exception_operator_vptr_note.md`.
 
 **Done (2026-11-16, for geocal's Phase 6; geocal plan, Phase 6 "Before starting" 3, committed here, not
