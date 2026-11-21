@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <fstream>
 #include <ios>
+#include <locale>
 #include <memory>
 #include <new>
 #include <spanstream>
@@ -325,6 +326,11 @@ void write(std::ostream& Os, const std::shared_ptr<GenericObject>& Obj)
   // in this one doesn't disturb them (weak_ptr_serialize_support.h).
   PtrSerializeScope scope;
   mark_pointer(Obj);
+  // The classic locale: Boost's XML archive writes numbers with the
+  // stream's locale, which is the global one, so a program that set a
+  // locale with a decimal comma wrote 1,5 (and the reader then failed or
+  // read another number). Archives are the same in every locale.
+  Os.imbue(std::locale::classic());
   OArchive oa(Os);
   oa << make_nvp(top_name, Obj);
 }
@@ -354,6 +360,8 @@ template<class IArchive> std::shared_ptr<GenericObject> read(std::istream& Is)
   // Drops a python subclass object a failed read left unclaimed
   // (director_hook.h).
   DirectorReadScope director_scope;
+  // The classic locale, as for writing (write above).
+  Is.imbue(std::locale::classic());
   IArchive ia(Is);
   std::shared_ptr<GenericObject> obj;
   ia >> make_nvp(top_name, obj);

@@ -25,7 +25,16 @@ unclaimed entries); item 4's second check done as far as it can be (the leak is 
 `geocal_rules_sync_2026-11-21.md`. Item 4's first check done: `i_to_nanobind.py` marks a name bound twice
 `HAND CONVERT`, and `cxx_python_rules/nanobind/check_binding_names.py` (in `script/check_all.sh`, and a test
 over `lib/*_nb.cc`) checks hand-written bindings; over geocal's bindings it finds finding 21 and a second
-case, `Camera.number_band` (in the sync note). Items 2 (P11) and 3 (locale) next.
+case, `Camera.number_band` (in the sync note). Item 3 done: `script/ci_local.sh` configuration `locale`
+(de_DE.UTF-8 built with `localedef` into the build directory; the C++ tests set it from
+`SKELETON_TEST_LOCALE` in `lib/test_all.cc`, both `setlocale` and `std::locale::global`; each python process
+from a `sitecustomize`). It found one real bug: **XML archives were written and read in the stream's
+locale**, so a C++ program that set a decimal comma locale wrote `1,5` and couldn't read the golden archives
+(`serialize_function.cc` now sets the classic locale on the stream; code that makes a Boost archive itself
+must do the same, as `golden_archive_test.cc` and the generator now do). Python hosts weren't affected
+(python's `setlocale` leaves the C++ global locale alone). Also: `Exception << 2.5` gave `2,5` while the
+format constructor gave `2.5` (now classic, like `std::format`); two tests matched the English text of
+`ENOSPC` (now the system's own text). Item 2 (P11, the bug-finding kit) next.
 
 **Open (2026-11-20, from geocal; written by geocal's Phase 10 session at the maintainer's request, nothing
 built):** four additions from geocal's work since 2026-11-16 (its Phase 6, review pass 2 and its re-review,

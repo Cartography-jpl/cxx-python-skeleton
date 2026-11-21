@@ -4,6 +4,7 @@
 #include <concepts>
 #include <format>
 #include <ios>
+#include <locale>
 #include <memory>
 #include <source_location>
 #include <sstream>
@@ -136,6 +137,9 @@ public:
   {
     Data& d = own();
     std::ostringstream os;
+    // The classic locale, as std::format (the constructor) uses: the
+    // message is the same in every locale (2.5, not 2,5).
+    os.imbue(std::locale::classic());
     os.flags(d.flags);
     os.precision(d.precision);
     os.width(d.width);

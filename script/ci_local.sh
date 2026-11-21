@@ -47,7 +47,7 @@ CI_HOME=${CI_HOME:-$HOME/ci-runs/$REPO_NAME}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 
 # Configurations in the order they are listed and started.
-ALL_CONFIGS="default style generated no-python no-serialization no-stdtrace minimums newest asan clang cmake"
+ALL_CONFIGS="default style generated no-python no-serialization no-stdtrace minimums newest asan clang cmake locale"
 OPTIONAL_CONFIGS="distcheck"
 CANARY_CONFIGS="newest"
 
@@ -76,6 +76,7 @@ config_doc() {
     asan) echo "--enable-sanitizers: build, check, golden-check" ;;
     clang) echo "clang 22 with conda gcc's libstdc++: build, check, golden-check" ;;
     cmake) echo "the CMake reference build and ctest" ;;
+    locale) echo "every test process in de_DE.UTF-8 (decimal comma): build, check, golden-check" ;;
     distcheck) echo "make distcheck (slow)" ;;
   esac
 }
@@ -104,6 +105,7 @@ make lint
 ruff format --check \$SRC/python
 python \$SRC/script/samples.py --check
 python \$SRC/script/check_engine_names.py
+python \$SRC/cxx_python_rules/nanobind/check_binding_names.py \$SRC/lib/*_nb.cc \$SRC/lib/*_nb.h \$SRC/cxx_python_rules/nanobind/*.cc
 EOF
       ;;
     generated)
@@ -178,6 +180,25 @@ EOF
 cmake -S $SRC -B . -G Ninja -DCMAKE_PREFIX_PATH=$CONDA_PREFIX
 cmake --build . -j $JOBS
 ctest --output-on-failure
+EOF
+      ;;
+    locale)
+      # A locale with a decimal comma in every test process, as a program
+      # using the library might set it: the C++ tests set it from
+      # SKELETON_TEST_LOCALE (lib/test_all.cc: setlocale and the C++
+      # global locale), each python process from a sitecustomize
+      # (setlocale; python leaves the C++ global locale alone). The locale
+      # is built here, since machines often don't have it.
+      cat <<'EOF'
+$SRC/configure --prefix=$PWD/inst --enable-debug --enable-werror
+mkdir -p locale/site
+localedef -i de_DE -f UTF-8 locale/de_DE.UTF-8 || test -d locale/de_DE.UTF-8
+printf 'import locale\nlocale.setlocale(locale.LC_ALL, "de_DE.UTF-8")\n' > locale/site/sitecustomize.py
+export LOCPATH=$PWD/locale SKELETON_TEST_LOCALE=de_DE.UTF-8
+export PYTHONPATH=$PWD/locale/site${PYTHONPATH:+:$PYTHONPATH}
+make -j$JOBS
+make -j$JOBS check
+make golden-check
 EOF
       ;;
     distcheck)

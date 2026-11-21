@@ -8,11 +8,13 @@
 #include "file_reference_sample.h"
 #include <sys/resource.h>
 #include <array>
+#include <cerrno>
 #include <csignal>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string_view>
+#include <system_error>
 #include <thread>
 #include <tuple>
 #include <vector>
@@ -72,14 +74,16 @@ void check_full_disk_throws(const TempDir& D, const std::string& F,
                             const std::shared_ptr<GenericObject>& Obj)
 {
   const bool xml = F.contains(".xml");
-  BOOST_CHECK_EXCEPTION(xml ? serialize_write(D.file(F), Obj)
-                            : serialize_write_binary(D.file(F), Obj),
-                        std::runtime_error, [&](const std::runtime_error& e) {
-                          const std::string w = e.what();
-                          return w.contains("Trouble writing file") &&
-                                 w.contains(F) &&
-                                 w.contains("No space left on device");
-                        });
+  BOOST_CHECK_EXCEPTION(
+      xml ? serialize_write(D.file(F), Obj)
+          : serialize_write_binary(D.file(F), Obj),
+      std::runtime_error, [&](const std::runtime_error& e) {
+        const std::string w = e.what();
+        return w.contains("Trouble writing file") && w.contains(F) &&
+               // The system's text, in the process
+               // locale ("No space left on device")
+               w.contains(std::generic_category().message(ENOSPC));
+      });
 }
 
 bool is_gzip(const std::string& F)

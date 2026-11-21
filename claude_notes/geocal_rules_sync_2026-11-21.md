@@ -83,6 +83,19 @@ Outside `cxx_python_rules/`, for geocal to check against its own files:
   `script/lsan.supp` (`read_errors_name_the_file`, `load_throws`; the C++ test
   `serialize_function/load_throws` is finding 19's case with `FileReferenceSample`).
 
+## The decimal comma locale configuration (item 3), for geocal
+
+The same bug is in geocal's `serialize_function.cc` (identical there apart from `DirChange`): Boost's XML
+archive formats and parses numbers with the stream's locale, which is the C++ global locale. A C++ program
+that calls `std::locale::global` with a decimal comma locale writes archives with `1,5` and can't read
+archives written elsewhere (all the skeleton's XML golden archives failed with "input stream error"). Python
+programs aren't affected (python's `setlocale` changes only the C locale). The fix, in `write<OArchive>` and
+`read<IArchive>`: `Os.imbue(std::locale::classic())` / `Is.imbue(...)` before the archive is made; geocal
+should copy it, and check its code that makes Boost archives directly (the skeleton had that only in the
+golden archive test and generator). Also `Exception::append` now imbues the classic locale (geocal's
+`geocal_exception.h` has the same `std::ostringstream`). The CI configuration is `locale` in
+`script/ci_local.sh` (`SKELETON_TEST_LOCALE` read in `lib/test_all.cc`).
+
 ## A second name bound twice in geocal (found 2026-11-21)
 
 `cxx_python_rules/nanobind/check_binding_names.py` (new here, run by `script/check_all.sh`; item 4's first

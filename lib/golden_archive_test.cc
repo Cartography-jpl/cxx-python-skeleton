@@ -13,6 +13,7 @@
 #include <boost/archive/polymorphic_binary_iarchive.hpp>
 #endif
 #include <fstream>
+#include <locale>
 #include <iterator>
 #include <utility>
 
@@ -43,6 +44,9 @@ void check_array(const std::string& Dir, const std::string& Name, bool Binary)
   std::string f = Dir + "golden/" + Name + (Binary ? ".bin" : ".xml");
   std::ifstream is(f, Binary ? std::ios::binary : std::ios::in);
   BOOST_REQUIRE(is.good());
+  // A Boost archive made directly uses the stream's locale (the global
+  // one), so set the classic locale as serialize_function.cc does.
+  is.imbue(std::locale::classic());
   blitz::Array<T, D> a;
   if(Binary) {
     boost::archive::polymorphic_binary_iarchive ia(is);
@@ -68,6 +72,9 @@ void check_string_array(const std::string& Dir, const std::string& Name,
   std::string f = Dir + "golden/" + Name + (Binary ? ".bin" : ".xml");
   std::ifstream is(f, Binary ? std::ios::binary : std::ios::in);
   BOOST_REQUIRE(is.good());
+  // A Boost archive made directly uses the stream's locale (the global
+  // one), so set the classic locale as serialize_function.cc does.
+  is.imbue(std::locale::classic());
   blitz::Array<std::string, D> a;
   if(Binary) {
     boost::archive::polymorphic_binary_iarchive ia(is);

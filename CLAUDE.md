@@ -171,7 +171,7 @@ lines only a sample has go between `// sample only:` and `// end sample only`). 
 
 ## Tests
 
-`script/ci_local.sh` tests a commit (or `--staged`) from a clean copy in 11 configurations, with the pixi environments
+`script/ci_local.sh` tests a commit (or `--staged`) from a clean copy in 12 configurations (one runs every test in a decimal comma locale), with the pixi environments
 under `env/` (`env/README.md`); see `claude_notes/local_ci.md`. `script/ci_local.sh --list` shows them.
 
 **C++ tests** (Boost.Test, binary `skeleton_test_all`, built from `lib/test_all.cc` + `*_test.cc` files):

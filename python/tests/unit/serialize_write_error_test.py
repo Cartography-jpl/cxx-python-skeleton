@@ -4,6 +4,8 @@ device". The archive is written through a symlink to it, so the name can end
 in ".gz". Each case runs in its own process with a timeout: a gzip write
 error used to hang at 100% CPU."""
 
+import errno
+import os
 import subprocess
 import sys
 import textwrap
@@ -65,4 +67,5 @@ def test_serialize_write_full_disk(tmp_path, size, fmt, ext):
         pytest.fail("the write hung")
     assert r.returncode == 3, r.stdout + r.stderr
     assert "Trouble writing file" in r.stdout
-    assert "No space left on device" in r.stdout
+    # The system's text ("No space left on device"), in the process locale
+    assert os.strerror(errno.ENOSPC) in r.stdout

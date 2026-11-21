@@ -31,6 +31,7 @@ int main()
 #include <boost/archive/polymorphic_xml_oarchive.hpp>
 #include <boost/archive/polymorphic_binary_oarchive.hpp>
 #include <fstream>
+#include <locale>
 #include <iostream>
 
 using namespace Skeleton;
@@ -56,6 +57,7 @@ template<class T, int D> void write_array(const std::string& Name)
     a.data()[i] = static_cast<T>(i % 2 == 0 ? i : -i);
   {
     std::ofstream os(outdir + "/" + Name + ".xml");
+    os.imbue(std::locale::classic()); // as serialize_function.cc does
     boost::archive::polymorphic_xml_oarchive oa(os);
     oa << SKELETON_NVP2("array", a);
   }
@@ -76,6 +78,7 @@ template<int D> void write_array_string(const std::string& Name)
     a.data()[i] = "s" + std::to_string(i);
   {
     std::ofstream os(outdir + "/" + Name + ".xml");
+    os.imbue(std::locale::classic()); // as serialize_function.cc does
     boost::archive::polymorphic_xml_oarchive oa(os);
     oa << SKELETON_NVP2("array", a);
   }
