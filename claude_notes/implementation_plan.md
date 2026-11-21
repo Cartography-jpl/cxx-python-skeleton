@@ -18,6 +18,66 @@ Related documents:
 
 ## 0. Handoff: where to pick up (read this first)
 
+**Open (2026-11-20, from geocal; written by geocal's Phase 10 session at the maintainer's request, nothing
+built):** four additions from geocal's work since 2026-11-16 (its Phase 6, review pass 2 and its re-review,
+and Phase 10, the bug-finding phase: `../geocal-repo/claude_notes/bug_finding_plan.md`,
+`bug_hunt_findings.md`). framework's changes of the same days (the RT interface generator, the pip package)
+are already in `framework_prototype_plan.md` (P5 item 5, P10).
+
+1. **Sync the rules library from geocal.** Since geocal's Phase 6 its copy of `cxx_python_rules/` is the
+   newer one, so the copy now goes geocal → skeleton. Measured 2026-11-20 (geocal `4d8f69aa1`, here
+   `50c06c7`): eight files differ, 332 lines (`lib/serialize_function.cc`; in `nanobind/`: `blitz_array.h`,
+   `cxx_python_rules_nb.h`, `std_array.h`, `type_registry.h`, `i_to_nanobind.py`, `nanobind.am`,
+   `README.md`), and `nanobind/stub_postprocess.py` is only in geocal. Known to be missing here, each a row
+   of the geocal plan's §11.2 with its commit and test:
+   * `exception_pickle`: the bound exception class gets a `__reduce__`, so a library error raised in a
+     `multiprocessing` pool reaches the parent (geocal finding 12);
+   * `blitz_array.h` refuses a float or complex array for an integer or `bool` array (a float array picked
+     a bound `int` overload and was truncated);
+   * `std_array.h` returns read only arrays;
+   * `unhashable`, and `override_result` with `NB_OVERRIDE_NAME`/`NB_OVERRIDE_PURE_NAME` redefined so a
+     wrong override result names the override;
+   * `abstract_init` for abstract classes with a trampoline;
+   * `nb::is_weak_referenceable()` with `nb::dynamic_attr()` on every class without a nanobind base (also
+     `bind_vector`), and `i_to_nanobind.py` writing both;
+   * `to_numpy` keeps `self` alive only for a view of memory Blitz doesn't own;
+   * `director_load` (geocal review pass 2 §3.13): python gets an unconstructed object and a
+     `pending_director` entry is left if construction or the `__dict__` update throws. Not fixed in geocal:
+     **fix it here first**, with a test whose `__dict__` can't be restored, and geocal copies it back.
+
+   Each comes with its test, and the `.sample` files are regenerated. Decide per file which side is newer
+   (`93ce91c` here was made after geocal's Phase 6 step 4). *Done when:* `diff -r` of the two
+   `cxx_python_rules/` directories is empty, or each difference left has its reason written here and in
+   the geocal plan's §11.2. Tell geocal's session before starting: §11.2 is its table.
+2. **A bug-finding step for the skeleton, and the probe kit kept here:** step **P11** of
+   `framework_prototype_plan.md`. The skeleton has nothing like geocal's `script/bug_hunt/`, and the type
+   casters are what such a probe is best at (the float to integer truncation above was a caster bug that a
+   review in geocal found, not a test here).
+3. **A decimal-comma locale configuration in `script/ci_local.sh`.** There is none, and geocal found locale
+   bugs in two separate rounds (review pass 1; Phase 10 finding 11). Run the C++ and python tests with
+   `setlocale(LC_ALL, "de_DE.UTF-8")` in every process; where the machine doesn't have the locale, build it
+   with `localedef` into a scratch directory and set `LOCPATH`, as geocal's review pass 1 did. geocal's
+   `script/bug_hunt/pytests.sh` (`BH_LOCALE`) shows one way to set it in every pytest worker. Not tried
+   here, so it isn't known whether it finds anything: serialization (numbers in the XML archives), the
+   shelve and `Exception`'s text are where to look. Tests that only match English system error text are
+   not findings.
+4. **Two checks from Phase 10's findings.**
+   * *A name bound twice in one class* (finding 21): a `.def("x", ...)` followed by a `def_prop_ro("x", ...)`
+     replaces the method without an error, so the method can't be called from python. The SWIG file had
+     both and `i_to_nanobind.py` wrote both without comment. The converter reports it (a `HAND CONVERT`
+     mark or a warning in its summary), with a fixture. Consider a check at module initialization or in
+     the stub step for hand-written bindings: the stub can't show the lost method.
+   * *An archive whose `load` throws leaks the half-made object* (finding 19: Boost allocates the object,
+     `load` throws, nothing frees it; 119 to 888 bytes per read in geocal). The same path as
+     `director_load` in item 1: add a test of a sample whose `load` throws, run under the `asan`
+     configuration's leak check, and fix it in `serialize_function.cc` if it can be fixed there.
+
+Also noted for a sample, not planned: an object that holds a C++ reference to another is read after python
+drops the owner (findings 1 and 2). `nb::keep_alive` is not the fix (with `nb::new_` it also applies to
+`__init__`, and it doesn't cover an object taken from a third one); the holder keeps
+`std::shared_ptr<const GenericObject> owner = x.weak_from_this().lock()`. The skeleton has no sample that
+holds a reference; if one is added, P11's probe run with the owner dropped is its test.
+
 **Open (2026-11-13, from geocal):** make `Exception`'s `operator<<` in `lib/skeleton_exception.h` a free
 function calling a member `append`, as geocal's `geocal_exception.h` now does. With gcc's
 `-fsanitize=vptr`, long `e << ...` chains on the member operator take hours to compile. The maintainer

@@ -1,6 +1,6 @@
 # Prototypes for framework (plan)
 
-**Date:** 2026-11-12, revised twice the same day after two independent reviews (§6); P10 added 2026-11-16 and revised 2026-11-17. **Status:** plan only. Nothing
+**Date:** 2026-11-12, revised twice the same day after two independent reviews (§6); P10 added 2026-11-16 and revised 2026-11-17; P11 added 2026-11-20. **Status:** plan only. Nothing
 has been built; two of the planned dry runs were tried by the reviewers and their results are recorded below
 (P3, P5). Code work starts when the maintainer says so (`CLAUDE.md`).
 **Written from:** a review of framework's plan (`../refractor-framework/claude_notes/modernization_plan.md`, its
@@ -89,6 +89,8 @@ Checked 2026-11-12 by reading the tree, and checked again by the reviewer.
 7. P10 (the pip build, with the SDK inside the package) before framework's F5 step 6a. The CMake package
    and consumer test that framework's F1 step 9a copies are already here, so nothing of P10 is needed
    before framework's F1.
+8. P11 (the bug-finding kit) after the sync from geocal (`implementation_plan.md` §0, 2026-11-20, item 1),
+   and before framework plans its own bug-finding phase. It waits for nothing in framework.
 
 Nothing here is required by framework's FT0.
 
@@ -496,6 +498,60 @@ checks are decision rows.
 if it ever wants this shape.
 *If not done:* framework works the layout and the discovery out in F5 on a tree with a ten-minute build.
 
+### P11. A bug-finding kit, run on the skeleton first
+
+Added 2026-11-20, from geocal's Phase 10 (`../geocal-repo/claude_notes/bug_finding_plan.md`, results in
+`bug_hunt_findings.md`, tools in `../geocal-repo/script/bug_hunt/` with a `README.md`). The maintainer
+(2026-11-19): finding and fixing bugs was one of the most valuable parts of geocal's modernization, and
+framework's plan is to get its own bug-finding phase (geocal plan §11.1, last row). It has none yet.
+
+*Question.* Which of geocal's probes are independent of the project, so framework (and a new project) can
+copy them from here, and what do they find in the rules library itself?
+
+*What geocal has.* All of it reads geocal's paths from one `env.sh`; the rest is close to generic:
+
+| Tool | What it does | What it found in geocal |
+|---|---|---|
+| `factory.py`, `typed_one.py`, `typed_drv.py` | The typed probe: an instance of every bound class (from the test data, by unpickling, or built from other instances), every method called with degenerate arguments of the right type (0, -1, a huge number, NaN, empty and wrong-shape arrays, empty strings, `None`), one class per process, in the ordinary and the sanitizer build. `BH_DROP_ROOT=1` drops the object each instance came from before calling | Crashes and out of bounds reads from unchecked arguments; objects read after their owner was dropped |
+| `cmp.py`, `findings/` | Small programs run under the old and the new release, results side by side; one kept per finding and rerun after each fix | Which findings are regressions, and that a fix holds |
+| `api_dump.py`, `api_compare.py` | Every class, method and signature, old against new | A method that could no longer be called; a lost overload |
+| `expected_changes.py` | The test expectations that changed since a tag (numbers, removed checks, skip and xfail marks, message text) | Each change read against its recorded reason |
+| `pytests.sh` | The python tests in changed environments: a decimal-comma locale, a read-only current directory, `PYTHONDEVMODE`, `MALLOC_PERTURB_`, a time zone, a temporary directory with a space in its name, random order by seed | Locale bugs; a temporary directory made in the current directory; errors that can't be pickled |
+| `cxx_suites.sh` | Each C++ suite under valgrind memcheck, the leak check, floating point traps, random order | Uninitialized members that reach an archive; a NaN velocity |
+| `extra_warnings.py` | The library compiled again with warning flags the build doesn't use, from the compile database | Little. `-fanalyzer` gives only false positives on nanobind code (`bind_vector`, the accessors): don't spend time on it |
+
+1. **Copy the kit to `script/bug_hunt/` with the project's names in one file** (the build directories, the
+   package name, the old release if there is one, the test data). The skeleton has no old release: `cmp.py`
+   and `api_compare.py` compare against the last SWIG commit's build (`277b657`) if that still builds in
+   a current environment, or are carried untested and marked so.
+2. **Test each tool on a bug it must find** (geocal's rule 5: a first orphan probe "passed" because it
+   couldn't detect the bug it was written for). Small classes built only into the test module, not
+   samples a project would copy: a holder of a C++ reference to another object, a method that indexes
+   without a check, a member left uninitialized that is serialized, a number formatted with `snprintf`.
+   The typed probe, the dropped-owner run, memcheck and the locale run each have to report theirs.
+3. **Run it on the skeleton.** The targets are the casters and the rules, which every project inherits:
+   `blitz_array.h` and `std_array.h` with empty, zero-size, negative-stride, non-contiguous, wrong-dtype,
+   read-only and very large arrays; `std::vector` and `shared_ptr` arguments with `None`; every trampoline
+   with an override that returns the wrong type, raises, or deletes its argument; `serialize_function.cc`
+   with missing, empty, truncated and wrong-kind archives; pickles across `fork` and `spawn`. Record what
+   is found here, in a findings file like geocal's, and fix it with a test.
+4. **What the kit needs from a project**, written down for framework: an instance factory (in geocal,
+   test data and pickles gave instances of 357 classes); a sanitizer build python can load; an old release
+   installed beside the new one. For framework also: how long a class may run (its forward models are
+   slow), and which arguments reach Fortran, where a degenerate value stops the process, not raises.
+
+*Lessons from running it, to keep with the kit:* a timeout has to kill the process group, not the wrapper
+script (three probes ran at 100% CPU for hours in geocal before this was fixed); a clean environment drops
+the variables a tool is configured with, so pass them on the command line; don't edit a script while it
+runs (bash reads it again); probes must leave the test data unchanged (`git status` after each run);
+valgrind can't run a test that provokes `std::bad_alloc`.
+
+*Done when:* the kit is in `script/bug_hunt/` with its README, every tool has reported its planted bug,
+the skeleton's own run is recorded with its findings fixed or listed, and item 4 is a paragraph framework
+can plan from. *Goes to:* framework's bug-finding phase when its plan gets one; refractor-muses can use
+the python-only part (`pytests.sh`, `expected_changes.py`, `api_dump.py`). *If not done:* framework copies
+the kit from geocal and replaces the paths itself, without the planted-bug tests.
+
 ### Also worth doing once: the size of 300 binding files
 
 Not a pattern but a measurement the skeleton makes cheaply: generate about 300 small synthetic classes and
@@ -526,5 +582,6 @@ attributes and 570 shared-pointer types over 300 files). *If not done:* framewor
 | 2026-11-16 | P10 added, from framework's session | framework will be a pip-built Python package (scikit-build-core over CMake) with an optional C++ SDK. The SDK install and its consumer test are already in this repository's CMake build; P10 adds the pip build, the two-layout switch, the SDK as a component and data in the package. No wheel work |
 | 2026-11-17 | P10 revised, from framework's session | framework now puts the C++ SDK inside the Python package (one layout, no layout switch) and adds a self-contained wheel as a second target. P10 follows: the one layout, the SDK as a component that can be left out, discovery by a helper and a `cmake.prefix` entry point with two consumers, a consumer's link. Three scikit-build-core mechanisms were written from memory and are checked first. The wheel's repair stays out, by decision: it is framework's own work |
 | 2026-11-19 | RT interface generator decided, from framework's session | framework keeps and repairs its generator (was its Q19, open). The generated RT interface `.i` files leave the converter's load (P5 item 5 rewritten); §5's row updated. A table-form binding sample is a possible later item here, only if framework asks |
+| 2026-11-20 | P11 added, from geocal's Phase 10 session | A bug-finding kit: geocal's probes made project independent, each tested on a planted bug, and run on the skeleton's casters and rules first. With it, in `implementation_plan.md` §0: the sync of the rules library from geocal (eight files differ), a decimal-comma locale configuration, and two checks (a name bound twice in a class, a `load` that throws). Nothing built |
 | 2026-11-12 | Independent review (a fresh session; read-only, with two trial runs) | Applied. **P2's premise was wrong:** framework's column-major classes already convert in their own `load`, so the skeleton's row-major load fits; P2 is now the sample of that convention plus two missing element types. **P5:** the converter aborts on framework's files and mis-converts `_derived` and `%rename` silently; a "make it survive" step and silent-drop counting added; no general `%define` expander. **P3:** dry run done (634 changes in 455 files, 11 lines of hand work); step reduced to script tests and one decision. **P4:** per-suite ctests and per-case directories moved to §5; coverage first. **P9:** `blitz_mdspan.h` has no `layout_left` view to build on. Added: n-argument in-place overrides (P6), string arrays (P7), the wider Blitz copy rule (P1), live files instead of `.sample` files, the order against framework's FT0, "if not done" lines |
 | 2026-11-12 | Second independent review (read-only; both dry runs rerun, the converter tried on the 22 `.i` files of `277b657`) | Applied. The first review's corrections held. **P5:** `%sub_state_virtual_func` is used in 13 files beyond its own and gets a specific rule; the test oracle is the converter's own frozen output, not the live bindings; the failure causes corrected (stripped `%{...%}` blocks, template class heads); more silent mis-conversions listed; two vocabulary items dropped, three added. **P2:** the element types are one line each, the work is a project-owned type list; the value-and-gradient type is defined in P2. **P6:** the derived-director case, pure and several-argument in-place overrides, enums, Python methods on a bound class. **P1:** `ArrayAd` is not a deep-copy class. **P0:** `<version>`, a locked gcc 16 environment. **P4:** a `cmake-asan` configuration; sanitizers first as well, since framework's maintainer moved its sanitizer option before FT. "Done when" and "if not done" lines completed |
