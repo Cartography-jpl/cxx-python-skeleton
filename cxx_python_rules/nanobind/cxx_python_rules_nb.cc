@@ -30,6 +30,22 @@ director_hook_func(const std::shared_ptr<GenericObject>& V)
 }
 
 namespace {
+// blitz::Range's own checks are assertions (BZPRECHECK: an abort in a
+// BZ_DEBUG build, nothing otherwise, and then a division by zero for a
+// stride of 0). Found by script/bug_hunt's probe.
+void check_range(int First, int Last, int Stride)
+{
+  if(First == blitz::fromStart || Last == blitz::toEnd)
+    return;
+  if(Stride == 0)
+    throw nb::value_error("Range: stride can't be 0");
+  if(!(First == Last || (First < Last && Stride > 0) ||
+       (First > Last && Stride < 0)))
+    throw nb::value_error("Range: the stride goes the wrong way");
+  if((static_cast<long long>(Last) - First) % Stride != 0)
+    throw nb::value_error("Range: the stride must evenly divide the range");
+}
+
 // director_read_end_hook (director_hook.h): the outermost read on this
 // thread has ended, so an entry still in pending_director is from a read
 // that failed after making it. Python owns that object; dropping it frees
@@ -52,15 +68,29 @@ void bind_common_types(nb::module_& m)
   // without a nanobind base (README, "Rules for binding code").
   nb::class_<blitz::Range>(m, "Range", nb::dynamic_attr(),
                            nb::is_weak_referenceable())
-      .def(nb::init<>())
-      .def(nb::init<int>(), nb::arg("slice_position"))
-      .def(nb::init<int, int>(), nb::arg("first"), nb::arg("last"))
-      .def(nb::init<int, int, int>(), nb::arg("first"), nb::arg("last"),
-           nb::arg("stride"))
+      // nb::new_ for all three (nanobind doesn't mix it with nb::init),
+      // the one without arguments first.
+      .def(nb::new_([]() { return blitz::Range(); }))
+      .def(nb::new_(
+               [](int Slice_position) { return blitz::Range(Slice_position); }),
+           nb::arg("slice_position"))
+      .def(nb::new_([](int First, int Last, int Stride) {
+             check_range(First, Last, Stride);
+             return blitz::Range(First, Last, Stride);
+           }),
+           nb::arg("first"), nb::arg("last"), nb::arg("stride") = 1)
       .def("first", [](const blitz::Range& r) { return r.first(); })
       .def("last", [](const blitz::Range& r) { return r.last(); })
       .def("stride", [](const blitz::Range& r) { return r.stride(); })
-      .def("length", [](const blitz::Range& r) { return r.length(); });
+      .def("length", [](const blitz::Range& r) {
+        // Blitz asserts (an abort in a BZ_DEBUG build) for an open range
+        // (first() and last() of an open end give their argument)
+        if(r.first(blitz::fromStart) == blitz::fromStart ||
+           r.last(blitz::toEnd) == blitz::toEnd)
+          throw nb::value_error("an open Range (all, or to an end) has no "
+                                "length of its own");
+        return (r.last() - r.first()) / static_cast<int>(r.stride()) + 1;
+      });
   using R = boost::rational<int>;
   nb::class_<R>(m, "rational_int", nb::dynamic_attr(),
                 nb::is_weak_referenceable())

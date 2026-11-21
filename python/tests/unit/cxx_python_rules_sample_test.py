@@ -61,7 +61,31 @@ def test_range_constructors():
     assert (r.first(), r.last()) == (3, 3)
     r = skeleton.Range(2, 8, 2)
     assert (r.first(), r.last(), r.stride(), r.length()) == (2, 8, 2, 4)
+    assert skeleton.Range(8, 2, -3).length() == 3
+    assert skeleton.Range(1, 1, 5).length() == 1
     skeleton.Range()
+
+
+@pytest.mark.parametrize(
+    "args",
+    [(1, 5, 0), (1, 5, -1), (5, 1, 1), (0, 5, 2)],
+    ids=["stride 0", "wrong way up", "wrong way down", "not dividing"],
+)
+def test_range_invalid(args):
+    """Blitz's own checks of a Range are assertions: an abort in a BZ_DEBUG
+    build, and a division by zero in length() for a stride of 0 (found by
+    script/bug_hunt)."""
+    import skeleton
+
+    with pytest.raises(ValueError):
+        skeleton.Range(*args)
+
+
+def test_range_open_length():
+    import skeleton
+
+    with pytest.raises(ValueError, match="open"):
+        skeleton.Range().length()
 
 
 def test_rational():
@@ -205,3 +229,15 @@ def test_std_vector():
 def test_str():
     assert str(CxxPythonRulesSample(3, "x")) == "CxxPythonRulesSample(3, x)"
     assert str(ValueSample(2.5)) == "ValueSample(2.5)"
+
+
+def test_optional_range_size_open():
+    """An open range has no length (blitz asserts). Found by
+    script/bug_hunt's typed probe."""
+    from skeleton import CxxPythonRulesSample, Range
+
+    s = CxxPythonRulesSample()
+    assert s.optional_range_size(None) == -1
+    assert s.optional_range_size(Range(2, 8, 2)) == 4
+    with pytest.raises(RuntimeError, match="open"):
+        s.optional_range_size(Range())

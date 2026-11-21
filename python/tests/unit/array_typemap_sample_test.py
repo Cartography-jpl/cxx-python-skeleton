@@ -243,3 +243,17 @@ def test_director():
         PythonTransformBadReturn().apply_transform(a)
     with pytest.raises(TypeError):
         PythonTransformWrongRank().apply_transform(a)
+
+
+@pytest.mark.parametrize("shape", [(0, 0), (0, 3), (3, 0)])
+def test_empty_array_index(shape):
+    """A(0, 0) of an empty array: blitz checks bounds only in a BZ_DEBUG
+    build (an abort there). Found by script/bug_hunt's typed probe."""
+    t = ArrayTypemapSample()
+    a = np.zeros(shape)
+    with pytest.raises(RuntimeError, match="empty"):
+        t.set_value(a, 1.0)
+    with pytest.raises(RuntimeError, match="empty"):
+        t.set_value_copy(a, 1.0)
+    with pytest.raises(RuntimeError, match="empty"):
+        t.split(a)

@@ -1,6 +1,7 @@
 #pragma once
 #include "blitz_mdspan.h"
 #include "printable.h"
+#include "skeleton_exception.h"
 #include <blitz/array.h>
 #include <memory>
 #include <vector>
@@ -153,7 +154,7 @@ void copy_raster(const RasterSample& In, RasterSample& Out, int Tile_line = 100,
 class MemoryRasterSample : public RasterSample {
 public:
   MemoryRasterSample(int Number_line, int Number_sample, int Fill_value = 0)
-    : data_(Number_line, Number_sample)
+    : data_(nonnegative(Number_line), nonnegative(Number_sample))
   {
     data_ = Fill_value;
   }
@@ -169,6 +170,14 @@ public:
   const blitz::Array<int, 2>& data() const { return data_; }
   void print(std::ostream& Os) const override;
 private:
+  // Blitz takes a negative extent without complaint, and the fill then
+  // wrote outside the allocation (found by script/bug_hunt: the heap was
+  // corrupted, and python crashed later).
+  static int nonnegative(int N)
+  {
+    range_min_check(N, 0);
+    return N;
+  }
   blitz::Array<int, 2> data_;
 };
 
@@ -262,6 +271,8 @@ protected:
   CalcRasterSample(int Number_line, int Number_sample)
     : nline(Number_line), nsamp(Number_sample)
   {
+    range_min_check(Number_line, 0);
+    range_min_check(Number_sample, 0);
   }
 
   //-----------------------------------------------------------------------

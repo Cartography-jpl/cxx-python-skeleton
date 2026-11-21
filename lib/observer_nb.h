@@ -38,17 +38,19 @@ namespace nb_observer __attribute__((visibility("hidden"))) {
   };
 
   //-----------------------------------------------------------------------
-  /// Bind Observable<T> as Name; Doc_name is its C++ name for the
-  /// docstrings (e.g. "Skeleton::Observable<Skeleton::CameraLike>").
+  /// Bind the methods of Observable<T> on the class c: Observable<T> itself
+  /// (bind_observable), or a class derived from it whose nanobind base it
+  /// can't be because it isn't at offset 0 (CameraLike, whose first base
+  /// is Printable). The member pointers are called through c's own type,
+  /// so the pointer adjustment is right. Doc_name is Observable<T>'s C++
+  /// name for the docstrings.
   //-----------------------------------------------------------------------
 
-  template<class T>
-  void bind_observable(nb::module_ & m, const char* Name, const char* Doc_name)
+  template<class T, class C>
+  void bind_observable_methods(C & c, const char* Doc_name)
   {
     using O = Observable<T>;
     const auto doc = cxx_python_rules_nb::docs(Doc_name);
-    nb::class_<O> c(m, Name, doc(), nb::dynamic_attr(),
-                    nb::is_weak_referenceable());
     c.def("add_observer_and_keep_reference",
           &O::add_observer_and_keep_reference, "Obs"_a,
           doc("add_observer_and_keep_reference"));
@@ -65,6 +67,21 @@ namespace nb_observer __attribute__((visibility("hidden"))) {
                   doc("number_observer"));
     c.def_prop_ro("number_cache_observer", &O::number_cache_observer,
                   doc("number_cache_observer"));
+  }
+
+  //-----------------------------------------------------------------------
+  /// Bind Observable<T> as Name; Doc_name is its C++ name for the
+  /// docstrings (e.g. "Skeleton::Observable<Skeleton::CameraLike>").
+  //-----------------------------------------------------------------------
+
+  template<class T>
+  void bind_observable(nb::module_ & m, const char* Name, const char* Doc_name)
+  {
+    using O = Observable<T>;
+    const auto doc = cxx_python_rules_nb::docs(Doc_name);
+    nb::class_<O> c(m, Name, doc(), nb::dynamic_attr(),
+                    nb::is_weak_referenceable());
+    bind_observable_methods<T>(c, Doc_name);
     cxx_python_rules_nb::register_type<O>();
   }
 

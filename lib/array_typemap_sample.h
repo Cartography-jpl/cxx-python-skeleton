@@ -127,10 +127,12 @@ public:
   // that C++ writes through anyway shows whether it got python's memory.
   void set_value(const blitz::Array<double, 2>& A, double V) const
   {
+    check_not_empty(A);
     const_cast<blitz::Array<double, 2>&>(A)(0, 0) = V;
   }
   void set_value_copy(const blitz::Array<double, 2>& A, double V) const
   {
+    check_not_empty(A);
     const_cast<blitz::Array<double, 2>&>(A)(0, 0) = V;
   }
 
@@ -144,6 +146,7 @@ public:
   void split(const blitz::Array<double, 2>& A, blitz::Array<double, 1>& Row0,
              blitz::Array<double, 1>& Col0) const
   {
+    check_not_empty(A);
     Row0.resize(A.cols());
     Row0 = A(0, blitz::Range::all());
     Col0.resize(A.rows());
@@ -213,5 +216,13 @@ public:
   virtual void print(std::ostream& Os) const { Os << "ArrayTypemapSample"; }
 private:
   blitz::Array<double, 2> stored_;
+  // A(0, 0) of an empty array: blitz checks bounds only in a BZ_DEBUG
+  // build (an abort there, a bad read or write otherwise). Found by
+  // script/bug_hunt.
+  static void check_not_empty(const blitz::Array<double, 2>& A)
+  {
+    if(A.rows() < 1 || A.cols() < 1)
+      throw Exception("the array is empty ({} x {})", A.rows(), A.cols());
+  }
 };
 }

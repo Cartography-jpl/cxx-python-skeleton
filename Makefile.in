@@ -961,7 +961,8 @@ include_HEADERS =
 # add
 
 # Test files
-EXTRA_DIST = README.md bootstrap config/m4_local/README config/m4 \
+EXTRA_DIST = README.md bootstrap config/m4_local/README \
+	config/valgrind.suppressions config/m4 \
 	@srcscript@/make_compile_commands.py \
 	@srcscript@/run_clang_tidy.sh @srcscript@/api_snapshot.py \
 	@srcscript@/lsan.supp @srcscript@/ubsan.supp \

@@ -1,0 +1,4 @@
+# valgrind suppressions for the C++ tests (valgrind=1 lib/test_all.sh, and
+# script/bug_hunt/cxx_suites.sh). Empty: no accepted reports yet. Add an
+# entry with a comment saying why it is accepted (valgrind --gen-suppressions=all
+# writes the entry).

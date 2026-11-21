@@ -74,7 +74,14 @@ public:
   void optional_range(const std::optional<blitz::Range>& R) { orange_ = R; }
   int optional_range_size(const std::optional<blitz::Range>& R) const
   {
-    return R ? R->length(0) : -1;
+    if(!R)
+      return -1;
+    // An open range (all, or to an end) has no length of its own: blitz
+    // asserts (found by script/bug_hunt).
+    if(R->first(blitz::fromStart) == blitz::fromStart ||
+       R->last(blitz::toEnd) == blitz::toEnd)
+      throw Exception("an open Range has no length of its own");
+    return R->length(0);
   }
 
   //-----------------------------------------------------------------------

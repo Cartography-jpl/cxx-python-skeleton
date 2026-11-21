@@ -53,8 +53,35 @@ def test_argument(cam):
 
 
 def test_isinstance(cam):
+    """Observable<CameraLike> isn't CameraLike's first C++ base, so it can't
+    be its nanobind base (which must be at offset 0): it is a C++ base only,
+    listed in _cxx_bases, like WithParameterLike."""
     assert isinstance(cam, CameraLike)
-    assert isinstance(cam, ObservableCameraLike)
+    assert not isinstance(cam, ObservableCameraLike)
+    assert "ObservableCameraLike" in CameraLike._cxx_bases
+
+
+@pytest.mark.parametrize("archived", [False, True])
+def test_observable_methods(cam, archived):
+    """The methods of Observable<CameraLike>, on a CameraLike. With
+    Observable as the nanobind base they ran on a pointer to the wrong part
+    of the object: number_observer and clear_observers crashed (found by
+    script/bug_hunt's factory)."""
+    from skeleton import serialize_read_generic_string, serialize_write_string
+
+    if archived:
+        cam = serialize_read_generic_string(serialize_write_string(cam))
+    assert cam.number_observer == 0
+    assert cam.number_cache_observer == 0
+    obs = ObserverCameraLike()
+    cam.add_observer(obs)
+    assert cam.number_observer == 1
+    cam.clear_observers()
+    assert cam.number_observer == 0
+    cam.add_observer_and_keep_reference(obs)
+    assert cam.number_observer == 1
+    cam.remove_observer(obs)
+    assert cam.number_observer == 0
 
 
 def test_isinstance_secondary_base(cam):

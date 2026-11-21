@@ -16,14 +16,17 @@ void init_multi_base_example(nb::module_& m)
   nb_observer::bind_observer<CameraLike>(
       m, "ObserverCameraLike", "Skeleton::Observer<Skeleton::CameraLike>");
   {
-    // The nanobind base is Observable<CameraLike>; WithParameterLike's
-    // methods are bound here directly.
+    // No nanobind base: nanobind needs its base at offset 0, and
+    // Observable<CameraLike> isn't (Printable<CameraLike>, with a vtable
+    // pointer, comes first). The methods of Observable<CameraLike> and
+    // WithParameterLike are bound here directly. (With Observable as the
+    // nanobind base, its methods ran on a wrong pointer: number_observer
+    // and clear_observers crashed; found by script/bug_hunt.)
     const auto doc = cxx_python_rules_nb::docs("Skeleton::CameraLike");
-    nb::class_<CameraLike, Observable<CameraLike>> c(m, "CameraLike", doc());
-    c.def("add_observer", &CameraLike::add_observer, "Obs"_a,
-          doc("add_observer"));
-    c.def("remove_observer", &CameraLike::remove_observer, "Obs"_a,
-          doc("remove_observer"));
+    nb::class_<CameraLike> c(m, "CameraLike", doc(), nb::dynamic_attr(),
+                             nb::is_weak_referenceable());
+    nb_observer::bind_observable_methods<CameraLike>(
+        c, "Skeleton::Observable<Skeleton::CameraLike>");
     c.def("parameter_sum", &CameraLike::parameter_sum, doc("parameter_sum"));
     c.def_prop_ro("number_band", &CameraLike::number_band, doc("number_band"));
     c.def_prop_ro("focal_length", &CameraLike::focal_length,
@@ -44,7 +47,8 @@ void init_multi_base_example(nb::module_& m)
     cxx_python_rules_nb::printable(c);
     // The C++ bases that aren't the nanobind base, for the stub
     // (stub_postprocess.py) and for python code adding methods to them.
-    cxx_python_rules_nb::cxx_bases(c, {"WithParameterLike"});
+    cxx_python_rules_nb::cxx_bases(
+        c, {"ObservableCameraLike", "WithParameterLike"});
     cxx_python_rules_nb::register_type<CameraLike>();
   }
   {

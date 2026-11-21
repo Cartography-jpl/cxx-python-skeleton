@@ -189,8 +189,8 @@ int Skeleton::legacy_write_block(LegacyRasterFile* F, int Lstart, int Sstart,
 //-----------------------------------------------------------------------
 
 BufferRasterSample::BufferRasterSample(int Number_line, int Number_sample)
-  : f{.number_line = Number_line,
-      .number_sample = Number_sample,
+  : f{.number_line = (range_min_check(Number_line, 0), Number_line),
+      .number_sample = (range_min_check(Number_sample, 0), Number_sample),
       .buf = std::vector<int>(static_cast<std::size_t>(Number_line) *
                               static_cast<std::size_t>(Number_sample))}
 {

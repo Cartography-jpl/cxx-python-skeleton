@@ -183,3 +183,23 @@ def test_negative_size():
         m.read(0, 0, -1, 2)
     with pytest.raises(RuntimeError, match="negative"):
         m.read_with_pad(0, 0, 2, -1)
+
+
+@pytest.mark.parametrize("args", [(-1, 1), (1, -1)], ids=["lines", "samples"])
+def test_negative_constructor_size(args):
+    """A negative size was taken by Blitz without complaint, and filling the
+    raster wrote outside its memory (python crashed later). Found by
+    script/bug_hunt's typed probe."""
+    from skeleton import BufferRasterSample, MemoryRasterSample
+
+    with pytest.raises(RuntimeError, match="range"):
+        MemoryRasterSample(*args)
+    with pytest.raises(RuntimeError, match="range"):
+        BufferRasterSample(*args)
+
+    class Calc(CalcRasterSample):
+        def calc(self, lstart, sstart):
+            pass
+
+    with pytest.raises(RuntimeError, match="range"):
+        Calc(*args)
