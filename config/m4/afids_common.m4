@@ -109,7 +109,11 @@ else
   pkg_extra_path=${prefix}/lib/pkgconfig:$THIRDPARTY/lib/pkgconfig:/opt/afids_support/lib/pkgconfig
   geocal_support_path=$THIRDPARTY
 fi
+# In a conda environment, its own .pc files and not /opt/afids_support's:
+# on a machine that has /opt/afids_support, a conda build otherwise took
+# SPICE (and then its Boost headers) from there (geocal, rifle CI).
 if test "x$CONDA_PREFIX" != x; then
+   pkg_extra_path=`echo "$pkg_extra_path" | sed 's|:/opt/afids_support/lib/pkgconfig||'`
    pkg_extra_path=$CONDA_PREFIX/lib/pkgconfig:${pkg_extra_path}
 fi
 if test "x$PKG_CONFIG_PATH" = x; then

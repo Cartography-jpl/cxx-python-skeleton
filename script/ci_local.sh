@@ -161,13 +161,21 @@ EOF
       # As build-clang/configure_clang.sh in the scratch area: clang 22 with
       # the libstdc++ of the conda gcc, and a shim that sends Blitz's
       # clang header to its gnu one (conda's Blitz only has the gnu one).
+      # CC and CXX are wrapper scripts, not commands with options: conda's
+      # pkg-config wrapper breaks on a CC with spaces (and then also reads
+      # the system's .pc files; geocal found this). PKG_CONFIG_LIBDIR keeps
+      # pkg-config to the environment's own files.
       cat <<'EOF'
 gccdir=$(ls -d "$CONDA_PREFIX"/lib/gcc/x86_64-conda-linux-gnu/* | tail -1)
 tc="--gcc-install-dir=$gccdir --sysroot=$CONDA_PREFIX/x86_64-conda-linux-gnu/sysroot"
-mkdir -p shim/blitz/llvm
+mkdir -p shim/blitz/llvm wrap
 echo '#include <blitz/gnu/bzconfig.h>' > shim/blitz/llvm/bzconfig.h
+printf '#!/bin/sh\nexec clang-22 %s "$@"\n' "$tc" > wrap/clang
+printf '#!/bin/sh\nexec clang++-22 -Qunused-arguments %s "$@"\n' "$tc" > wrap/clang++
+chmod +x wrap/clang wrap/clang++
+export PKG_CONFIG_LIBDIR=$CONDA_PREFIX/lib/pkgconfig:$CONDA_PREFIX/share/pkgconfig
 $SRC/configure --prefix=$PWD/inst --enable-werror \
-  CC="clang-22 $tc" CXX="clang++-22 -Qunused-arguments $tc" \
+  CC=$PWD/wrap/clang CXX=$PWD/wrap/clang++ \
   LDFLAGS="-Wl,-rpath,$CONDA_PREFIX/lib -L$CONDA_PREFIX/lib" CFLAGS="-g -O2" CXXFLAGS="-g -O2" \
   CPPFLAGS="-isystem $PWD/shim -isystem $CONDA_PREFIX/include"
 make -j$JOBS

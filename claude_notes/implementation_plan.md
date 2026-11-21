@@ -119,6 +119,14 @@ unset (geocal's env activates AFIDS, and `complain_if_afids` stops the build; it
 one), and `filelock` for the skeleton's test fixture. Adding `nanobind` and `mdspan` to geocal's lock
 changes no other package. The "Open" items below are still open.
 
+**Done (2026-11-21), three rows of the paragraph below:** `cxx_shelve_test.py` compares resolved paths (and
+its `.sample`); `ci_local.sh`'s `clang` configuration uses wrapper scripts for `CC`/`CXX` and
+`PKG_CONFIG_LIBDIR` set to the environment's files; `config/m4/afids_common.m4` leaves
+`/opt/afids_support/lib/pkgconfig` out in a conda environment (the skeleton's `configure.ac` doesn't call
+that macro, so this is for geocal and the other users of the shared macros: **push it upstream to
+`general-autoconf`**, with the `ax_python_devel.m4` change of 2026-11-09). Still open: one `TESTS` entry per
+suite with a run directory per test case (optional), and `coverage.sh` (with P4).
+
 **Open (2026-11-13, from geocal, more):** geocal reviewed its plan after its Phase 1 and listed what the
 skeleton should take that `framework_prototype_plan.md` P1 doesn't have yet: **§11.2 of the geocal plan**
 (`../geocal-repo/claude_notes/cpp_modernization_and_library_plan.md`). In short: `cxx_shelve_test.py` compares
