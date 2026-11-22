@@ -5,7 +5,8 @@
 #   NB_SRC              binding source files (the *_nb.cc files and the
 #                       file with NB_MODULE)
 #   NB_LIBADD           the C++ library the bindings wrap
-#   NB_DOXYGEN_INPUT    headers to take docstrings from
+#   NB_DOXYGEN_INPUT    files to take docstrings from: the headers and the
+#                       library's .cc files (/// comments at definitions)
 #   pkgpythoncxxdir    where the python package goes
 #   pkgpythoncxx_LTLIBRARIES (set, possibly empty, before this file and
 #                       before adding other modules to it)
@@ -43,9 +44,9 @@ pkgpythoncxx_PYTHON+= @cxxpythonrules@/_nanobind_support.py
 pkgpythoncxx_DATA = @cxxpythonrules@/py.typed
 
 # Docstrings from the doxygen documentation of NB_DOXYGEN_INPUT. Without
-# doxygen, the table is empty. Doxygen runs again when a header changes,
+# doxygen, the table is empty. Doxygen runs again when one of them changes,
 # but nb_docstrings.cc is only replaced if its contents change (the stamp
-# file records the run), so editing a header without changing its
+# file records the run), so editing a file without changing its
 # documentation doesn't recompile nb_docstrings.cc or relink the module.
 nb_docstrings.stamp: $(NB_DOXYGEN_INPUT) @cxxpythonrules@/nanobind/doxy2nanobind.py @cxxpythonrules@/nanobind/doxygen_nanobind.cfg
 	rm -rf nb_doc && mkdir -p nb_doc

@@ -134,7 +134,8 @@ set(DOXY2NANOBIND ${CMAKE_CURRENT_SOURCE_DIR}/cxx_python_rules/nanobind/doxy2nan
 # nb_docstrings.cc is only replaced if its contents change (a byproduct of
 # the stamp, so Ninja doesn't recompile it otherwise), as in nanobind.am.
 if(DOXYGEN)
-  string(REPLACE ";" " " DOX_INPUT "${LIB_HEADERS}")
+  # The library's .cc files too: a /// comment at a definition is a docstring.
+  string(REPLACE ";" " " DOX_INPUT "${LIB_HEADERS};${LIB_SRC}")
   set(NB_DOC_XML nb_doc/xml)
   set(NB_DOC_DOXYGEN COMMAND ${CMAKE_COMMAND} -E env OUTDIR=nb_doc "INPUT=${DOX_INPUT}"
     ${DOXYGEN} ${CMAKE_CURRENT_SOURCE_DIR}/cxx_python_rules/nanobind/doxygen_nanobind.cfg)
@@ -149,7 +150,7 @@ add_custom_command(OUTPUT ${NB_DOC_STAMP} BYPRODUCTS ${NB_DOC}
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${NB_DOC}.tmp ${NB_DOC}
   COMMAND ${CMAKE_COMMAND} -E rm -rf nb_doc ${NB_DOC}.tmp
   COMMAND ${CMAKE_COMMAND} -E touch ${NB_DOC_STAMP}
-  DEPENDS ${LIB_HEADERS} ${DOXY2NANOBIND}
+  DEPENDS ${LIB_HEADERS} ${LIB_SRC} ${DOXY2NANOBIND}
   WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} VERBATIM)
 add_custom_target(nb_docstrings DEPENDS ${NB_DOC_STAMP})
 

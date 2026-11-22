@@ -84,3 +84,24 @@ def test_skeleton_bindings_clean():
         f"{f.name}: {d}" for f in files for d in cbn.duplicate_names(f.read_text())
     ]
     assert found == []
+
+
+def test_chained():
+    """A binding chained on another has the receiver of its chain (the
+    first version needed a receiver word before each .def, so it missed
+    these; found in geocal's batch 2)."""
+    text = """
+  {
+    nb::class_<A> c(m, "A", doc());
+    c.def("f", &A::f)
+        .def_prop_ro("f", &A::f2);
+  }
+  nb::class_<B>(m, "B")
+      .def("g", &B::g)
+      .def_static("g", &B::h);
+  m.def("p", &free_p).def("p", &free_q);
+"""
+    assert cbn.duplicate_names(text) == [
+        "f: method, property",
+        "g: method, static method",
+    ]

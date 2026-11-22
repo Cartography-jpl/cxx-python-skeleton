@@ -50,7 +50,9 @@ void init_foo(nb::module_& m)
   defaults. They are part of the python API. `tests/unit/nanobind_test.py` pins a few.
 * **Docstrings** come from the doxygen comments: `doc()` for the class, `doc("f")` for a member
   of it. A member documented under another class (its base) uses
-  `cxx_python_rules_nb::doc("Ns::Base::f")`.
+  `cxx_python_rules_nb::doc("Ns::Base::f")`. `NB_DOXYGEN_INPUT` lists the library's `.cc` files
+  as well as its headers, so a `///` comment at a definition counts too. Doxygen gives a comment
+  followed by `namespace {` to the namespace: put an anonymous namespace above the comment.
 * **`register_type<T>()` for every class** (and `register_alias<Tramp, T>()` for a
   trampoline). `nanobind_test.py::test_every_class_registered` fails if one is missing.
 * A **lambda only where it does something**:
@@ -97,7 +99,10 @@ void init_foo(nb::module_& m)
   name replaces the earlier one without an error (nanobind sets an attribute), so a method and a
   property of the same name leave only the property. Overloads (several `.def` of one name) are
   fine. `check_binding_names.py` finds the others (`script/check_all.sh` runs it), and
-  `i_to_nanobind.py` marks them `HAND CONVERT`.
+  `i_to_nanobind.py` marks them `HAND CONVERT`. It reads one class at a time and doesn't follow
+  helper functions; a name in a derived class hiding a base class name of another kind is found
+  by a test over the module (`rules_behavior_test.py`,
+  `test_no_attribute_hides_a_base_attribute_of_another_kind`: copy it for a project).
 * Never declare a virtual base as a nanobind base (`nb::class_<Derived, VirtualBase>`): nanobind
   uses a static offset, which is wrong for a virtual base and crashes. Bind the first
   non-virtual base only; bind the other bases' methods on the class (the converter does).

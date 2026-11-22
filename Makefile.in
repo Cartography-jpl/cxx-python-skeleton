@@ -46,7 +46,8 @@
 #   NB_SRC              binding source files (the *_nb.cc files and the
 #                       file with NB_MODULE)
 #   NB_LIBADD           the C++ library the bindings wrap
-#   NB_DOXYGEN_INPUT    headers to take docstrings from
+#   NB_DOXYGEN_INPUT    files to take docstrings from: the headers and the
+#                       library's .cc files (/// comments at definitions)
 #   pkgpythoncxxdir    where the python package goes
 #   pkgpythoncxx_LTLIBRARIES (set, possibly empty, before this file and
 #                       before adding other modules to it)
@@ -1226,7 +1227,11 @@ NB_LIBADD = libskeleton.la
 @BUILD_PYTHON_BINDINGS_TRUE@_skeleton_downstream_la_CXXFLAGS = $(_bindings_la_CXXFLAGS)
 @BUILD_PYTHON_BINDINGS_TRUE@_skeleton_downstream_la_LDFLAGS = $(_bindings_la_LDFLAGS)
 @BUILD_PYTHON_BINDINGS_TRUE@_skeleton_downstream_la_LIBADD = libnanobind_core.la libskeleton.la
-NB_DOXYGEN_INPUT = $(addprefix $(srcdir)/, $(filter %.h, $(skeletoninc_HEADERS)))
+# The headers, and the library's .cc files: a /// comment at a definition in
+# a .cc file is a docstring too (geocal Phase 10 finding 30).
+NB_DOXYGEN_INPUT = $(addprefix $(srcdir)/, $(filter %.h, \
+	$(skeletoninc_HEADERS))) $(wildcard $(addprefix $(srcdir)/, \
+	$(filter %.cc, $(libskeleton_la_SOURCES))))
 golden_archive_generator_SOURCES = @srclib@/golden_archive_generator.cc
 golden_archive_generator_LDADD = libskeleton.la
 golden_archive_generator_LDFLAGS = $(UNINSTALLED_PROGRAM_LINK_FLAGS)
@@ -3461,9 +3466,9 @@ vpath %.h $(srcdir)/@srclib@
 vpath %.i $(srcdir)/@srclib@
 
 # Docstrings from the doxygen documentation of NB_DOXYGEN_INPUT. Without
-# doxygen, the table is empty. Doxygen runs again when a header changes,
+# doxygen, the table is empty. Doxygen runs again when one of them changes,
 # but nb_docstrings.cc is only replaced if its contents change (the stamp
-# file records the run), so editing a header without changing its
+# file records the run), so editing a file without changing its
 # documentation doesn't recompile nb_docstrings.cc or relink the module.
 @BUILD_PYTHON_BINDINGS_TRUE@nb_docstrings.stamp: $(NB_DOXYGEN_INPUT) @cxxpythonrules@/nanobind/doxy2nanobind.py @cxxpythonrules@/nanobind/doxygen_nanobind.cfg
 @BUILD_PYTHON_BINDINGS_TRUE@	rm -rf nb_doc && mkdir -p nb_doc

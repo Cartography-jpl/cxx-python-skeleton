@@ -118,7 +118,10 @@ _skeleton_downstream_la_CXXFLAGS = $(_bindings_la_CXXFLAGS)
 _skeleton_downstream_la_LDFLAGS = $(_bindings_la_LDFLAGS)
 _skeleton_downstream_la_LIBADD = libnanobind_core.la libskeleton.la
 endif
+# The headers, and the library's .cc files: a /// comment at a definition in
+# a .cc file is a docstring too (geocal Phase 10 finding 30).
 NB_DOXYGEN_INPUT = $(addprefix $(srcdir)/, $(filter %.h, $(skeletoninc_HEADERS)))
+NB_DOXYGEN_INPUT += $(wildcard $(addprefix $(srcdir)/, $(filter %.cc, $(libskeleton_la_SOURCES))))
 
 # Test files
 EXTRA_DIST+= @srclib@/unit_test_support.h

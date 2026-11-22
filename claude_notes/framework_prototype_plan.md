@@ -558,6 +558,12 @@ can plan from. *Goes to:* framework's bug-finding phase when its plan gets one; 
 the python-only part (`pytests.sh`, `expected_changes.py`, `api_dump.py`). *If not done:* framework copies
 the kit from geocal and replaces the paths itself, without the planted-bug tests.
 
+*A pattern for reading files, from geocal (2026-11-21, batch 2 of its Phase 10 fixes), for framework's
+readers:* `read_count` (a count read from a file is rejected if negative, and the error names the field)
+and `check_characters_left` (before allocating an array of the size a count implies, check that the input
+has that many characters left). geocal's `lib/GeoCalCore/Support/tre_support.h`. The skeleton's `MemoryRasterSample`
+finding (P11 findings file, 3) is the same class of bug from python arguments instead of a file.
+
 ### Also worth doing once: the size of 300 binding files
 
 Not a pattern but a measurement the skeleton makes cheaply: generate about 300 small synthetic classes and

@@ -243,3 +243,41 @@ def test_objects_through_pool(method):
     with multiprocessing.get_context(method).Pool(2) as p:
         res = p.map(_describe, [a, d])
     assert res == [("ArraySample", [4.0, 5.0, 6.0]), ("DirectorForPool", 4, "pool")]
+
+
+# --- names hidden across classes ---
+
+
+def _attribute_kind(v):
+    if isinstance(v, property) or type(v).__name__ == "getset_descriptor":
+        return "property"
+    if isinstance(v, type):
+        return "class"
+    # nanobind: nb_method for a method, nb_func for a static method
+    if isinstance(v, (staticmethod, classmethod)) or type(v).__name__ == "nb_func":
+        return "static method"
+    if callable(v):
+        return "method"
+    return "value"
+
+
+def test_no_attribute_hides_a_base_attribute_of_another_kind():
+    """A derived class binding a name its base binds as another kind (a
+    property hiding a method, or the reverse) makes the base's one
+    unreachable on derived objects. check_binding_names.py sees only one
+    class; this walks the module (from geocal's batch 2)."""
+    found = []
+    for cls in bound_classes():
+        for name, v in vars(cls).items():
+            if name.startswith("__"):
+                continue
+            for base in cls.__mro__[1:]:
+                if name in vars(base):
+                    k, kb = _attribute_kind(v), _attribute_kind(vars(base)[name])
+                    if k != kb:
+                        found.append(
+                            f"{cls.__name__}.{name} ({k}) hides "
+                            f"{base.__name__}.{name} ({kb})"
+                        )
+                    break
+    assert found == []

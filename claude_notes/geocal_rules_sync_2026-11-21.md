@@ -108,6 +108,29 @@ trampoline, finds the property where nanobind looks for a bound function, takes 
 the `int` it returns (`TypeError`). The skeleton's pattern for a virtual property is the `_v_` methods with a
 `def_prop_rw` that calls them (nanobind README, "A virtual property"). For geocal's session to check and fix.
 
+## From geocal's batches 2, 2b and 2c (2026-11-21), taken here
+
+`geocal-repo-8a` reported four lessons (FYI, nothing asked back). What the skeleton did:
+
+1. **`check_binding_names.py` missed chained bindings** (`c.def(...).def(...)`, or a chain on the
+   `nb::class_` expression): its pattern needed a receiver word before each `.def`. A chained binding now
+   has the receiver of its chain (`check_binding_names_test.py::test_chained`). Still not seen, now said in
+   the docstring and the nanobind README: names bound in helper functions. Over geocal's 43 binding files
+   at the time it still finds nothing. **For geocal: copy `check_binding_names.py` on the next sync.**
+   The cross-class case is geocal's test, taken here as
+   `rules_behavior_test.py::test_no_attribute_hides_a_base_attribute_of_another_kind` (nanobind keeps a
+   method as `nb_method` and a static method as `nb_func` in the class dict; the test tells them apart by
+   that). Nothing found in the skeleton; checked to report a property hiding a method.
+2. **Finding 30, `.cc` files in the docstring input:** `lib/lib.am` adds the library's `.cc` files to
+   `NB_DOXYGEN_INPUT` (geocal's form), `CMakeLists.txt` adds `LIB_SRC` to doxygen's input and to the stamp's
+   dependencies, and `nanobind.am`'s comment and the nanobind README say so. Four more documented names in
+   the skeleton (`Exception::capture`, three `IostreamSample` methods) and one longer docstring (the
+   serialization functions' notes, from `serialize_function.cc`).
+3. **A `///` comment followed by `namespace {`:** none in the skeleton; the README's docstring rule now
+   says to put the anonymous namespace above the comment.
+4. **`read_count` and `check_characters_left`** (geocal's `tre_support.h`): recorded for framework under
+   P11 in `framework_prototype_plan.md`.
+
 ## What's left different
 
 After the copy back, `diff -r` of the two `cxx_python_rules/` should show only geocal's `DirChange` in

@@ -15,7 +15,14 @@ else, as a property twice, or as both a method and a static method.
 
 Each nb::class_ (or nb::bind_vector) statement starts a class; the
 bindings after it, up to the next one, are its own, by receiver variable
-(c.def...). Prints one line per name and exits 1 if there is any.
+(c.def...); a binding chained on another (c.def(...).def(...), or on the
+nb::class_ expression itself) has the receiver of its chain. Prints one
+line per name and exits 1 if there is any.
+
+Not seen: names bound in a helper function (bind_observable_methods(c,
+...)), and a name in a derived class hiding a base class name of another
+kind. A test over the module finds the second (rules_behavior_test.py,
+test_no_attribute_hides_a_base_attribute_of_another_kind).
 """
 
 from __future__ import annotations
@@ -27,7 +34,8 @@ from itertools import pairwise
 from pathlib import Path
 
 _CLASS = re.compile(r"\bnb::(?:class_|bind_vector|bind_map)\s*<")
-_BIND = re.compile(r"\b(\w+)\s*\.\s*(def\w*)\s*\(\s*\"(\w+)\"")
+_BIND = re.compile(r"\.\s*(def\w*)\s*\(\s*\"(\w+)\"")
+_RECEIVER = re.compile(r"\b(\w+)\s*$")
 
 
 def _kind(method: str) -> str:
@@ -50,8 +58,13 @@ def duplicate_names(text: str) -> list[str]:
     res = []
     for b, e in pairwise(starts):
         kinds: dict[tuple[str, str], list[str]] = defaultdict(list)
+        recv = "(class)"  # a chain on the nb::class_ expression
         for m in _BIND.finditer(text, b, e):
-            recv, method, name = m.groups()
+            method, name = m.groups()
+            # c.def(...) names its receiver; ).def(...) continues a chain
+            r = _RECEIVER.search(text, max(b, m.start() - 80), m.start())
+            if r:
+                recv = r.group(1)
             if recv == "m":  # module functions
                 continue
             kinds[(recv, name)].append(_kind(method))
