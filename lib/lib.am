@@ -60,6 +60,10 @@ skeletoninc_HEADERS+= @srclib@/sub_state_sample.h
 libskeleton_la_SOURCES+= @srclib@/sub_state_sample.cc
 skeletoninc_HEADERS+= @srclib@/spectrum_observer_sample.h
 libskeleton_la_SOURCES+= @srclib@/spectrum_observer_sample.cc
+skeletoninc_HEADERS+= @srclib@/virtual_property_sample.h
+libskeleton_la_SOURCES+= @srclib@/virtual_property_sample.cc
+skeletoninc_HEADERS+= @srclib@/in_place_sample.h
+libskeleton_la_SOURCES+= @srclib@/in_place_sample.cc
 # Samples of the patterns geocal and framework use
 skeletoninc_HEADERS+= @srclib@/null_deleter.h
 skeletoninc_HEADERS+= @srclib@/observer.h
@@ -105,6 +109,8 @@ NB_SRC += @srclib@/thread_example_nb.cc
 NB_SRC += @srclib@/virtual_diamond_example_nb.cc
 NB_SRC += @srclib@/sub_state_sample_nb.cc
 NB_SRC += @srclib@/spectrum_observer_sample_nb.cc
+NB_SRC += @srclib@/virtual_property_sample_nb.cc
+NB_SRC += @srclib@/in_place_sample_nb.cc
 NB_SRC += @srclib@/with_parameter_like_nb.cc
 NB_SRC += @srclib@/skeleton_nb_module.cc
 # The stub (_bindings.pyi) also has the methods the python package adds to
@@ -150,6 +156,7 @@ skeleton_test_all_SOURCES+= @srclib@/array_sample_test.cc
 skeleton_test_all_SOURCES+= @srclib@/blitz_copy_rule_test.cc
 skeleton_test_all_SOURCES+= @srclib@/sub_state_sample_test.cc
 skeleton_test_all_SOURCES+= @srclib@/spectrum_observer_sample_test.cc
+skeleton_test_all_SOURCES+= @srclib@/virtual_property_sample_test.cc
 skeleton_test_all_SOURCES+= @srclib@/thread_example_test.cc
 skeleton_test_all_SOURCES+= @srclib@/blitz_mdspan_test.cc
 skeleton_test_all_SOURCES+= @srclib@/raster_sample_test.cc

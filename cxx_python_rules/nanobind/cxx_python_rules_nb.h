@@ -36,6 +36,8 @@
 #include <string_view>
 #include <string>
 #include <vector>
+#include <tuple>
+#include <type_traits>
 #include <utility>
 
 #ifndef CXX_PYTHON_RULES_NB_PACKAGE
@@ -534,6 +536,57 @@ nanobind::object call_override(nanobind::handle F, const A&... Args)
 }
 
 //-----------------------------------------------------------------------
+/// An in/out argument of a python override (CXX_PYTHON_RULES_NB_OVERRIDE_INOUT):
+/// an object of a bound class goes by reference, as in override_arg; a
+/// non-const reference to anything else (a std::vector, a blitz::Array,
+/// a std::string) is converted, and after the override has run the python
+/// object, which it may have changed in place, is converted back into the
+/// C++ argument. A blitz::Array of another shape is resized.
+//-----------------------------------------------------------------------
+
+template<class T> void assign_back(T& Ref, std::type_identity_t<T>&& V)
+{
+  if constexpr(requires { Ref.resize(V.shape()); }) {
+    if(!all(Ref.shape() == V.shape()))
+      Ref.resize(V.shape());
+    Ref = V;
+  } else
+    Ref = std::move(V);
+}
+
+// Hidden, as nanobind's own types are (it holds a nanobind object).
+template<class T> struct __attribute__((visibility("hidden"))) inout_arg {
+  static constexpr bool by_reference = nanobind::detail::is_base_caster_v<
+      nanobind::detail::make_caster<std::remove_const_t<T>>>;
+  static constexpr bool copy_back =
+      !by_reference && !std::is_const_v<T> && !std::is_arithmetic_v<T>;
+  T& ref;
+  nanobind::object obj;
+  explicit inout_arg(T& X) : ref(X)
+  {
+    if constexpr(by_reference)
+      obj = nanobind::cast(const_cast<std::remove_const_t<T>*>(&X),
+                           nanobind::rv_policy::reference);
+    else
+      obj = nanobind::cast(X);
+  }
+  void back()
+  {
+    if constexpr(copy_back)
+      assign_back(ref, nanobind::cast<std::remove_const_t<T>>(obj));
+  }
+};
+
+template<class... A>
+nanobind::object call_override_inout(nanobind::handle F, A&... Args)
+{
+  std::tuple<inout_arg<A>...> a{inout_arg<A>(Args)...};
+  nanobind::object r = std::apply([&](auto&... x) { return F(x.obj...); }, a);
+  std::apply([](auto&... x) { (x.back(), ...); }, a);
+  return r;
+}
+
+//-----------------------------------------------------------------------
 /// Make a bound class unhashable (__hash__ = None), for a class whose ==
 /// compares values and whose objects can change: python's rule for such a
 /// class, which nanobind doesn't apply (it keeps the identity hash, so
@@ -596,6 +649,36 @@ template<> inline void override_result<void>(nanobind::handle, const char*)
   nanobind::detail::ticket nb_ticket(nb_trampoline, name, nb_hash, true);      \
   return cxx_python_rules_nb::override_result<nb_ret_type>(                    \
       cxx_python_rules_nb::call_override(                                      \
+          nb_trampoline.base().attr(nb_ticket.key), __VA_ARGS__),              \
+      name)
+
+//-----------------------------------------------------------------------
+/// The same, for a virtual function whose python override changes an
+/// argument in place that isn't an object of a bound class, e.g.
+/// state_vector_name(const StateVector&, blitz::Array<std::string, 1>&):
+/// the argument goes to python converted, and comes back converted
+/// (call_override_inout). Arguments of bound classes go by reference, as
+/// with _REFS. Pure and non-pure forms.
+//-----------------------------------------------------------------------
+
+#define CXX_PYTHON_RULES_NB_OVERRIDE_INOUT(name, func, ...)                    \
+  using nb_ret_type = decltype(NBBase::func(__VA_ARGS__));                     \
+  constexpr uint64_t nb_hash = nanobind::detail::str_hash(name);               \
+  nanobind::detail::ticket nb_ticket(nb_trampoline, name, nb_hash, false);     \
+  if(nb_ticket.key.is_valid()) {                                               \
+    return cxx_python_rules_nb::override_result<nb_ret_type>(                  \
+        cxx_python_rules_nb::call_override_inout(                              \
+            nb_trampoline.base().attr(nb_ticket.key), __VA_ARGS__),            \
+        name);                                                                 \
+  } else                                                                       \
+    return NBBase::func(__VA_ARGS__)
+
+#define CXX_PYTHON_RULES_NB_OVERRIDE_PURE_INOUT(name, func, ...)               \
+  using nb_ret_type = decltype(NBBase::func(__VA_ARGS__));                     \
+  constexpr uint64_t nb_hash = nanobind::detail::str_hash(name);               \
+  nanobind::detail::ticket nb_ticket(nb_trampoline, name, nb_hash, true);      \
+  return cxx_python_rules_nb::override_result<nb_ret_type>(                    \
+      cxx_python_rules_nb::call_override_inout(                                \
           nb_trampoline.base().attr(nb_ticket.key), __VA_ARGS__),              \
       name)
 

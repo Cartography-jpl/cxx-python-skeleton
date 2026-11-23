@@ -29,6 +29,8 @@ void init_thread_example(nb::module_& m);
 void init_virtual_diamond_example(nb::module_& m);
 void init_sub_state_sample(nb::module_& m);
 void init_spectrum_observer_sample(nb::module_& m);
+void init_virtual_property_sample(nb::module_& m);
+void init_in_place_sample(nb::module_& m);
 
 NB_MODULE(_bindings, m)
 {
@@ -64,4 +66,6 @@ NB_MODULE(_bindings, m)
   init_virtual_diamond_example(m);
   init_sub_state_sample(m);
   init_spectrum_observer_sample(m);
+  init_virtual_property_sample(m);
+  init_in_place_sample(m);
 }

@@ -574,6 +574,26 @@ the python object); `Diamond`'s bindings call the virtual functions directly, so
 with `trampoline_tag` dispatch, or a subclass's `super()` would recurse. `Diamond()` became protected for the
 director's serialization. Tests: `diamond_director_test.py` (4, pickle and kept alive included).
 
+**Items 4 to 7 done 2026-11-23; P6 is done.**
+* Item 4: `lib/virtual_property_sample.{h,cc,_nb.cc}`: `ShapeLike::num_channels` pure (`_abstract`),
+  `FixedShape` implementing it below (`_derived` with an abstract base), `SizedLike::size` (`_derived` alone).
+  The binding pattern (README "Writing bindings"): the property calls `self._v_NAME()`, the trampoline
+  overrides by `_v_NAME`, each implementing class binds `_v_NAME` with `trampoline_tag` dispatch. Tests: a
+  subclass of `FixedShape` that doesn't override gets 3, not a pure-virtual error (the converter's current
+  silent bug); a pure one not overridden raises; super(); an exception through C++; pickle; kept alive.
+* Item 5: `lib/in_place_sample.{h,cc,_nb.cc}`, `EffectLike`: `apply_effect(SpectrumValue&, const GridLike&)`
+  pure (`_PURE_REFS`), `extend(int, SpectrumValue&)` (`_REFS`), and the two forms with an unbound type,
+  `fill(blitz::Array<double, 1>&)` and `add_names(std::vector<std::string>&)`, with the new
+  **`CXX_PYTHON_RULES_NB_OVERRIDE_INOUT` / `_PURE_INOUT`**: converted to python and back after the
+  override (`call_override_inout`, `assign_back` resizes a blitz array). C++ sees every change;
+  a value that can't convert back raises. `blitz::Array<std::string, 1>&` waits for its caster (P7 item 3).
+* Item 6: the enums were done for geocal (`binding_patterns_sample.h`); added `AccessHolder`, serialized and
+  bound in another file than the enum: parameter, property, `int` accepted, `TypeError` for a string, pickle.
+* Item 7: decided: methods written in python, attached after import in a module of the package
+  (`python/skeleton/spectrum_extension.py`, geocal's `*_extension.py`); C++ only for code that needs C++. The
+  stub shows them (test runs on the installed package).
+All of P6 passes in the default build, `make installcheck` and the CMake ASan+UBSan build.
+
 *Goes to:* framework §6.4, F5 steps 2 and 4. *If not done:* each shape is settled on its first framework class
 in the rehearsal, without ASan-tested samples to copy.
 
@@ -810,6 +830,7 @@ attributes and 570 shared-pointer types over 300 files). *If not done:* framewor
 | 2026-11-20 | P11 added, from geocal's Phase 10 session | A bug-finding kit: geocal's probes made project independent, each tested on a planted bug, and run on the skeleton's casters and rules first. With it, in `implementation_plan.md` §0: the sync of the rules library from geocal (eight files differ), a decimal-comma locale configuration, and two checks (a name bound twice in a class, a `load` that throws). Nothing built |
 | 2026-11-23 | Started on rifle (maintainer: the "geocal first" hold was about frenchpeas's load, not an order; commits allowed for this plan; do the plan in its order) | Fresh autotools and CMake builds in `cxx-python-skeleton-build/{auto,cmake}` pass (368 python tests) |
 | 2026-11-23 | P4 item 1 (with 2, 3, 5) | CMake `SKELETON_SANITIZERS`, `SKELETON_COVERAGE` + `coverage` target, `SKELETON_WERROR`; configure `--enable-coverage`; `ci_local.sh` `cmake-asan`. Found: `blitz.pc`'s `-DNDEBUG -O2` on every CMake compile line (Debug had asserts off); fixed. Coverage numbers equal on both build systems |
+| 2026-11-23 | P6 items 4 to 7 | Virtual properties (pure, derived below pure, derived alone), in-place arguments (new `CXX_PYTHON_RULES_NB_OVERRIDE_INOUT`), an enum used from another file and pickled, python methods on a bound class. P6 done |
 | 2026-11-23 | P6 items 1, 3 | Observers of a `shared_ptr` and a vector (found: `Observable<T>` couldn't be derived from for such a T; fixed with `observable_value_type`), a director deep in the virtual diamond |
 | 2026-11-23 | P6 item 2 | A class-template director and a director derived from an instance: trampoline class template on the bound class, `trampoline_tag` for super() dispatch, `SKELETON_SERIALIZE_INSTANTIATE`; tests incl. pickle, under ASan |
 | 2026-11-23 | P3 | `serialize_macros.py`: 16 tests, more shapes, `register_serialized_base` for templates (decision 24); framework dry run 644 changes in 462 files, one line left for a person |

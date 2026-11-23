@@ -124,6 +124,24 @@ void init_foo(nb::module_& m)
   for the call into python. With more arguments, `CXX_PYTHON_RULES_NB_OVERRIDE_REFS`
   (`CXX_PYTHON_RULES_NB_OVERRIDE_PURE_REFS` for a pure virtual), which pass each object of a
   bound class by reference and convert the other arguments as usual.
+* An override that changes an argument in place that isn't an object of a bound class (a
+  `blitz::Array&`, a `std::vector&`, framework's `blitz::Array<std::string, 1>&`) uses
+  `CXX_PYTHON_RULES_NB_OVERRIDE_INOUT` (`_PURE_INOUT`): the argument goes to python converted, and
+  what python left in it is converted back into the C++ argument (a blitz array of another shape
+  is resized). Bound objects still go by reference. Sample: `lib/in_place_sample_nb.cc`.
+* A trampoline that is a class template (the overrides of a class template's virtual functions,
+  reused by derived directors) and any trampoline whose class's methods are bound elsewhere also
+  derive from `cxx_python_rules_nb::trampoline_tag`, and the bound methods check
+  `dynamic_cast<const trampoline_tag*>(&self)` to call the C++ implementation for a python
+  `super()` call (`lib/sub_state_sample_nb.cc`, `virtual_diamond_example_nb.cc`).
+* A virtual property overridden from python: the property calls `self._v_NAME()`, the trampoline
+  overrides with the name `_v_NAME` (`NB_OVERRIDE_PURE_NAME` where it is pure), and each class that
+  implements it binds `_v_NAME` with the dispatch above, so a subclass of an implementing class
+  that doesn't override gets the C++ function (`lib/virtual_property_sample_nb.cc`).
+* For a `std::shared_ptr` argument (an `Observer<std::shared_ptr<X>>`), `NB_OVERRIDE_NAME`:
+  python gets the object it points to (`observer_nb.h`).
+* Python methods added to a bound class go in a module of the package that attaches them after
+  import (`python/skeleton/spectrum_extension.py`); the stub shows them.
 * Compile the binding files *without* `-fvisibility=hidden` (see `nanobind.am`); nanobind's own
   source keeps it.
 * Run the binding tests under AddressSanitizer at each change: a wrong pointer adjustment can

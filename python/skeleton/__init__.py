@@ -15,6 +15,9 @@ from .cxx_shelve import (
 from .dummy import (
     dummy_func,
 )
+from .spectrum_extension import (
+    spectrum_names,
+)
 
 __all__ = [
     "SQLiteShelf",
@@ -22,6 +25,7 @@ __all__ = [
     "have_jsonpickle",
     "read_shelve",
     "shelve_time_after",
+    "spectrum_names",
     "write_shelve",
 ]
 # </AUTOGEN_INIT>
