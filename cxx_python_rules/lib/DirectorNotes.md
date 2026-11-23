@@ -89,6 +89,11 @@ through one):
   python object), then `director_hook` (`cxx_python_rules/lib/director_hook.h`, set by the
   extension module) gives the archive's `shared_ptr` a reference to the python object, as for
   any `shared_ptr` from python.
+* A python subclass that defines `__getstate__` / `__setstate__` gets them used, as pickle does
+  for a python class: `python_object` then holds what `__getstate__` returned, and reading calls
+  `__setstate__` (before 2026-11-23 they were ignored and `__dict__` was written; such archives,
+  and SWIG's, still load: a dict goes to `__setstate__` or into `__dict__`). Tested in
+  `python/tests/unit/python_contracts_test.py`.
 * Known limitation: C++ objects in a python subclass's `__dict__` are pickled as separate
   archives, so sharing between them and the C++ part is lost
   (`test_director_example_object_tracking`, a strict `xfail`; re-entrant pickling was set

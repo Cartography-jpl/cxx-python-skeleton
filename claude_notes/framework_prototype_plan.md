@@ -674,6 +674,22 @@ what this feeds is the nanobind column of that suite, F5 step 11's acceptance, a
 *Done when:* the four tests are in `python/tests/unit` and pass. *If not done:* framework writes them as the
 nanobind column of its FT6 suite during F5.
 
+**Done 2026-11-23 (rifle).** `python/tests/unit/python_contracts_test.py`: (1) `metaclass=abc.ABCMeta` on a
+subclass raises `TypeError: metaclass conflict` (an `abc` mixin without the metaclass works); (2) a director
+subclass with a python mixin in both base orders: construct, override (also called from C++), pickle and
+deepcopy while holding C++ objects, a `weak_ptr` after it in the same archive keeps its target (F1.1); (3)
+`None` where C++ allows null, `TypeError` where not; (4) `isinstance` with a secondary base is `False`
+while C++ accepts the object. **Finding fixed:** a subclass's own `__getstate__`/`__setstate__` were ignored
+by the director serialization (it wrote and restored `__dict__`); now used, as pickle does
+(`_nanobind_support.director_dumps`/`director_set_state`; old archives still load; DirectorNotes.md).
+**Pinned, not fixed:** a `weak_ptr` inside the subclass's `__dict__` to an object of the outer archive comes
+back null (the documented limitation: the `__dict__` is a separate archive); a strict `xfail`.
+**Also found (CMake):** the python files from `cxx_python_rules/` were copied with `file(COPY)` at configure
+time only, so an edited `_nanobind_support.py` stayed stale in CMake builds; a fork-pool worker then failed to
+unpickle and `multiprocessing.Pool` hung (it never returns a task whose worker died reading it). Now
+`configure_file(... COPYONLY)`, which reconfigures on a change. Framework copies python files the same way:
+check it.
+
 ### P9. Checked column-major views (waits for framework F6)
 
 New construction, not a check around something existing: `to_mdspan` gives `layout_stride` for everything
@@ -890,6 +906,7 @@ recompiles one file per changed binding; nothing here argues for more than one m
 | 2026-11-20 | P11 added, from geocal's Phase 10 session | A bug-finding kit: geocal's probes made project independent, each tested on a planted bug, and run on the skeleton's casters and rules first. With it, in `implementation_plan.md` §0: the sync of the rules library from geocal (eight files differ), a decimal-comma locale configuration, and two checks (a name bound twice in a class, a `load` that throws). Nothing built |
 | 2026-11-23 | Started on rifle (maintainer: the "geocal first" hold was about frenchpeas's load, not an order; commits allowed for this plan; do the plan in its order) | Fresh autotools and CMake builds in `cxx-python-skeleton-build/{auto,cmake}` pass (368 python tests) |
 | 2026-11-23 | P4 item 1 (with 2, 3, 5) | CMake `SKELETON_SANITIZERS`, `SKELETON_COVERAGE` + `coverage` target, `SKELETON_WERROR`; configure `--enable-coverage`; `ci_local.sh` `cmake-asan`. Found: `blitz.pc`'s `-DNDEBUG -O2` on every CMake compile line (Debug had asserts off); fixed. Coverage numbers equal on both build systems |
+| 2026-11-23 | P8 | The four contract tests; found and fixed: `__getstate__`/`__setstate__` of a python subclass were ignored by director serialization |
 | 2026-11-23 | 300-file measurement | 300 binding files: 70 s at -j30, 34 min serial, 7 MB, import 0.13 s, stubgen 0.3 s; NB_STATIC and NB_SHARED the same |
 | 2026-11-23 | P7 | `ArrayAdLike` family over the rank, `AutoDerivativeLike` with arithmetic, object arrays (cost: 7 and 2.5 us per element in a debug build), string arrays incl. in/out as lists. P7 done |
 | 2026-11-23 | P5 steps 2 to 4 | Frozen-output fixtures (277b657), `_derived` and in/out overrides in the converter; framework's unmarked problems 91 to 19 (all `ostream&` in `print`). P5 done |

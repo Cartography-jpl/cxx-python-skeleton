@@ -430,7 +430,8 @@ template<class Base, class C> void printable_via(C& cls)
 /// of a C++ class, inside a boost archive. The C++ part is written as
 /// the C++ base class, plus "python_object", a pickle of the python
 /// class and __dict__ (in the form the SWIG bindings wrote, so archives
-/// written by them still load). Reading it makes the python object first, and
+/// written by them still load), or of what the class's own __getstate__
+/// returns (then its __setstate__ restores it). Reading it makes the python object first, and
 /// the C++ object in place (the python object owns it); director_hook
 /// then gives the archive's shared_ptr ownership of the python object.
 //-----------------------------------------------------------------------
@@ -466,7 +467,8 @@ void director_load(const std::string& Python_object, Tramp* D,
   nb::object inst = nb::inst_reference(cs[0], static_cast<void*>(D));
   Construct_func(D);
   try {
-    nb::getattr(inst, "__dict__").attr("update")(cs[1]);
+    // __setstate__ if the class has one, else __dict__.update.
+    support().attr("director_set_state")(inst, cs[1]);
     pending_director()[static_cast<GenericObject*>(D)] = inst;
   } catch(...) {
     // inst doesn't own D, so dropping it leaves D alone.

@@ -116,16 +116,35 @@ class _Unpickler(pickle.Unpickler):
 
 
 def director_dumps(obj: Any) -> bytes:
-    state = dict(getattr(obj, "__dict__", {}))
+    # The class's own __getstate__ if it has one (as pickle would use it),
+    # else the __dict__ (the form the SWIG bindings wrote).
+    getstate = getattr(type(obj), "__getstate__", None)
+    if getstate is not None and getstate is not object.__getstate__:
+        state = obj.__getstate__()
+    else:
+        state = dict(getattr(obj, "__dict__", {}))
     return pickle.dumps(_DirectorState(type(obj), state))
 
 
-def director_loads(data: bytes) -> tuple[type, dict[str, Any]]:
+def director_loads(data: bytes) -> tuple[type, Any]:
     p = _Unpickler(io.BytesIO(data)).load()
-    state = dict(p.state or {})
-    # Archives written by the SWIG bindings have this entry, always None
-    state.pop("this", None)
+    state = p.state
+    if state is None or isinstance(state, dict):
+        state = dict(state or {})
+        # Archives written by the SWIG bindings have this entry, always None
+        state.pop("this", None)
     return p.cls, state
+
+
+def director_set_state(inst: Any, state: Any) -> None:
+    """Restore the python state of a python subclass object read from an
+    archive: the class's own __setstate__ if it has one, else update
+    __dict__."""
+    setstate = getattr(type(inst), "__setstate__", None)
+    if setstate is not None:
+        inst.__setstate__(state)
+    else:
+        inst.__dict__.update(state)
 
 
 # Pickles written with the SWIG bindings, including .json and .db shelves of
