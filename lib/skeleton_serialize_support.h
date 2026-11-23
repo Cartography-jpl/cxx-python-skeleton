@@ -28,10 +28,11 @@
 #define SKELETON_BASE_OBJECT_NVP(BASE) BOOST_SERIALIZATION_BASE_OBJECT_NVP(BASE)
 // The base class BASE without a name of its own, to write with a name
 // chosen here: ar & SKELETON_NVP2("Name", SKELETON_BASE_OBJECT(Base)). For a
-// base whose name isn't a usable XML element name (a template instance:
-// give it an alias first) or whose archives used another name.
-#define SKELETON_BASE_OBJECT(BASE)                                             \
-  boost::serialization::base_object<BASE>(*this)
+// base whose name isn't a usable XML element name (a template instance;
+// variadic, so the type may have commas) or whose archives used another
+// name.
+#define SKELETON_BASE_OBJECT(...)                                              \
+  boost::serialization::base_object<__VA_ARGS__>(*this)
 // In serialize(): go on to save() and load() (class declared with
 // SKELETON_SERIALIZABLE_WITH_SPLIT).
 #define SKELETON_SPLIT_SAVE_LOAD(ar, version)                                  \
@@ -61,6 +62,20 @@
 #define SKELETON_BASE(NAME, BASE)                                              \
   boost::serialization::void_cast_register<Skeleton::NAME, Skeleton::BASE>();
 #define SKELETON_GENERIC_BASE(NAME) SKELETON_BASE(NAME, GenericObject);
+
+namespace Skeleton {
+//-----------------------------------------------------------------------
+/// In serialize() (or save() and load()): register the cast from Derived
+/// to Base, what SKELETON_BASE(NAME, BASE) does, for types the macro can't
+/// take: a class template's own type or any type with a comma, e.g.
+/// register_serialized_base<ArrayAd<T, D>, GenericObject>().
+//-----------------------------------------------------------------------
+
+template<class Derived, class Base> void register_serialized_base()
+{
+  boost::serialization::void_cast_register<Derived, Base>();
+}
+}
 
 #endif
 

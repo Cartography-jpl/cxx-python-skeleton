@@ -291,6 +291,19 @@ What is left of the step:
 §13. *Goes to:* framework F1 step 8. *If not done:* framework runs the script as it is; the hand work is 11
 lines.
 
+**Done 2026-11-23 (rifle).** Decision 24 (`implementation_plan.md` §13): class templates register a base
+with `register_serialized_base<Derived, Base>()`, a function template in the serialize support header (a
+macro argument can't hold `ArrayAd<T, D>`'s comma), and `SKELETON_BASE_OBJECT` is variadic. The script
+now also handles the friend line before, between or after the declarations (the shape geocal did by hand),
+`boost::serialization::base_object<X>(*this)` (to `*_BASE_OBJECT`, commas included) and
+`void_cast_register<D, B>()` (to `register_serialized_base`); a `*_BASE_OBJECT_NVP` of a type with a comma is
+left and listed (its name isn't an XML element name, so the archive's name has to be decided).
+`TemplateSample` uses `register_serialized_base` (golden unchanged). Tests:
+`python/tests/unit/serialize_macros_test.py` (16, in `make check`), one per shape, the shapes left alone, the
+definitions masked, and the skeleton's `lib/` with nothing left to convert. Over framework (dry run, `150ba1ab6`):
+**644 changes in 462 files**, 152 lines left in the support files, and one class:
+`state_mapping_basis_matrix.h:56` has a constructor between its friend line and `serialize` (one line by hand).
+
 ### P4. The CMake reference build: the options framework copies
 
 *Question.* framework builds with CMake and copies from `CMakeLists.txt`. Which options does the autotools
@@ -750,6 +763,7 @@ attributes and 570 shared-pointer types over 300 files). *If not done:* framewor
 | 2026-11-20 | P11 added, from geocal's Phase 10 session | A bug-finding kit: geocal's probes made project independent, each tested on a planted bug, and run on the skeleton's casters and rules first. With it, in `implementation_plan.md` §0: the sync of the rules library from geocal (eight files differ), a decimal-comma locale configuration, and two checks (a name bound twice in a class, a `load` that throws). Nothing built |
 | 2026-11-23 | Started on rifle (maintainer: the "geocal first" hold was about frenchpeas's load, not an order; commits allowed for this plan; do the plan in its order) | Fresh autotools and CMake builds in `cxx-python-skeleton-build/{auto,cmake}` pass (368 python tests) |
 | 2026-11-23 | P4 item 1 (with 2, 3, 5) | CMake `SKELETON_SANITIZERS`, `SKELETON_COVERAGE` + `coverage` target, `SKELETON_WERROR`; configure `--enable-coverage`; `ci_local.sh` `cmake-asan`. Found: `blitz.pc`'s `-DNDEBUG -O2` on every CMake compile line (Debug had asserts off); fixed. Coverage numbers equal on both build systems |
+| 2026-11-23 | P3 | `serialize_macros.py`: 16 tests, more shapes, `register_serialized_base` for templates (decision 24); framework dry run 644 changes in 462 files, one line left for a person |
 | 2026-11-23 | P1 | `.clang-tidy` brought together with geocal's (differences each with a reason), `SKELETON_BASE_OBJECT` and `SKELETON_EXPORT_IMPLEMENT` with `TemplateSample`, the Blitz copy-rule test and README rule, `[[maybe_unused]]` version parameters |
 | 2026-11-23 | P4 items 4 and table | CMake stubs (identical to autotools'), the docstring-name test (found the rules library's functions under a macro name in doxygen, and CMake's doxygen input missing the rules headers; fixed), the parity table in `README.md`. P4 done |
 | 2026-11-23 | P0 | `md` is `std::mdspan` with gcc 16 (configure/CMake decide, recorded in `skeleton_config.h`), Kokkos otherwise; `submdspan` replaced by a Blitz slice; `env/gcc16`, `env/clang16` and their `ci_local.sh` configurations. Passes with gcc 14, 15, 16 (both ways) and clang 22 on libstdc++ 16 with lint |

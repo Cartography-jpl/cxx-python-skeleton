@@ -298,6 +298,7 @@ apply it there (or record why not) in geocal's plan:
 | **`md` is `std::mdspan` with gcc 16 (geocal, framework)** | 2026-11-23, P0 | Take `cxx_python_rules_mdspan.h` and the configure test (`config/m4_local/skeleton_common.m4`, `--without-std-mdspan`) or CMake's (`SKELETON_STD_MDSPAN`), and put `@<prefix>_no_std_mdspan@#define CXX_PYTHON_RULES_STD_MDSPAN 1` in the installed configuration header. Don't use `md::submdspan` (C++26 in libstdc++): slice the Blitz array and take its view. clang 22 parses libstdc++ 16's `<mdspan>` (and clang-tidy runs) in C++23 mode. |
 | **Docstring names: every `doc("...")` exists (geocal, framework)** | 2026-11-23, P4 item 4 | Take `doxy2nanobind.py`, `doxygen_nanobind.cfg` (`PREDEFINED` `CXX_PYTHON_RULES_NAMESPACE=$(NB_NAMESPACE)`), `nanobind.am` (set `NB_NAMESPACE` in the project's `.am`), the `docstring_missing` part of `cxx_python_rules_nb.{h,cc}`, and `test_docstring_names`. Without `NB_NAMESPACE` doxygen names the rules library's functions after the macro and they get no docstrings. Expect the test to list misspelled or renamed `doc()` names in a large binding set. |
 | **`.clang-tidy`, two macros, the Blitz copy rule (geocal, framework)** | 2026-11-23, P1 | The skeleton's `.clang-tidy` now has geocal's general settings, and its header says why the rest differ: geocal can take the file and turn its three `bugprone-*` checks and two options back on/off with the reasons there. `SKELETON_BASE_OBJECT`/`SKELETON_EXPORT_IMPLEMENT` are in `serialize_support.h.sample`, as geocal has them. framework: `ArrayAd` breaks `std::swap`/`std::sort` (`blitz_copy_rule_test.cc`); only deep-copy classes may be swapped or sorted. |
+| **`serialize_macros.py`: tests, more shapes (framework)** | 2026-11-23, P3, decision 24 | The script handles the friend line anywhere next to the declarations, `base_object<X>(*this)` (commas too), and `void_cast_register` (to `register_serialized_base`); 16 tests. On framework (dry run): 644 changes in 462 files; left: the support files and one class with a constructor between its friend line and `serialize` (`state_mapping_basis_matrix.h:56`). geocal can take the new script and `serialize_support.h.sample` (`register_serialized_base`, variadic `*_BASE_OBJECT`). |
 
 **Progress log** (update as phases complete; one line per step):
 | Phase / step | State | Notes |
@@ -1495,6 +1496,13 @@ example based on what geocal needs, and the bootstrap warning if simple. CMake i
 23. **Rename away from SWIG** (maintainer, 2026-11-06): repository `cxx-python-skeleton`, `cxx_python_rules/`
     (upstream `cxx-python-rules`), python package `skeleton_cxx._bindings`; full table in §0 "Naming". Breaking
     pickles and shelves is fine; only the test data in use has to keep working (it does, unchanged).
+
+24. **Class templates register their bases with a function, not a macro** (2026-11-23,
+    `framework_prototype_plan.md` P3): `register_serialized_base<Derived, Base>()` in the serialize support
+    header (`serialize_support.h.sample`), which takes any type, commas included. `script/serialize_macros.py`
+    converts framework's 10 `void_cast_register` lines to it; no `*_BASE` variant with template arguments
+    (a macro argument can't hold the commas of `ArrayAd<T, D>`), and no allow-list entries. `*_BASE_OBJECT` is
+    variadic for the same reason.
 
 **Open:**
 * *Answered 2026-11-06 (decision 23):* final module name (item 2) and repository name.

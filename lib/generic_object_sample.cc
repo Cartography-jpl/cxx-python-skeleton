@@ -43,6 +43,10 @@ template<class Archive>
 void TemplateSample<T, N>::save(
     Archive& ar, [[maybe_unused]] const unsigned int version) const
 {
+  // What SKELETON_BASE does, for the class template's own type (framework's
+  // class templates register GenericObject this way; base_object below
+  // registers the cast to GenericObjectA too).
+  register_serialized_base<TemplateSample<T, N>, GenericObject>();
   ar& SKELETON_NVP2("A", SKELETON_BASE_OBJECT(GenericObjectA));
   ar& SKELETON_NVP_(values);
 }
@@ -52,6 +56,7 @@ template<class Archive>
 void TemplateSample<T, N>::load(Archive& ar,
                                 [[maybe_unused]] const unsigned int version)
 {
+  register_serialized_base<TemplateSample<T, N>, GenericObject>();
   ar& SKELETON_NVP2("A", SKELETON_BASE_OBJECT(GenericObjectA));
   ar& SKELETON_NVP_(values);
 }
