@@ -8,6 +8,19 @@
 
 namespace Skeleton {
 template<class T> class Observable;
+
+//-----------------------------------------------------------------------
+/// True for an Observable<T> whose T is a value it passes to its
+/// observers (a std::shared_ptr or a std::vector, framework's
+/// Observable<std::shared_ptr<NamedSpectrum>>), not the observed class
+/// itself. Any class may derive from such an Observable.
+//-----------------------------------------------------------------------
+
+template<class T> inline constexpr bool observable_value_type = false;
+template<class T>
+inline constexpr bool observable_value_type<std::shared_ptr<T>> = true;
+template<class T>
+inline constexpr bool observable_value_type<std::vector<T>> = true;
 /****************************************************************/ /**
   Simple Mixin to be an Observer of another object of class T. We get
   notified when the other object is updated.
@@ -363,10 +376,18 @@ protected:
     merge_loaded(colist, Loaded_colist);
   }
   SKELETON_SERIALIZABLE_WITH_SPLIT();
+  // A value Observable (observable_value_type): any class derives from it
+  // (not CRTP: T is the value passed, not the derived class).
+  // NOLINTNEXTLINE(bugprone-crtp-constructor-accessibility)
+  Observable()
+    requires observable_value_type<T>
+  = default;
 private:
-  // Only T derives from Observable<T> (T is the observed class, which
-  // passes itself to notify_update_do).
-  Observable() = default;
+  // Otherwise only T derives from Observable<T> (T is the observed class,
+  // which passes itself to notify_update_do).
+  Observable()
+    requires(!observable_value_type<T>)
+  = default;
   friend T;
 };
 }
@@ -377,6 +398,17 @@ private:
 /// matching SKELETON_OBSERVER_SERIALIZE goes in its .cc file
 /// (observer_serialize_support.h).
 //-----------------------------------------------------------------------
+
+// The same for a T that isn't a name (a value Observable, e.g.
+// std::shared_ptr<Skeleton::Spectrum>): ALIAS names the typedefs
+// (ObserverALIAS, ObservableALIAS) and SKELETON_OBSERVER_SERIALIZE(ALIAS).
+#define SKELETON_EXPORT_OBSERVER_KEY2(ALIAS, ...)                              \
+  namespace Skeleton {                                                         \
+  using Observer##ALIAS = Observer<__VA_ARGS__>;                               \
+  using Observable##ALIAS = Observable<__VA_ARGS__>;                           \
+  }                                                                            \
+  SKELETON_EXPORT_KEY(Observer##ALIAS);                                        \
+  SKELETON_EXPORT_KEY(Observable##ALIAS);
 
 #define SKELETON_EXPORT_OBSERVER_KEY(NAME)                                     \
   namespace Skeleton {                                                         \

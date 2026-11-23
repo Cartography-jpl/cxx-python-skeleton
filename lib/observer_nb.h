@@ -12,9 +12,18 @@ namespace nb_observer __attribute__((visibility("hidden"))) {
   namespace nb = nanobind;
   using namespace nb::literals;
 
+  template<class T> inline constexpr bool is_shared_ptr = false;
+  template<class T>
+  inline constexpr bool is_shared_ptr<std::shared_ptr<T>> = true;
+
   //-----------------------------------------------------------------------
   /// Trampoline for Observer<T>. The notify functions pass the Observable
-  /// itself to a python override, not a copy (CXX_PYTHON_RULES_NB_OVERRIDE_REF).
+  /// itself to a python override, not a copy (CXX_PYTHON_RULES_NB_OVERRIDE_REF);
+  /// an opaque std::vector the same way (python sees the C++ vector). For a
+  /// T that is a std::shared_ptr (framework's Observer<shared_ptr<NamedSpectrum>>)
+  /// the shared_ptr is passed as it is (NB_OVERRIDE_NAME): python gets the
+  /// object it points to, not a copy (a pointer to the shared_ptr isn't a
+  /// bound type).
   //-----------------------------------------------------------------------
 
   template<class T> class PyObserver : public Observer<T> {
@@ -22,18 +31,30 @@ namespace nb_observer __attribute__((visibility("hidden"))) {
     NB_TRAMPOLINE(Observer<T>);
     void notify_update(const T& Observed_object) override
     {
-      CXX_PYTHON_RULES_NB_OVERRIDE_REF("notify_update", notify_update,
-                                       Observed_object);
+      if constexpr(is_shared_ptr<T>) {
+        NB_OVERRIDE_NAME("notify_update", notify_update, Observed_object);
+      } else {
+        CXX_PYTHON_RULES_NB_OVERRIDE_REF("notify_update", notify_update,
+                                         Observed_object);
+      }
     }
     void notify_add(T& Observed_object) override
     {
-      CXX_PYTHON_RULES_NB_OVERRIDE_REF("notify_add", notify_add,
-                                       Observed_object);
+      if constexpr(is_shared_ptr<T>) {
+        NB_OVERRIDE_NAME("notify_add", notify_add, Observed_object);
+      } else {
+        CXX_PYTHON_RULES_NB_OVERRIDE_REF("notify_add", notify_add,
+                                         Observed_object);
+      }
     }
     void notify_remove(T& Observed_object) override
     {
-      CXX_PYTHON_RULES_NB_OVERRIDE_REF("notify_remove", notify_remove,
-                                       Observed_object);
+      if constexpr(is_shared_ptr<T>) {
+        NB_OVERRIDE_NAME("notify_remove", notify_remove, Observed_object);
+      } else {
+        CXX_PYTHON_RULES_NB_OVERRIDE_REF("notify_remove", notify_remove,
+                                         Observed_object);
+      }
     }
   };
 

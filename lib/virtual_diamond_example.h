@@ -64,10 +64,46 @@ public:
   }
   const std::string& name() const { return name_; }
   virtual void print(std::ostream& Os) const { Os << "Diamond " << name_; }
-private:
+protected:
   Diamond() = default;
+private:
   std::string name_;
   blitz::Array<double, 1> p_;
+  SKELETON_SERIALIZABLE();
+};
+
+/****************************************************************/ /**
+  A director class deep in the virtual diamond, like framework's
+  ObservationSvImpBase and GenericStateImpBase
+  (framework_prototype_plan.md P6 item 3): python subclasses it and
+  overrides functions declared in the virtual bases (root_name,
+  nested_name, parameter) and its own pure virtual function (weight),
+  and C++ calls them through each base.
+
+  Thread safety: as for a standard library type.
+*******************************************************************/
+class DiamondDirector : public Diamond {
+public:
+  DiamondDirector(std::string Name, double P0, double P1)
+    : Diamond(std::move(Name), P0, P1)
+  {
+  }
+
+  //-----------------------------------------------------------------------
+  /// What a subclass computes.
+  //-----------------------------------------------------------------------
+
+  virtual double weight() const = 0;
+
+  //-----------------------------------------------------------------------
+  /// weight() times parameter_sum(), C++ calling both virtual functions.
+  //-----------------------------------------------------------------------
+
+  double weighted_sum() const { return weight() * parameter_sum(); }
+  void print(std::ostream& Os) const override { Os << "DiamondDirector"; }
+protected:
+  DiamondDirector() = default;
+private:
   SKELETON_SERIALIZABLE();
 };
 
@@ -116,3 +152,4 @@ private:
 SKELETON_EXPORT_KEY(NestedLike);
 SKELETON_EXPORT_KEY(RootLike);
 SKELETON_EXPORT_KEY(Diamond);
+SKELETON_EXPORT_KEY(DiamondDirector);

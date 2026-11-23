@@ -552,6 +552,28 @@ instance itself, abstract classes not constructible, a missing pure override, an
 pickle and deepcopy of both, kept alive by C++). Passes in the default build and the CMake ASan+UBSan build.
 P5 step 4 converts `%sub_state_virtual_func` to this.
 
+**Item 1 done 2026-11-23.** `lib/spectrum_observer_sample.{h,cc}`: `SpectrumSource :
+Observable<std::shared_ptr<SpectrumLike>>` and `SpectrumListSource : Observable<std::vector<...>>` (framework's
+forward models and `RadiativeTransferFixedStokesCoefficient`). **Finding:** the skeleton's `Observable<T>` had a
+private constructor with `friend T` ("only T derives from Observable<T>"), so framework's
+`Observable<shared_ptr<NamedSpectrum>>` couldn't be derived from at all. Now `observable_value_type<T>` (true
+for a `std::shared_ptr` or `std::vector` T) makes that constructor protected, with constrained overloads; the
+CRTP rule stays for every other T. `SKELETON_EXPORT_OBSERVER_KEY2(ALIAS, TYPE...)` gives the typedefs and keys
+for a T that isn't a name (then `SKELETON_OBSERVER_SERIALIZE(ALIAS)` as before). `observer_nb.h`'s
+`PyObserver<T>` passes a `std::shared_ptr` T with `NB_OVERRIDE_NAME` (the plan's guess was right:
+`CXX_PYTHON_RULES_NB_OVERRIDE_REF` casts `&arg`, a pointer to a `shared_ptr`, which isn't a bound type), and an
+opaque vector by reference. Tests (`spectrum_observer_sample_test.py`, 7; a C++ one): the override gets the
+very objects C++ holds (`is`), a dropped observer stops being notified, `add_observer_and_keep_reference`, an
+exception through C++, pickling the sources. Not done: pickling a *python* observer subclass (no sample
+observer has director serialization here; framework's observers are C++).
+
+**Item 3 done 2026-11-23.** `DiamondDirector : Diamond` (`virtual_diamond_example.h`), with
+`PyDiamondDirector` overriding functions of the virtual bases (`root_name`, `nested_name`, `parameter` through
+`_v_parameter`) and its own pure `weight`. C++ calls them through each virtual base (the type registry converts
+the python object); `Diamond`'s bindings call the virtual functions directly, so the director rebinds them
+with `trampoline_tag` dispatch, or a subclass's `super()` would recurse. `Diamond()` became protected for the
+director's serialization. Tests: `diamond_director_test.py` (4, pickle and kept alive included).
+
 *Goes to:* framework §6.4, F5 steps 2 and 4. *If not done:* each shape is settled on its first framework class
 in the rehearsal, without ASan-tested samples to copy.
 
@@ -788,6 +810,7 @@ attributes and 570 shared-pointer types over 300 files). *If not done:* framewor
 | 2026-11-20 | P11 added, from geocal's Phase 10 session | A bug-finding kit: geocal's probes made project independent, each tested on a planted bug, and run on the skeleton's casters and rules first. With it, in `implementation_plan.md` §0: the sync of the rules library from geocal (eight files differ), a decimal-comma locale configuration, and two checks (a name bound twice in a class, a `load` that throws). Nothing built |
 | 2026-11-23 | Started on rifle (maintainer: the "geocal first" hold was about frenchpeas's load, not an order; commits allowed for this plan; do the plan in its order) | Fresh autotools and CMake builds in `cxx-python-skeleton-build/{auto,cmake}` pass (368 python tests) |
 | 2026-11-23 | P4 item 1 (with 2, 3, 5) | CMake `SKELETON_SANITIZERS`, `SKELETON_COVERAGE` + `coverage` target, `SKELETON_WERROR`; configure `--enable-coverage`; `ci_local.sh` `cmake-asan`. Found: `blitz.pc`'s `-DNDEBUG -O2` on every CMake compile line (Debug had asserts off); fixed. Coverage numbers equal on both build systems |
+| 2026-11-23 | P6 items 1, 3 | Observers of a `shared_ptr` and a vector (found: `Observable<T>` couldn't be derived from for such a T; fixed with `observable_value_type`), a director deep in the virtual diamond |
 | 2026-11-23 | P6 item 2 | A class-template director and a director derived from an instance: trampoline class template on the bound class, `trampoline_tag` for super() dispatch, `SKELETON_SERIALIZE_INSTANTIATE`; tests incl. pickle, under ASan |
 | 2026-11-23 | P3 | `serialize_macros.py`: 16 tests, more shapes, `register_serialized_base` for templates (decision 24); framework dry run 644 changes in 462 files, one line left for a person |
 | 2026-11-23 | P1 | `.clang-tidy` brought together with geocal's (differences each with a reason), `SKELETON_BASE_OBJECT` and `SKELETON_EXPORT_IMPLEMENT` with `TemplateSample`, the Blitz copy-rule test and README rule, `[[maybe_unused]]` version parameters |

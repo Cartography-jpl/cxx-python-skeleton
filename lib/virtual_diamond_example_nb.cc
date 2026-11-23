@@ -11,6 +11,33 @@ using namespace nb::literals;
 using namespace Skeleton;
 
 namespace {
+// Trampoline for DiamondDirector: functions of the virtual bases and its
+// own. trampoline_tag: the bound methods call the C++ implementation for
+// a python subclass that calls super().
+class PyDiamondDirector : public DiamondDirector,
+                          public cxx_python_rules_nb::trampoline_tag {
+public:
+  NB_TRAMPOLINE(DiamondDirector);
+  PyDiamondDirector() = default;
+  double weight() const override { NB_OVERRIDE_PURE_NAME("weight", weight); }
+  std::string root_name() const override
+  {
+    NB_OVERRIDE_NAME("root_name", root_name);
+  }
+  std::string nested_name() const override
+  {
+    NB_OVERRIDE_NAME("nested_name", nested_name);
+  }
+  blitz::Array<double, 1> parameter() const override
+  {
+    NB_OVERRIDE_NAME("_v_parameter", parameter);
+  }
+  void parameter(const blitz::Array<double, 1>& Parm) override
+  {
+    NB_OVERRIDE_NAME("_v_parameter", parameter, Parm);
+  }
+};
+
 // The parameter property through the _v_parameter methods (which a python
 // subclass can override), for a class C derived from WithParameterLike.
 template<class C> void bind_parameter(nb::class_<C>& c, const char* Doc)
@@ -24,6 +51,9 @@ template<class C> void bind_parameter(nb::class_<C>& c, const char* Doc)
       [](nb::handle self, nb::handle v) { self.attr("_v_parameter")(v); }, Doc);
 }
 }
+
+CXX_PYTHON_RULES_NB_DIRECTOR_SERIALIZATION(PyDiamondDirector, DiamondDirector,
+                                           DiamondDirector)
 
 void init_virtual_diamond_example(nb::module_& m)
 {
@@ -65,6 +95,50 @@ void init_virtual_diamond_example(nb::module_& m)
     // (stub_postprocess.py) and for python code adding methods to them.
     cxx_python_rules_nb::cxx_bases(c, {"RootLike", "NestedLike"});
     cxx_python_rules_nb::register_type<Diamond>();
+  }
+  {
+    const auto doc = cxx_python_rules_nb::docs("Skeleton::DiamondDirector");
+    nb::class_<DiamondDirector, Diamond, PyDiamondDirector> c(
+        m, "DiamondDirector", doc());
+    cxx_python_rules_nb::abstract_init<std::string, double, double>(
+        c, "Name"_a, "P0"_a, "P1"_a);
+    using cxx_python_rules_nb::trampoline_tag;
+    // Diamond's bindings call the virtual functions directly; a python
+    // subclass's super() needs these (else the override runs again).
+    c.def(
+        "root_name",
+        [](const DiamondDirector& self) {
+          if(dynamic_cast<const trampoline_tag*>(&self))
+            return self.Diamond::root_name();
+          return self.root_name();
+        },
+        cxx_python_rules_nb::doc("Skeleton::Diamond::root_name"));
+    c.def(
+        "nested_name",
+        [](const DiamondDirector& self) {
+          if(dynamic_cast<const trampoline_tag*>(&self))
+            return self.Diamond::nested_name();
+          return self.nested_name();
+        },
+        cxx_python_rules_nb::doc("Skeleton::Diamond::nested_name"));
+    c.def("_v_parameter", [](const DiamondDirector& self) {
+      if(dynamic_cast<const trampoline_tag*>(&self))
+        return self.Diamond::parameter();
+      return self.parameter();
+    });
+    c.def(
+        "_v_parameter",
+        [](DiamondDirector& self, const blitz::Array<double, 1>& Parm) {
+          if(dynamic_cast<const trampoline_tag*>(&self))
+            return self.Diamond::parameter(Parm);
+          return self.parameter(Parm);
+        },
+        "Parm"_a);
+    c.def("weight", &DiamondDirector::weight, doc("weight"));
+    c.def("weighted_sum", &DiamondDirector::weighted_sum, doc("weighted_sum"));
+    cxx_python_rules_nb::pickle_serialization(c);
+    cxx_python_rules_nb::register_type<DiamondDirector>();
+    cxx_python_rules_nb::register_alias<PyDiamondDirector, DiamondDirector>();
   }
   {
     const auto doc =
