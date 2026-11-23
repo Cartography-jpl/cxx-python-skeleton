@@ -527,6 +527,31 @@ through C++, pickle, kept alive by C++), under ASan:
 
 *Done when:* each item has its sample, C++ test, binding and Python test, passing under the sanitizer build;
 the two new macro forms are in `cxx_python_rules_nb.h` and its README.
+
+**Item 2 done 2026-11-23 (rifle).** `lib/sub_state_sample.{h,cc}`: `SubStateLike<Base>` (a class template with
+three virtual functions and a state, framework's `SubStateVectorArray<T>`), instances over two interfaces
+(`PressureLike`, `CorrectionLike`), and `PressureImpBaseLike : SubStateLike<PressureLike>` (a director derived
+from an instance, framework's `PressureImpBase`). The pattern (`lib/sub_state_sample_nb.cc`):
+* the template's overrides are a trampoline class template on the bound class,
+  `PySubStateLikeOverrides<B> : B, cxx_python_rules_nb::trampoline_tag` with `NB_TRAMPOLINE(B)` inside it;
+  each instance's trampoline and the derived director's (`PyPressureImpBaseLike :
+  PySubStateLikeOverrides<PressureImpBaseLike>`) derive from it and add their own overrides (`NBBase` and
+  `nb_trampoline` are inherited; nanobind 3.1's trampoline has no slot count, so nothing to add up);
+* the template's methods are bound once, by `bind_sub_state_like<Base, Py>()`; their super() dispatch checks
+  `dynamic_cast<const trampoline_tag*>` (new in `cxx_python_rules_nb.h`), so it is right for *any*
+  trampoline, the derived class's too: a check for the instance's own trampoline type would miss a python
+  subclass of `PressureImpBaseLike` and recurse;
+* the constructors of the template are public (a trampoline inherits constructors with their access);
+  the classes are abstract, so `abstract_init`;
+* serialization: `SKELETON_SERIALIZE_INSTANTIATE(...)` (new, variadic: `SKELETON_IMPLEMENT` without the
+  export) and `SKELETON_EXPORT_IMPLEMENT` for each instance, export keys with a GUID each, and
+  `CXX_PYTHON_RULES_NB_DIRECTOR_SERIALIZATION` for both trampolines.
+Tests: `sub_state_sample_test.cc`; `python/tests/unit/sub_state_sample_test.py` (10: overrides called from C++
+through each base, the template's C++ implementation when not overridden, super() once, a subclass of the
+instance itself, abstract classes not constructible, a missing pure override, an exception through C++,
+pickle and deepcopy of both, kept alive by C++). Passes in the default build and the CMake ASan+UBSan build.
+P5 step 4 converts `%sub_state_virtual_func` to this.
+
 *Goes to:* framework §6.4, F5 steps 2 and 4. *If not done:* each shape is settled on its first framework class
 in the rehearsal, without ASan-tested samples to copy.
 
@@ -763,6 +788,7 @@ attributes and 570 shared-pointer types over 300 files). *If not done:* framewor
 | 2026-11-20 | P11 added, from geocal's Phase 10 session | A bug-finding kit: geocal's probes made project independent, each tested on a planted bug, and run on the skeleton's casters and rules first. With it, in `implementation_plan.md` §0: the sync of the rules library from geocal (eight files differ), a decimal-comma locale configuration, and two checks (a name bound twice in a class, a `load` that throws). Nothing built |
 | 2026-11-23 | Started on rifle (maintainer: the "geocal first" hold was about frenchpeas's load, not an order; commits allowed for this plan; do the plan in its order) | Fresh autotools and CMake builds in `cxx-python-skeleton-build/{auto,cmake}` pass (368 python tests) |
 | 2026-11-23 | P4 item 1 (with 2, 3, 5) | CMake `SKELETON_SANITIZERS`, `SKELETON_COVERAGE` + `coverage` target, `SKELETON_WERROR`; configure `--enable-coverage`; `ci_local.sh` `cmake-asan`. Found: `blitz.pc`'s `-DNDEBUG -O2` on every CMake compile line (Debug had asserts off); fixed. Coverage numbers equal on both build systems |
+| 2026-11-23 | P6 item 2 | A class-template director and a director derived from an instance: trampoline class template on the bound class, `trampoline_tag` for super() dispatch, `SKELETON_SERIALIZE_INSTANTIATE`; tests incl. pickle, under ASan |
 | 2026-11-23 | P3 | `serialize_macros.py`: 16 tests, more shapes, `register_serialized_base` for templates (decision 24); framework dry run 644 changes in 462 files, one line left for a person |
 | 2026-11-23 | P1 | `.clang-tidy` brought together with geocal's (differences each with a reason), `SKELETON_BASE_OBJECT` and `SKELETON_EXPORT_IMPLEMENT` with `TemplateSample`, the Blitz copy-rule test and README rule, `[[maybe_unused]]` version parameters |
 | 2026-11-23 | P4 items 4 and table | CMake stubs (identical to autotools'), the docstring-name test (found the rules library's functions under a macro name in doxygen, and CMake's doxygen input missing the rules headers; fixed), the parity table in `README.md`. P4 done |

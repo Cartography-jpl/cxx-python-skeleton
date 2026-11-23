@@ -364,6 +364,22 @@ void cxx_bases(C& cls, std::initializer_list<const char*> Bases)
 }
 
 //-----------------------------------------------------------------------
+/// A second base of a trampoline that is a class template (the
+/// overrides of a class template's virtual functions, reused by the
+/// trampolines of classes derived from an instance). A bound method can
+/// then tell any such trampoline, not only one named type, when a python
+/// override calls super():
+///
+///   if(dynamic_cast<const trampoline_tag*>(&self))
+///     return self.T::f();   // the C++ implementation
+///   return self.f();        // the virtual function
+///
+/// Example: lib/sub_state_sample_nb.cc.
+//-----------------------------------------------------------------------
+
+struct trampoline_tag {};
+
+//-----------------------------------------------------------------------
 /// A constructor for an abstract class with a trampoline: use
 /// abstract_init<Args...>(cls, extra...) where nb::init<Args...>() would
 /// go. nb::init constructs the trampoline for the class itself too

@@ -48,6 +48,14 @@
                                 const unsigned int version);                   \
   template void NAME::serialize(boost::archive::polymorphic_iarchive& ar,      \
                                 const unsigned int version);
+// Instantiate serialize() of a class, which may be a template (variadic,
+// because a template's name can contain commas); GEOCAL_IMPLEMENT
+// without the export, for a class template's instances.
+#define GEOCAL_SERIALIZE_INSTANTIATE(...)                                    \
+  template void __VA_ARGS__::serialize(                                        \
+      boost::archive::polymorphic_oarchive& ar, const unsigned int version);   \
+  template void __VA_ARGS__::serialize(                                        \
+      boost::archive::polymorphic_iarchive& ar, const unsigned int version);
 // The export part of GEOCAL_IMPLEMENT alone, for a class that
 // instantiates its serialize (or save and load) itself, e.g. a class
 // template with GEOCAL_SPLIT_INSTANTIATE.
