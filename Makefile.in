@@ -927,6 +927,7 @@ runstatedir = @runstatedir@
 sbindir = @sbindir@
 sharedstatedir = @sharedstatedir@
 skeleton_no_serialization = @skeleton_no_serialization@
+skeleton_no_std_mdspan = @skeleton_no_std_mdspan@
 skeletonpkgpythondir = @skeletonpkgpythondir@
 srccython = @srccython@
 srcdir = @srcdir@

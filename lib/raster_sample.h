@@ -107,7 +107,7 @@ public:
   //-----------------------------------------------------------------------
   /// Like read, but the region may go past the edges of the image; the
   /// part outside is Fill_value. Reads the part inside straight into
-  /// the middle of the result (a submdspan), no temporary.
+  /// the middle of the result (a view of a slice), no temporary.
   //-----------------------------------------------------------------------
 
   [[nodiscard]] blitz::Array<int, 2> read_with_pad(int Lstart, int Sstart,

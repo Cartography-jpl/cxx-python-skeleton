@@ -45,8 +45,37 @@ if(skeleton_blitz_opts)
   list(FILTER skeleton_blitz_opts EXCLUDE REGEX "^-(DNDEBUG|D_FORTIFY_SOURCE.*|O.*)$")
   set_target_properties(PkgConfig::BLITZ PROPERTIES INTERFACE_COMPILE_OPTIONS "${skeleton_blitz_opts}")
 endif()
-find_path(MDSPAN_INCLUDE_DIR mdspan/mdspan.hpp REQUIRED)
 find_program(DOXYGEN doxygen)
+
+# md (cxx_python_rules_mdspan.h) is std::mdspan where the compiler has it
+# in C++23 mode (gcc 16), else the Kokkos mdspan package, as configure
+# decides; -DSKELETON_STD_MDSPAN=OFF takes Kokkos anyway. Recorded in the
+# installed skeleton_config.h.
+option(SKELETON_STD_MDSPAN "Use std::mdspan for md where the compiler has it" ON)
+set(skeleton_no_std_mdspan "// ")
+set(MDSPAN_INCLUDE_DIR "")
+if(SKELETON_STD_MDSPAN)
+  include(CheckCXXSourceCompiles)
+  set(CMAKE_CXX_STANDARD 23)
+  check_cxx_source_compiles("#include <version>
+#ifndef __cpp_lib_mdspan
+#error no std::mdspan
+#endif
+#include <mdspan>
+#include <cstddef>
+int main() { int a[6] = {}; std::mdspan<int, std::dextents<std::size_t, 2>> m(a, 2, 3); return m[1, 2]; }
+" SKELETON_HAVE_STD_MDSPAN)
+  unset(CMAKE_CXX_STANDARD)
+  if(SKELETON_HAVE_STD_MDSPAN)
+    set(skeleton_no_std_mdspan "")
+  endif()
+endif()
+set(SKELETON_USES_STD_MDSPAN ON)
+if(skeleton_no_std_mdspan)
+  set(SKELETON_USES_STD_MDSPAN OFF)
+  find_path(MDSPAN_INCLUDE_DIR mdspan/mdspan.hpp REQUIRED)
+endif()
+message(STATUS "md is std::mdspan: ${SKELETON_USES_STD_MDSPAN}")
 
 # The configuration headers autoconf makes: skeleton_config.h (from the
 # same template; installed headers include it) and skeleton_build_config.h
@@ -221,8 +250,10 @@ target_sources(skeleton PUBLIC FILE_SET HEADERS
   BASE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/lib ${CMAKE_CURRENT_SOURCE_DIR}/cxx_python_rules/lib
     ${CMAKE_CURRENT_BINARY_DIR}/config
   FILES ${SKELETON_HEADERS} ${RULES_HEADERS} ${CMAKE_CURRENT_BINARY_DIR}/config/skeleton_config.h)
-target_include_directories(skeleton PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/config
-  PUBLIC $<BUILD_INTERFACE:${MDSPAN_INCLUDE_DIR}>)
+target_include_directories(skeleton PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/config)
+if(MDSPAN_INCLUDE_DIR)
+  target_include_directories(skeleton PUBLIC $<BUILD_INTERFACE:${MDSPAN_INCLUDE_DIR}>)
+endif()
 target_link_libraries(skeleton PUBLIC Boost::serialization Boost::iostreams
   PkgConfig::BLITZ Threads::Threads ${CMAKE_DL_LIBS})
 target_link_libraries(skeleton PRIVATE ${SKELETON_STACKTRACE_LIBS})

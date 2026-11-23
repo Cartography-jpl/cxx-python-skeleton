@@ -47,7 +47,7 @@ CI_HOME=${CI_HOME:-$HOME/ci-runs/$REPO_NAME}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 
 # Configurations in the order they are listed and started.
-ALL_CONFIGS="default style generated no-python no-serialization no-stdtrace minimums newest asan clang cmake cmake-asan locale"
+ALL_CONFIGS="default style generated no-python no-serialization no-stdtrace minimums gcc16 newest asan clang clang16 cmake cmake-asan locale"
 OPTIONAL_CONFIGS="distcheck"
 CANARY_CONFIGS="newest"
 
@@ -55,6 +55,8 @@ CANARY_CONFIGS="newest"
 config_env() {
   case $1 in
     minimums) echo gcc14 ;;
+    gcc16) echo gcc16 ;;
+    clang16) echo clang16 ;;
     newest) echo newest ;;
     asan | cmake-asan) echo asan ;;
     clang) echo clang ;;
@@ -72,9 +74,11 @@ config_doc() {
     no-serialization) echo "--without-boost-serialization: build, check" ;;
     no-stdtrace) echo "--without-std-stacktrace (Boost.Stacktrace fallback): build, check, golden-check" ;;
     minimums) echo "gcc 14, Boost 1.84, python 3.13: build, check, golden-check" ;;
+    gcc16) echo "gcc 16, locked, md = std::mdspan: build, check, golden-check, and CMake" ;;
     newest) echo "canary: newest gcc, Boost, python: build, check, golden-check" ;;
     asan) echo "--enable-sanitizers: build, check, golden-check" ;;
     clang) echo "clang 22 with conda gcc's libstdc++: build, check, golden-check" ;;
+    clang16) echo "clang 22 with gcc 16's libstdc++ (std::mdspan): build, check, golden-check, lint" ;;
     cmake) echo "the CMake reference build and ctest" ;;
     cmake-asan) echo "the CMake reference build with -DSKELETON_SANITIZERS=ON, Debug: build, ctest" ;;
     locale) echo "every test process in de_DE.UTF-8 (decimal comma): build, check, golden-check" ;;
@@ -142,6 +146,18 @@ make -j\$JOBS check
 make golden-check
 EOF
       ;;
+    gcc16)
+      cat <<EOF
+\$SRC/configure --prefix=\$PWD/inst $flags
+grep -q '^#define CXX_PYTHON_RULES_STD_MDSPAN' lib/skeleton_config.h
+make -j\$JOBS
+make -j\$JOBS check
+make golden-check
+cmake -S \$SRC -B cmake -G Ninja -DCMAKE_PREFIX_PATH=\$CONDA_PREFIX -DSKELETON_WERROR=ON
+cmake --build cmake -j \$JOBS
+ctest --test-dir cmake --output-on-failure
+EOF
+      ;;
     minimums | newest)
       cat <<EOF
 \$SRC/configure --prefix=\$PWD/inst $flags
@@ -158,7 +174,7 @@ make -j\$JOBS check
 make golden-check
 EOF
       ;;
-    clang)
+    clang | clang16)
       # As build-clang/configure_clang.sh in the scratch area: clang 22 with
       # the libstdc++ of the conda gcc, and a shim that sends Blitz's
       # clang header to its gnu one (conda's Blitz only has the gnu one).
@@ -183,6 +199,8 @@ make -j$JOBS
 make -j$JOBS check
 make golden-check
 EOF
+      # clang-tidy against gcc 16's libstdc++ too (framework's lint)
+      if [ "$1" = clang16 ]; then echo "make lint"; fi
       ;;
     cmake)
       cat <<'EOF'

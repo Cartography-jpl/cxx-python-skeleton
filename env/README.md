@@ -11,6 +11,8 @@ manifest with the changes marked `CHANGED` in its `pixi.toml`; if you change `li
 | `newest/` | The canary: gcc 16, and the newest Boost, python, numpy and nanobind from conda-forge. A failure here is a finding to look at, not a broken tree | no, on purpose (`pixi update` before each use; the CI script does it) |
 | `asan/` | AddressSanitizer and UndefinedBehaviorSanitizer builds (`--enable-sanitizers`), with conda's gcc 15 compiler activation | yes |
 | `clang/` | The clang 22 build, using conda gcc's libstdc++ | yes |
+| `gcc16/` | gcc 16, where `md` is `std::mdspan` (framework's compiler; `framework_prototype_plan.md` P0) | yes |
+| `clang16/` | clang 22 with gcc 16's libstdc++ (`std::mdspan`), and clang-tidy against it | yes |
 
 Use one by hand with `pixi run --manifest-path env/gcc14/pixi.toml <command>` (the environment is created under the
 directory of the manifest, in `.pixi/`; that is ignored by git). To refresh a lock: `pixi lock --manifest-path

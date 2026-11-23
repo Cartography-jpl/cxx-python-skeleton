@@ -17,7 +17,8 @@ C++20 (now C++23), Boost → std, `std::shared_ptr`, and replacing SWIG with nan
 - Don't `git subtree push` to `cxx-python-rules-repo`; this repo's `cxx_python_rules/` is allowed to drift from it.
 - Phases S4–S6 are done: the bindings are nanobind now (SWIG was removed in S6.6). S7 (C++23, minimum still gcc 14;
   an `mdspan` sample for raw pointer plus size interfaces) is done too, see the plan. Use only library features gcc 14
-  has (no range formatting, no `std::mdspan`: use `Skeleton::md`).
+  has (no range formatting; for mdspan use `Skeleton::md`, which is `std::mdspan` with gcc 16 and the Kokkos package
+  otherwise, so only what both have: no `md::submdspan`, see `cxx_python_rules_mdspan.h`).
 - Renamed 2026-11-06 from the SWIG-era names (plan §0 "Naming"): repository `swig-rules-skeleton` →
   `cxx-python-skeleton`, `swig_rules/` → `cxx_python_rules/` (upstream `swig-rules` → `cxx-python-rules`), python
   package `skeleton_swig._swig_wrap` → `skeleton_cxx._bindings`. On 2026-11-09 the last SWIG names went too:
@@ -88,6 +89,9 @@ Useful `configure` options:
 - `--without-std-stacktrace` — `Exception::stacktrace()` uses Boost.Stacktrace (addresses and exported names, no file
   and line) instead of `std::stacktrace`. The fallback for platforms without `<stacktrace>` (macOS); configure picks it
   by itself there. The scratch build for it is `build-nostdtrace`.
+- `--without-std-mdspan` — `md` is the Kokkos mdspan package even where the compiler has `std::mdspan` (gcc 16;
+  configure picks `std::mdspan` there by itself, and records it as `CXX_PYTHON_RULES_STD_MDSPAN` in the installed
+  `skeleton_config.h`). CMake: `-DSKELETON_STD_MDSPAN=OFF`.
 - `--enable-coverage` — `-O0 -g --coverage`, for `make coverage` (then `make install`, `make coverage`; report
   in `coverage/`).
 - `--enable-debug` — debug flags (conda's `DEBUG_*FLAGS` in an env with its compiler activation, without
@@ -149,6 +153,11 @@ configure/build/run tests against, e.g. (from inside it):
 It's fine to modify this environment's `pixi.toml`/add packages to it as needed to get a build working — it's
 disposable scratch space, not something to be precious about.
 
+On rifle (2026-11-23) the scratch area is `/ldata/smyth/cxx-python-skeleton-build`: `build-pixi` is the pixi
+environment only (its old build files are stale); builds are `auto`, `cmake` (in `build-pixi`'s env),
+`cmake-asan` (`env/asan`), `auto-coverage`, `cmake-coverage`, `noser`, `gcc14` (`env/gcc14`), `gcc16-std`,
+`gcc16-kokkos`, `cmake-gcc16` (`env/gcc16`) and `clang16` (`env/clang16`, its `run.sh`).
+
 Other scratch builds next to it (frenchpeas names): `build-gcc14` (own pixi environment; the minimums build: gcc 14,
 Boost 1.84, python 3.13), `build-newest` (own pixi environment; the canary: gcc 16, the newest Boost, nanobind and numpy
 from conda-forge, python 3.15, which has no libpython: `config/m4/ax_python_devel.m4` now accepts the headers alone when the link test
@@ -176,7 +185,7 @@ lines only a sample has go between `// sample only:` and `// end sample only`). 
 
 ## Tests
 
-`script/ci_local.sh` tests a commit (or `--staged`) from a clean copy in 13 configurations (one runs every test in a decimal comma locale), with the pixi environments
+`script/ci_local.sh` tests a commit (or `--staged`) from a clean copy in 15 configurations (one runs every test in a decimal comma locale), with the pixi environments
 under `env/` (`env/README.md`); see `claude_notes/local_ci.md`. `script/ci_local.sh --list` shows them.
 
 **C++ tests** (Boost.Test, binary `skeleton_test_all`, built from `lib/test_all.cc` + `*_test.cc` files):

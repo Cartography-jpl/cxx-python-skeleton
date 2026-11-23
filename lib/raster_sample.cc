@@ -80,10 +80,14 @@ blitz::Array<int, 2> RasterSample::read_with_pad(int Lstart, int Sstart,
   const P s1 = std::min(P{Sstart} + Number_sample, P{number_sample()});
   if(l0 >= l1 || s0 >= s1)
     return res;
-  // Read it straight into that part of res: a strided view.
+  // Read it straight into that part of res: a strided view. The slice is
+  // made by Blitz, not md::submdspan, which std::mdspan has only in C++26
+  // (cxx_python_rules_mdspan.h); the view refers to res's memory.
   RasterView inside =
-      md::submdspan(to_mdspan(res), std::pair<P, P>(l0 - Lstart, l1 - Lstart),
-                    std::pair<P, P>(s0 - Sstart, s1 - Sstart));
+      to_mdspan(res(blitz::Range(static_cast<int>(l0 - Lstart),
+                                 static_cast<int>(l1 - Lstart - 1)),
+                    blitz::Range(static_cast<int>(s0 - Sstart),
+                                 static_cast<int>(s1 - Sstart - 1))));
   // l0 and s0 are inside the image, so they fit in an int.
   read_into_checked(static_cast<int>(l0), static_cast<int>(s0), inside);
   return res;

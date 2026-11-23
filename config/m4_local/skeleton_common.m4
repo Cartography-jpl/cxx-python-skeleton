@@ -67,11 +67,51 @@ fi
 # Require C++23 (gcc >= 14, the minimum compiler tested). Use -std=c++23,
 # not gnu++23: nothing here needs the GNU extensions, and the strict mode
 # catches nonportable code. nanobind needs at least C++17. Library
-# features newer than gcc 14 (std::mdspan, gcc 16; range formatting,
-# gcc 15) aren't used.
+# features newer than gcc 14 (range formatting, gcc 15) aren't used;
+# std::mdspan (gcc 16) only through md, below.
 #=================================================================
 
 AX_CXX_COMPILE_STDCXX([23], [noext], [mandatory])
+
+#=================================================================
+# md (cxx_python_rules_mdspan.h) is std::mdspan if the compiler has it
+# in this mode (gcc 16), else the Kokkos mdspan package.
+# --without-std-mdspan takes Kokkos anyway. The choice is recorded in the
+# installed skeleton_config.h (CXX_PYTHON_RULES_STD_MDSPAN), so programs
+# built against the library use the same md.
+#=================================================================
+
+AC_ARG_WITH([std-mdspan],
+  [AS_HELP_STRING([--without-std-mdspan],
+    [use the Kokkos mdspan package for md even where the standard library has std::mdspan])],
+  [], [with_std_mdspan=check])
+skeleton_std_mdspan=no
+if test "x$with_std_mdspan" != "xno"; then
+  AC_LANG_PUSH([C++])
+  AC_MSG_CHECKING([for std::mdspan])
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <version>
+#ifndef __cpp_lib_mdspan
+#error no std::mdspan
+#endif
+#include <mdspan>
+#include <cstddef>]],
+    [[int a[6] = {}; std::mdspan<int, std::dextents<std::size_t, 2>> m(a, 2, 3); return m[1, 2];]])],
+    [skeleton_std_mdspan=yes])
+  AC_MSG_RESULT([$skeleton_std_mdspan])
+  AC_LANG_POP([C++])
+  if test "x$with_std_mdspan" = "xyes" && test "x$skeleton_std_mdspan" = "xno"; then
+    AC_MSG_ERROR([--with-std-mdspan, but $CXX has no std::mdspan])
+  fi
+fi
+if test "x$skeleton_std_mdspan" = "xyes"; then
+  skeleton_no_std_mdspan=
+  skeleton_mdspan="std::mdspan"
+else
+  skeleton_no_std_mdspan="// "
+  skeleton_mdspan="Kokkos mdspan"
+fi
+# Comments out CXX_PYTHON_RULES_STD_MDSPAN in lib/skeleton_config.h.
+AC_SUBST([skeleton_no_std_mdspan])
 
 #=================================================================
 # std::stacktrace, used by Exception::stacktrace(). Try to link a

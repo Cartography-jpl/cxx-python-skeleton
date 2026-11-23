@@ -116,6 +116,29 @@ has built the rules that way.
 clang result is written down. *Goes to:* framework F0 step 5 (the "check clang first" item) and §7.1.
 *If not done:* framework tries clang on one of its own files first, as its plan already says.
 
+**Done 2026-11-23 (rifle).**
+* `cxx_python_rules_mdspan.h`: `md = std` when `CXX_PYTHON_RULES_STD_MDSPAN` is defined, else Kokkos. The
+  macro is decided by configure (a compile test: `<version>`, `__cpp_lib_mdspan`, `<mdspan>`, an `m[1, 2]`)
+  or CMake (the same test; `SKELETON_STD_MDSPAN`), and written into the installed `skeleton_config.h`, so a
+  consumer compiled with other flags gets the library's `md`; a consumer whose compiler lacks it gets an
+  `#error` that says so. Forcing Kokkos: `--without-std-mdspan`, `-DSKELETON_STD_MDSPAN=OFF`. The
+  installed CMake package looks for the Kokkos headers only when the library used them. The Kokkos
+  package isn't needed with `std::mdspan`.
+* gcc 16.2 facts: `__cpp_lib_mdspan` is `202207L` in C++23 (`202406L` in C++26); `__cpp_lib_submdspan` is
+  defined only in C++26 (`202603L`).
+* **The only difference** in the skeleton's code was `md::submdspan` (`raster_sample.cc`, `read_with_pad`).
+  Decided: slice with Blitz and take the view (`to_mdspan(res(Range, Range))`), which works with both and
+  needs no helper; the header comment says to use only what both have (no `submdspan`, no `md::dims`).
+  framework's Tier B code copies that.
+* New locked environments `env/gcc16` (gcc 16.2, Boost 1.92, python 3.15, nanobind 3.1, numpy 2.5) and
+  `env/clang16` (the same plus clang 22.1.8). New `ci_local.sh` configurations `gcc16` (autotools with a check
+  that `std::mdspan` was chosen, then the CMake build) and `clang16` (clang 22 against gcc 16's
+  libstdc++, and `make lint`).
+* Results, all with `-Werror`: gcc 16 `std::mdspan` (autotools and CMake), gcc 16 `--without-std-mdspan`,
+  gcc 14 (minimums, Kokkos), gcc 15 (default, Kokkos), and **clang 22 against libstdc++ 16 in C++23 mode,
+  including clang-tidy (`make lint`)**: build, C++ tests, 377 python tests and `golden-check` pass in each.
+  So clang 22 parses gcc 16's `<mdspan>`; framework's F0 step 5 "check clang first" has its answer.
+
 ### P1. Carry geocal's Phase 1 findings back
 
 *Question.* Which of geocal's deviations from the skeleton are geocal's own, and which should the shared files
@@ -690,6 +713,7 @@ attributes and 570 shared-pointer types over 300 files). *If not done:* framewor
 | 2026-11-20 | P11 added, from geocal's Phase 10 session | A bug-finding kit: geocal's probes made project independent, each tested on a planted bug, and run on the skeleton's casters and rules first. With it, in `implementation_plan.md` §0: the sync of the rules library from geocal (eight files differ), a decimal-comma locale configuration, and two checks (a name bound twice in a class, a `load` that throws). Nothing built |
 | 2026-11-23 | Started on rifle (maintainer: the "geocal first" hold was about frenchpeas's load, not an order; commits allowed for this plan; do the plan in its order) | Fresh autotools and CMake builds in `cxx-python-skeleton-build/{auto,cmake}` pass (368 python tests) |
 | 2026-11-23 | P4 item 1 (with 2, 3, 5) | CMake `SKELETON_SANITIZERS`, `SKELETON_COVERAGE` + `coverage` target, `SKELETON_WERROR`; configure `--enable-coverage`; `ci_local.sh` `cmake-asan`. Found: `blitz.pc`'s `-DNDEBUG -O2` on every CMake compile line (Debug had asserts off); fixed. Coverage numbers equal on both build systems |
+| 2026-11-23 | P0 | `md` is `std::mdspan` with gcc 16 (configure/CMake decide, recorded in `skeleton_config.h`), Kokkos otherwise; `submdspan` replaced by a Blitz slice; `env/gcc16`, `env/clang16` and their `ci_local.sh` configurations. Passes with gcc 14, 15, 16 (both ways) and clang 22 on libstdc++ 16 with lint |
 | 2026-11-23 | P2 | `ColumnMajorSample` serialized (converts in `load`), project-owned element list (`skeleton_blitz_serialize_types.h`), `char` and `AutoDerivativeLike` element types; framework's archive form is byte for byte the same; 22 new golden files, none changed |
 | 2026-11-23 | P5 step 1 | Converter runs over all 294 framework files: 99 `HAND CONVERT`, 91 known problems not marked (table under P5); one class had been lost silently. `--summary`, `--dry-run`, per-file failures |
 | 2026-11-12 | Independent review (a fresh session; read-only, with two trial runs) | Applied. **P2's premise was wrong:** framework's column-major classes already convert in their own `load`, so the skeleton's row-major load fits; P2 is now the sample of that convention plus two missing element types. **P5:** the converter aborts on framework's files and mis-converts `_derived` and `%rename` silently; a "make it survive" step and silent-drop counting added; no general `%define` expander. **P3:** dry run done (634 changes in 455 files, 11 lines of hand work); step reduced to script tests and one decision. **P4:** per-suite ctests and per-case directories moved to §5; coverage first. **P9:** `blitz_mdspan.h` has no `layout_left` view to build on. Added: n-argument in-place overrides (P6), string arrays (P7), the wider Blitz copy rule (P1), live files instead of `.sample` files, the order against framework's FT0, "if not done" lines |
