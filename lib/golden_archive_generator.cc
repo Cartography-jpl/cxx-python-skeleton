@@ -23,6 +23,7 @@ int main()
 #include "generic_object_map.h"
 #include "director_example.h"
 #include "array_sample.h"
+#include "auto_derivative_like.h"
 #include "observer_example.h"
 #include "multi_base_example.h"
 #include "virtual_diamond_example.h"
@@ -76,6 +77,33 @@ template<int D> void write_array_string(const std::string& Name)
   blitz::Array<std::string, D> a(shp);
   for(std::size_t i = 0; i < a.size(); ++i)
     a.data()[i] = "s" + std::to_string(i);
+  {
+    std::ofstream os(outdir + "/" + Name + ".xml");
+    os.imbue(std::locale::classic()); // as serialize_function.cc does
+    boost::archive::polymorphic_xml_oarchive oa(os);
+    oa << SKELETON_NVP2("array", a);
+  }
+  {
+    std::ofstream os(outdir + "/" + Name + ".bin", std::ios::binary);
+    boost::archive::polymorphic_binary_oarchive oa(os);
+    oa << SKELETON_NVP2("array", a);
+  }
+}
+
+// AutoDerivativeLike arrays: element i has value i and gradient (i, -i),
+// every third one an empty gradient.
+template<int D> void write_array_ad(const std::string& Name)
+{
+  blitz::TinyVector<int, D> shp;
+  shp = 2;
+  shp(0) = 3;
+  blitz::Array<AutoDerivativeLike, D> a(shp);
+  for(std::size_t i = 0; i < a.size(); ++i) {
+    blitz::Array<double, 1> g(i % 3 == 2 ? 0 : 2);
+    if(g.size() > 0)
+      g = static_cast<double>(i), -static_cast<double>(i);
+    a.data()[i] = AutoDerivativeLike(static_cast<double>(i), g);
+  }
   {
     std::ofstream os(outdir + "/" + Name + ".xml");
     os.imbue(std::locale::classic()); // as serialize_function.cc does
@@ -194,6 +222,16 @@ int run(int argc, char** argv)
   auto cam = std::make_shared<SimpleCameraLike>(10, 3);
   write_object("simple_camera_like", cam);
   write_object("diamond", std::make_shared<Diamond>("d", 1, 2));
+  // Added 2026-11-23 (framework_prototype_plan.md P2): the element types
+  // framework serializes, and a class with a column-major member.
+  write_arrays<char>("char");
+  write_array_ad<1>("blitz_auto_derivative_like_array_1d");
+  write_array_ad<2>("blitz_auto_derivative_like_array_2d");
+  write_array_ad<3>("blitz_auto_derivative_like_array_3d");
+  write_array_ad<4>("blitz_auto_derivative_like_array_4d");
+  write_array_ad<5>("blitz_auto_derivative_like_array_5d");
+  write_object("column_major_sample",
+               std::make_shared<ColumnMajorSample>(3, 4));
   return 0;
 }
 }

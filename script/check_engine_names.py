@@ -35,6 +35,7 @@ ALLOWED = {
     "cxx_python_rules_nb.h": "python subclass objects in archives (director serialization)",
     "blitz_array_serialize_support_test.cc": "test that reads and writes archives directly",
     "golden_archive_test.cc": "test that reads archives directly",
+    "array_sample_test.cc": "test that reads and writes archives directly (an object loaded in place)",
     "golden_archive_generator.cc": "writes the golden archives directly",
 }
 

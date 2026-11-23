@@ -4,6 +4,7 @@
 #include "generic_object_map.h"
 #include "director_example.h"
 #include "array_sample.h"
+#include "auto_derivative_like.h"
 #include "observer_example.h"
 #include "multi_base_example.h"
 #include "virtual_diamond_example.h"
@@ -86,6 +87,34 @@ void check_string_array(const std::string& Dir, const std::string& Name,
   BOOST_REQUIRE_EQUAL(a.size(), D == 1 ? 3 : 6);
   for(std::size_t i = 0; i < a.size(); ++i)
     BOOST_CHECK_EQUAL(a.data()[i], "s" + std::to_string(i));
+}
+
+template<int D>
+void check_ad_array(const std::string& Dir, const std::string& Name,
+                    bool Binary)
+{
+  std::string f = Dir + "golden/" + Name + (Binary ? ".bin" : ".xml");
+  std::ifstream is(f, Binary ? std::ios::binary : std::ios::in);
+  BOOST_REQUIRE(is.good());
+  is.imbue(std::locale::classic());
+  blitz::Array<AutoDerivativeLike, D> a;
+  if(Binary) {
+    boost::archive::polymorphic_binary_iarchive ia(is);
+    ia >> SKELETON_NVP2("array", a);
+  } else {
+    boost::archive::polymorphic_xml_iarchive ia(is);
+    ia >> SKELETON_NVP2("array", a);
+  }
+  BOOST_REQUIRE_EQUAL(a.size(), D == 1 ? 3u : 3u << (D - 1));
+  for(std::size_t i = 0; i < a.size(); ++i) {
+    const AutoDerivativeLike& v = a.data()[i];
+    BOOST_CHECK_EQUAL(v.value(), static_cast<double>(i));
+    BOOST_REQUIRE_EQUAL(v.number_variable(), i % 3 == 2 ? 0 : 2);
+    if(v.number_variable() > 0) {
+      BOOST_CHECK_EQUAL(v.gradient()(0), static_cast<double>(i));
+      BOOST_CHECK_EQUAL(v.gradient()(1), -static_cast<double>(i));
+    }
+  }
 }
 
 template<class T>
@@ -268,7 +297,8 @@ BOOST_AUTO_TEST_CASE(rewrite_identical)
        "generic_object_c", "generic_object_map", "director_example",
        "director_example_nested", "director_example_map",
        "director_example_user", "array_sample", "array_sample_empty",
-       "observer_map", "observer_ctor", "simple_camera_like", "diamond"}) {
+       "observer_map", "observer_ctor", "simple_camera_like", "diamond",
+       "column_major_sample"}) {
     for(bool binary : {false, true}) {
       auto obj = read_golden<GenericObject>(test_data_dir(), name, binary);
       std::string f =
@@ -295,6 +325,27 @@ BOOST_AUTO_TEST_CASE(blitz_arrays)
     check_arrays<short int>(test_data_dir(), "short", binary);
     check_string_array<1>(test_data_dir(), "blitz_string_array_1d", binary);
     check_string_array<2>(test_data_dir(), "blitz_string_array_2d", binary);
+    check_arrays<char>(test_data_dir(), "char", binary);
+    std::string ad = "blitz_auto_derivative_like_array_";
+    check_ad_array<1>(test_data_dir(), ad + "1d", binary);
+    check_ad_array<2>(test_data_dir(), ad + "2d", binary);
+    check_ad_array<3>(test_data_dir(), ad + "3d", binary);
+    check_ad_array<4>(test_data_dir(), ad + "4d", binary);
+    check_ad_array<5>(test_data_dir(), ad + "5d", binary);
+  }
+}
+
+// A class with a column-major member (P2): comes back column-major.
+BOOST_AUTO_TEST_CASE(column_major_sample)
+{
+  for(bool binary : {false, true}) {
+    auto s = read_golden<ColumnMajorSample>(test_data_dir(),
+                                            "column_major_sample", binary);
+    BOOST_CHECK_EQUAL(ColumnMajorSample::layout(s->data()), "column_major");
+    BOOST_CHECK_EQUAL(s->data().rows(), 3);
+    BOOST_CHECK_EQUAL(s->data().cols(), 4);
+    BOOST_CHECK_EQUAL(s->data()(2, 3), 23);
+    BOOST_CHECK_EQUAL(s->data().dataFirst()[1], 10);
   }
 }
 #endif

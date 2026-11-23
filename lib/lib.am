@@ -53,6 +53,9 @@ skeletoninc_HEADERS+= @srclib@/file_reference_sample.h
 libskeleton_la_SOURCES+= @srclib@/file_reference_sample.cc
 skeletoninc_HEADERS+= @srclib@/array_sample.h
 libskeleton_la_SOURCES+= @srclib@/array_sample.cc
+skeletoninc_HEADERS+= @srclib@/auto_derivative_like.h
+libskeleton_la_SOURCES+= @srclib@/auto_derivative_like.cc
+skeletoninc_HEADERS+= @srclib@/skeleton_blitz_serialize_types.h
 # Samples of the patterns geocal and framework use
 skeletoninc_HEADERS+= @srclib@/null_deleter.h
 skeletoninc_HEADERS+= @srclib@/observer.h

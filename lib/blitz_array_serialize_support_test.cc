@@ -2,6 +2,7 @@
 #include "unit_test_support.h"
 #include "skeleton_serialize_support.h"
 #include "skeleton_exception.h"
+#include "auto_derivative_like.h"
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -240,6 +241,156 @@ BOOST_AUTO_TEST_CASE(load_into_column_major)
     save_load(a, r, binary);
     BOOST_CHECK(blitz::all(r == a));
   }
+#endif
+}
+
+#ifdef SKELETON_HAVE_BOOST_SERIALIZATION
+namespace {
+// Element i of an AutoDerivativeLike test array: value i, gradient
+// (i, -i), every third one with an empty gradient.
+AutoDerivativeLike ad_element(std::size_t I)
+{
+  if(I % 3 == 2)
+    return {static_cast<double>(I), blitz::Array<double, 1>()};
+  blitz::Array<double, 1> g(2);
+  g = static_cast<double>(I), -static_cast<double>(I);
+  return {static_cast<double>(I), g};
+}
+
+template<int D> blitz::Array<AutoDerivativeLike, D> ad_array()
+{
+  blitz::TinyVector<int, D> shp;
+  shp = 2;
+  shp(0) = 3;
+  blitz::Array<AutoDerivativeLike, D> a(shp);
+  for(std::size_t i = 0; i < a.size(); ++i)
+    a.data()[i] = ad_element(i);
+  return a;
+}
+
+template<int D> void ad_round_trip()
+{
+  blitz::Array<AutoDerivativeLike, D> a = ad_array<D>();
+  for(bool binary : {false, true}) {
+    blitz::Array<AutoDerivativeLike, D> r;
+    save_load(a, r, binary);
+    BOOST_REQUIRE(blitz::all(r.shape() == a.shape()));
+    for(std::size_t i = 0; i < a.size(); ++i)
+      BOOST_CHECK(r.data()[i] == a.data()[i]);
+    // Deep copies: the loaded gradients are their own.
+    if(r.data()[0].number_variable() > 0)
+      BOOST_CHECK(r.data()[0].gradient().data() !=
+                  a.data()[0].gradient().data());
+  }
+}
+
+// framework's per-rank Blitz serialization (lib/Support/
+// blitz_array_serialize_support.cc at develop_2_0 150ba1ab6), ranks 1
+// and 2, as the serialize() of a wrapper: it writes the shape under the
+// same names and then the values in C order. The wrapper has the same
+// class information as a blitz::Array (not tracked, version 0), so its
+// archive is byte for byte what framework writes for an array.
+template<class T, int D> struct FrameworkForm {
+  const blitz::Array<T, D>& a;
+  template<class Archive> void serialize(Archive& ar, const unsigned int)
+  {
+    blitz::Array<T, D> d(a.shape()); // to_c_order
+    d = a;
+    if constexpr(D == 1) {
+      int size = a.rows();
+      ar& SKELETON_NVP(size);
+    } else {
+      int rows = a.rows();
+      int cols = a.cols();
+      ar& SKELETON_NVP(rows) & SKELETON_NVP(cols);
+    }
+    if(a.size() > 0)
+      ar& SKELETON_NVP2("data",
+                        boost::serialization::make_array(d.data(), d.size()));
+  }
+};
+
+template<class X> std::string write_archive(const X& V, bool Binary)
+{
+  std::ostringstream os;
+  if(Binary) {
+    boost::archive::polymorphic_binary_oarchive oa(os);
+    oa << SKELETON_NVP2("a", V);
+  } else {
+    boost::archive::polymorphic_xml_oarchive oa(os);
+    oa << SKELETON_NVP2("a", V);
+  }
+  return os.str();
+}
+
+template<class T, int D>
+blitz::Array<T, D> read_archive(const std::string& S, bool Binary)
+{
+  std::istringstream is(S);
+  blitz::Array<T, D> r;
+  if(Binary) {
+    boost::archive::polymorphic_binary_iarchive ia(is);
+    ia >> SKELETON_NVP2("a", r);
+  } else {
+    boost::archive::polymorphic_xml_iarchive ia(is);
+    ia >> SKELETON_NVP2("a", r);
+  }
+  return r;
+}
+
+// framework's archive of A is the same bytes as this code's, and loads.
+template<class T, int D> void check_framework_form(const blitz::Array<T, D>& A)
+{
+  for(bool binary : {false, true}) {
+    std::string fw = write_archive(FrameworkForm<T, D>{A}, binary);
+    BOOST_CHECK(fw == write_archive(A, binary));
+    blitz::Array<T, D> r = read_archive<T, D>(fw, binary);
+    BOOST_REQUIRE(blitz::all(r.shape() == A.shape()));
+    // r is row-major; compare with A in that order.
+    blitz::Array<T, D> c(A.shape());
+    c = A;
+    for(std::size_t i = 0; i < A.size(); ++i)
+      BOOST_CHECK(r.data()[i] == c.data()[i]);
+  }
+}
+}
+#endif
+
+// The project's element type (skeleton_blitz_serialize_types.h): every
+// rank, XML and binary.
+BOOST_AUTO_TEST_CASE(project_types)
+{
+  if(!have_serialize_supported())
+    return;
+#ifdef SKELETON_HAVE_BOOST_SERIALIZATION
+  ad_round_trip<1>();
+  ad_round_trip<2>();
+  ad_round_trip<3>();
+  ad_round_trip<4>();
+  ad_round_trip<5>();
+#endif
+}
+
+// The two element types framework serializes that this list didn't
+// have (char, and a class: framework's AutoDerivative<double>): an
+// archive in framework's form is the same as this code's.
+BOOST_AUTO_TEST_CASE(framework_form)
+{
+  if(!have_serialize_supported())
+    return;
+#ifdef SKELETON_HAVE_BOOST_SERIALIZATION
+  blitz::Array<char, 1> c1(4);
+  c1 = 'a', 'b', '\0', static_cast<char>(-3);
+  blitz::Array<char, 2> c2(2, 3, blitz::ColumnMajorArray<2>());
+  c2 = 'x', 'y', 'z', 1, 2, 3;
+  check_framework_form(c1);
+  check_framework_form(c2);
+  check_framework_form(ad_array<1>());
+  check_framework_form(ad_array<2>());
+  // Column-major too (framework's to_c_order).
+  blitz::Array<AutoDerivativeLike, 2> ac(3, 2, blitz::ColumnMajorArray<2>());
+  ac = ad_array<2>();
+  check_framework_form(ac);
 #endif
 }
 

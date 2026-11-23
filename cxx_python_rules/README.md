@@ -163,6 +163,26 @@ doesn't change the access level. Without Boost.Serialization they expand to
 nothing. `script/serialize_macros.py --prefix PREFIX PATH...` converts
 existing classes (it leaves what it doesn't recognize alone, and lists it).
 
+Blitz array members (`blitz_array_serialize_support.{h,cc}`):
+
+* The archive has the shape and the values in row-major order, and a loaded
+  array is always row-major with base 0. **A column-major (Fortran order)
+  member is converted in the class's own `load()`**, after Boost has
+  constructed the object empty (a private default constructor):
+  `ColumnMajorSample` in `lib/array_sample.{h,cc}` is the sample. Without
+  the conversion the values are right through `operator()`, but Fortran
+  code given `dataFirst()` reads them in the wrong order.
+* The element types are `PREFIX_BLITZ_SERIALIZE_TYPES` in the header (the
+  standard and language types; the same in every project). A project's own
+  element types (a class, such as an `AutoDerivative`) go in its
+  `<prefix>_blitz_serialize_types.h`, which the header includes if it
+  exists: `PREFIX_BLITZ_SERIALIZE_PROJECT_TYPES(X)` and
+  `PREFIX_BLITZ_SERIALIZE_PROJECT_INCLUDE` (the skeleton's,
+  `lib/skeleton_blitz_serialize_types.h`, has `AutoDerivativeLike`). A class
+  element is written with its own `serialize()`, element by element. The
+  archive format is that of framework's per-rank code (tested byte for
+  byte, `blitz_array_serialize_support/framework_form`).
+
 Archives are trusted input
 --------------------------
 Archives and shelves can hold pickles (python subclass objects, python

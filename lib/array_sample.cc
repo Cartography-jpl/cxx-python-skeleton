@@ -13,4 +13,23 @@ void ArraySample::serialize(Archive& ar, const unsigned int)
 }
 
 SKELETON_IMPLEMENT(ArraySample);
+
+template<class Archive>
+void ColumnMajorSample::save(Archive& ar, const unsigned int) const
+{
+  SKELETON_GENERIC_BASE(ColumnMajorSample);
+  ar& SKELETON_NVP_(data);
+}
+
+// The archive has the values in row-major order, and the loaded array is
+// row-major: copy it into column-major order, as the constructor makes it.
+template<class Archive>
+void ColumnMajorSample::load(Archive& ar, const unsigned int)
+{
+  SKELETON_GENERIC_BASE(ColumnMajorSample);
+  ar& SKELETON_NVP_(data);
+  data(data_);
+}
+
+SKELETON_SPLIT_IMPLEMENT(ColumnMajorSample);
 #endif

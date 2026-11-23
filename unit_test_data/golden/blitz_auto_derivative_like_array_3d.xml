@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<!DOCTYPE boost_serialization>
+<boost_serialization signature="serialization::archive" version="20">
+<array class_id="0" tracking_level="0" version="0">
+	<rows>3</rows>
+	<cols>2</cols>
+	<depth>2</depth>
+	<data>
+		<item class_id="1" tracking_level="1" version="0" object_id="_0">
+			<val>0.00000000000000000e+00</val>
+			<grad class_id="2" tracking_level="0" version="0">
+				<size>2</size>
+				<data>
+					<item>0.00000000000000000e+00</item>
+					<item>-0.00000000000000000e+00</item>
+				</data>
+			</grad>
+		</item>
+		<item object_id="_1">
+			<val>1.00000000000000000e+00</val>
+			<grad>
+				<size>2</size>
+				<data>
+					<item>1.00000000000000000e+00</item>
+					<item>-1.00000000000000000e+00</item>
+				</data>
+			</grad>
+		</item>
+		<item object_id="_2">
+			<val>2.00000000000000000e+00</val>
+			<grad>
+				<size>0</size>
+			</grad>
+		</item>
+		<item object_id="_3">
+			<val>3.00000000000000000e+00</val>
+			<grad>
+				<size>2</size>
+				<data>
+					<item>3.00000000000000000e+00</item>
+					<item>-3.00000000000000000e+00</item>
+				</data>
+			</grad>
+		</item>
+		<item object_id="_4">
+			<val>4.00000000000000000e+00</val>
+			<grad>
+				<size>2</size>
+				<data>
+					<item>4.00000000000000000e+00</item>
+					<item>-4.00000000000000000e+00</item>
+				</data>
+			</grad>
+		</item>
+		<item object_id="_5">
+			<val>5.00000000000000000e+00</val>
+			<grad>
+				<size>0</size>
+			</grad>
+		</item>
+		<item object_id="_6">
+			<val>6.00000000000000000e+00</val>
+			<grad>
+				<size>2</size>
+				<data>
+					<item>6.00000000000000000e+00</item>
+					<item>-6.00000000000000000e+00</item>
+				</data>
+			</grad>
+		</item>
+		<item object_id="_7">
+			<val>7.00000000000000000e+00</val>
+			<grad>
+				<size>2</size>
+				<data>
+					<item>7.00000000000000000e+00</item>
+					<item>-7.00000000000000000e+00</item>
+				</data>
+			</grad>
+		</item>
+		<item object_id="_8">
+			<val>8.00000000000000000e+00</val>
+			<grad>
+				<size>0</size>
+			</grad>
+		</item>
+		<item object_id="_9">
+			<val>9.00000000000000000e+00</val>
+			<grad>
+				<size>2</size>
+				<data>
+					<item>9.00000000000000000e+00</item>
+					<item>-9.00000000000000000e+00</item>
+				</data>
+			</grad>
+		</item>
+		<item object_id="_10">
+			<val>1.00000000000000000e+01</val>
+			<grad>
+				<size>2</size>
+				<data>
+					<item>1.00000000000000000e+01</item>
+					<item>-1.00000000000000000e+01</item>
+				</data>
+			</grad>
+		</item>
+		<item object_id="_11">
+			<val>1.10000000000000000e+01</val>
+			<grad>
+				<size>0</size>
+			</grad>
+		</item>
+	</data>
+</array>
+</boost_serialization>
+

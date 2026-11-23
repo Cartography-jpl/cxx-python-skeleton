@@ -112,3 +112,16 @@ def test_other_dtype_is_copied():
 def test_wrong_rank():
     with pytest.raises((TypeError, RuntimeError, ValueError)):
         ColumnMajorSample.sum(np.arange(6.0))
+
+
+def test_pickle_keeps_column_major():
+    """Pickled through the Boost archive (row-major values), loaded back
+    column-major by the class's load() (framework_prototype_plan.md P2)."""
+    import copy
+    import pickle
+
+    s = ColumnMajorSample(3, 4)
+    for r in (pickle.loads(pickle.dumps(s)), copy.deepcopy(s)):
+        np.testing.assert_array_equal(r.data, expected(3, 4))
+        assert r.data.flags.f_contiguous
+    assert ColumnMajorSample().data.shape == (2, 3)

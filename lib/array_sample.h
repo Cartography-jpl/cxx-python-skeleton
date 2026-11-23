@@ -113,11 +113,16 @@ private:
   Column-major (Fortran order) Blitz arrays and strided views, as
   framework uses for Fortran interop (ColumnMajorArray, fortranArray).
 
-  This is a separate class from ArraySample, and isn't serialized only
-  because the sample doesn't need it. The Blitz serialization
+  It is also the sample of serializing a column-major member, the way
+  framework's classes with Fortran arrays (twostream_interface.h,
+  first_order_interface.h) do it. The Blitz serialization
   (blitz_array_serialize_support.cc) writes any storage order as
-  row-major values, and a loaded array is always row-major, so a class
-  like this would copy into column-major order after loading.
+  row-major values, and a loaded array is always row-major. So Boost
+  constructs the object empty (the private default constructor), and
+  load() converts the member to column-major. A class that forgets the
+  conversion has a row-major member after loading: the values are right
+  through operator(), but Fortran code given dataFirst() reads them in
+  the wrong order.
 
   Python sees data() and strided_view() as numpy views of the C++
   memory (read only, the C++ object is kept alive by the view). The
@@ -132,9 +137,10 @@ class ColumnMajorSample : public Printable<ColumnMajorSample> {
 public:
   //-----------------------------------------------------------------------
   /// Rows x Cols column-major array, with element (i, j) = 10 * i + j.
+  /// (Python's defaults are 2 x 3.)
   //-----------------------------------------------------------------------
 
-  explicit ColumnMajorSample(int Rows = 2, int Cols = 3)
+  ColumnMajorSample(int Rows, int Cols)
     : data_(Rows, Cols, blitz::ColumnMajorArray<2>())
   {
     for(int i = 0; i < Rows; ++i)
@@ -204,8 +210,12 @@ public:
 
   virtual void print(std::ostream& Os) const { Os << "ColumnMajorSample"; }
 private:
+  // For serialization: an empty member, which load() fills.
+  ColumnMajorSample() = default;
   blitz::Array<double, 2> data_;
+  SKELETON_SERIALIZABLE_SPLIT();
 };
 }
 
 SKELETON_EXPORT_KEY(ArraySample);
+SKELETON_EXPORT_KEY(ColumnMajorSample);

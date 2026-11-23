@@ -190,6 +190,35 @@ its current code. "`load` keeps the target's order" would be new behavior nothin
 framework-form archive loads, and geocal's archives are byte for byte unchanged. *Goes to:* framework F0 step 9 (the Blitz serialization row).
 *If not done:* framework adds the two element types to its own copy of the file and offers them back.
 
+**Done 2026-11-23 (rifle).**
+* `ColumnMajorSample` is serialized (`SKELETON_SERIALIZABLE_SPLIT`, `save`/`load` in `array_sample.cc`;
+  `load` converts the member to column-major with the class's own setter). Its public constructor lost its
+  default arguments (`ColumnMajorSample(int Rows, int Cols)`), so the private `ColumnMajorSample() = default`
+  that Boost uses leaves the member empty; Python's `ColumnMajorSample()` still gives 2 x 3 (the binding's
+  defaults). Pickled from Python too.
+* The project-owned list: `lib/skeleton_blitz_serialize_types.h` (not a sample; a project writes its own or
+  has none), included by `blitz_array_serialize_support.h` through `__has_include`, so the samples need no
+  edit in geocal: `SKELETON_BLITZ_SERIALIZE_PROJECT_TYPES(X)` (classes only declared) and
+  `SKELETON_BLITZ_SERIALIZE_PROJECT_INCLUDE`, the header the `.cc` includes to instantiate them.
+* `char` (ranks 1 to 5, as framework) in the shared list; `AutoDerivativeLike`
+  (`lib/auto_derivative_like.{h,cc}`: a `double` and a `blitz::Array<double, 1>`, deep copy, no moves,
+  `GenericObject`, exported, framework's member names `val`/`grad`) in the project list, ranks 1 to 5.
+* Tests: `column_major_sample/serialize` (XML and binary, layout, values, an `extern "C"` reader of
+  `dataFirst()` in Fortran order, and a load into an object that holds a 2 x 2 column-major array, by value
+  in place); `column_major_sample/forgotten_conversion` (what the mistake looks like: right through
+  `operator()`, wrong order for Fortran); `blitz_array_serialize_support/project_types` (ranks 1 to 5, deep
+  copies); `blitz_array_serialize_support/framework_form`: framework's per-rank code (ranks 1 and 2, copied
+  as the `serialize()` of a wrapper with the same class information) writes **byte for byte** the archive
+  this code writes, XML and binary, for `char` and `AutoDerivativeLike`, row- and column-major, and it loads.
+  Golden: `blitz_char_array_{1..5}d`, `blitz_auto_derivative_like_array_{1..5}d`, `column_major_sample`
+  (with `rewrite_identical`); no existing golden file changed (`make golden-check`). Python:
+  `test_pickle_keeps_column_major`.
+* Note: an element of an exported class type is tracked (`object_id` per element), as framework's exported
+  `AutoDerivative<double>` is; the same in both codes.
+* Item 4 (what the old code did with a reversed target) is in the comment of `load` in
+  `blitz_array_serialize_support.cc`; `cxx_python_rules/README.md` "Writing a serialized class" has the
+  convention and the project list.
+
 ### P3. `serialize_macros.py` on framework's shapes
 
 *Result (the reviewer ran the script's `--dry-run`, which writes nothing, 2026-11-12).*
@@ -661,6 +690,7 @@ attributes and 570 shared-pointer types over 300 files). *If not done:* framewor
 | 2026-11-20 | P11 added, from geocal's Phase 10 session | A bug-finding kit: geocal's probes made project independent, each tested on a planted bug, and run on the skeleton's casters and rules first. With it, in `implementation_plan.md` §0: the sync of the rules library from geocal (eight files differ), a decimal-comma locale configuration, and two checks (a name bound twice in a class, a `load` that throws). Nothing built |
 | 2026-11-23 | Started on rifle (maintainer: the "geocal first" hold was about frenchpeas's load, not an order; commits allowed for this plan; do the plan in its order) | Fresh autotools and CMake builds in `cxx-python-skeleton-build/{auto,cmake}` pass (368 python tests) |
 | 2026-11-23 | P4 item 1 (with 2, 3, 5) | CMake `SKELETON_SANITIZERS`, `SKELETON_COVERAGE` + `coverage` target, `SKELETON_WERROR`; configure `--enable-coverage`; `ci_local.sh` `cmake-asan`. Found: `blitz.pc`'s `-DNDEBUG -O2` on every CMake compile line (Debug had asserts off); fixed. Coverage numbers equal on both build systems |
+| 2026-11-23 | P2 | `ColumnMajorSample` serialized (converts in `load`), project-owned element list (`skeleton_blitz_serialize_types.h`), `char` and `AutoDerivativeLike` element types; framework's archive form is byte for byte the same; 22 new golden files, none changed |
 | 2026-11-23 | P5 step 1 | Converter runs over all 294 framework files: 99 `HAND CONVERT`, 91 known problems not marked (table under P5); one class had been lost silently. `--summary`, `--dry-run`, per-file failures |
 | 2026-11-12 | Independent review (a fresh session; read-only, with two trial runs) | Applied. **P2's premise was wrong:** framework's column-major classes already convert in their own `load`, so the skeleton's row-major load fits; P2 is now the sample of that convention plus two missing element types. **P5:** the converter aborts on framework's files and mis-converts `_derived` and `%rename` silently; a "make it survive" step and silent-drop counting added; no general `%define` expander. **P3:** dry run done (634 changes in 455 files, 11 lines of hand work); step reduced to script tests and one decision. **P4:** per-suite ctests and per-case directories moved to §5; coverage first. **P9:** `blitz_mdspan.h` has no `layout_left` view to build on. Added: n-argument in-place overrides (P6), string arrays (P7), the wider Blitz copy rule (P1), live files instead of `.sample` files, the order against framework's FT0, "if not done" lines |
 | 2026-11-12 | Second independent review (read-only; both dry runs rerun, the converter tried on the 22 `.i` files of `277b657`) | Applied. The first review's corrections held. **P5:** `%sub_state_virtual_func` is used in 13 files beyond its own and gets a specific rule; the test oracle is the converter's own frozen output, not the live bindings; the failure causes corrected (stripped `%{...%}` blocks, template class heads); more silent mis-conversions listed; two vocabulary items dropped, three added. **P2:** the element types are one line each, the work is a project-owned type list; the value-and-gradient type is defined in P2. **P6:** the derived-director case, pure and several-argument in-place overrides, enums, Python methods on a bound class. **P1:** `ArrayAd` is not a deep-copy class. **P0:** `<version>`, a locked gcc 16 environment. **P4:** a `cmake-asan` configuration; sanitizers first as well, since framework's maintainer moved its sanitizer option before FT. "Done when" and "if not done" lines completed |

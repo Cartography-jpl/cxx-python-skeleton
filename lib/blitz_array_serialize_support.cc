@@ -6,6 +6,10 @@
 #include <boost/serialization/array.hpp>
 #include <array>
 #include <string>
+// The project's element types (SKELETON_BLITZ_SERIALIZE_PROJECT_TYPES).
+#ifdef SKELETON_BLITZ_SERIALIZE_PROJECT_INCLUDE
+#include SKELETON_BLITZ_SERIALIZE_PROJECT_INCLUDE
+#endif
 
 namespace {
 //-----------------------------------------------------------------------
@@ -78,7 +82,13 @@ void boost::serialization::save(Archive& ar, const blitz::Array<T, N>& A,
 //-----------------------------------------------------------------------
 // Read the values into a new row-major array with base 0 and make A
 // refer to it. Resizing A instead would keep A's storage order and base,
-// so loading into a column-major array scrambled the values.
+// so loading into a column-major array scrambled the values. (The older
+// per-rank code, still in framework, did that: A.resize(...) and a raw
+// read into A.data(). For a reversed target A.data() after the resize
+// points at the logical first element, which isn't the start of the
+// memory, so the read ran past the end; read from the Blitz source, not
+// run. A class with a column-major member gets a row-major array here and
+// converts it in its own load(), as ColumnMajorSample does.)
 //-----------------------------------------------------------------------
 
 template<class Archive, class T, int N>
@@ -117,4 +127,6 @@ void boost::serialization::load(Archive& ar, blitz::Array<T, N>& A,
   SKELETON_BLITZ_SERIALIZE_INSTANTIATE_##R(T)
 
 SKELETON_BLITZ_SERIALIZE_TYPES(SKELETON_BLITZ_SERIALIZE_INSTANTIATE_TYPE)
+SKELETON_BLITZ_SERIALIZE_PROJECT_TYPES(
+    SKELETON_BLITZ_SERIALIZE_INSTANTIATE_TYPE)
 #endif

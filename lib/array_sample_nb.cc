@@ -67,6 +67,7 @@ void init_array_sample(nb::module_& m)
                       &ColumnMajorSample::data),
                   doc("data"));
     cxx_python_rules_nb::printable(c);
+    cxx_python_rules_nb::pickle_serialization(c);
     cxx_python_rules_nb::register_type<ColumnMajorSample>();
   }
 }
