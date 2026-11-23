@@ -636,6 +636,25 @@ down. *Goes to:* framework §6.5, and the first question under "Bindings" in its
 `blitz::Array<AutoDerivative<double>, N>` and `blitz::Array<std::string, N>` cross into Python).
 *If not done:* framework decides both on its own FT3(g) record, in the rehearsal.
 
+**Done 2026-11-23 (rifle).**
+* The skeleton already had a caster for a `blitz::Array` of anything numpy can't hold (a nested tuple out,
+  any nested sequence in; `binding_patterns_sample`), so items 2 and 3 were mostly tests and the in/out case.
+* Item 1: `lib/array_ad_sample.{h,cc,_nb.cc}`: `ArrayAdLike<T, D>` (a value array and its jacobian),
+  `bind_array_ad_like<D>()` for `ArrayAdLike_double_1` ... `_4`, pickled (export keys by alias; a macro
+  argument can't hold the comma), returned from `ArrayAdUser::ramp`/`grid` as the right python type.
+* Item 2: `AutoDerivativeLike` bound with `+`, `-`, `*` against itself and floats on both sides (the chain
+  rule for the gradient), `==`, unhashable, pickled. `blitz::Array<AutoDerivativeLike, 1>` goes to python as
+  a tuple and comes from a list, a tuple or a numpy object array. **Cost** (debug build, `-ggdb`, no
+  optimization; rifle): about 7 us per element to python and 2.5 us per element from python (10 000 elements:
+  70 ms and 25 ms), against 1.5 ms for an `ArrayAdLike` of the same size with its two arrays as numpy views.
+  So "match SWIG" (an object array) is affordable for small arrays and arguments; for anything sized like a
+  spectrum, pass an `ArrayAd`.
+* Item 3: `blitz::Array<std::string, N>`: returned by value (nested tuple), taken by const reference (any
+  nested sequence; a list of ints is a `TypeError`), and as the in/out argument of an override
+  (`EffectLike::state_vector_name(blitz::Array<std::string, 1>&)`, framework's `state_vector_name_sub`):
+  `CXX_PYTHON_RULES_NB_OVERRIDE_INOUT` gives such an array to python as nested **lists**, so the override
+  can change it in place, and converts it back. Tests in `in_place_sample_test.py`, `array_ad_sample_test.py`.
+
 ### P8. Python-side contracts downstream code relies on
 
 Tests only, no new C++ beyond what P6 adds. Each pins behavior under nanobind that refractor-muses depends on
@@ -851,6 +870,7 @@ attributes and 570 shared-pointer types over 300 files). *If not done:* framewor
 | 2026-11-20 | P11 added, from geocal's Phase 10 session | A bug-finding kit: geocal's probes made project independent, each tested on a planted bug, and run on the skeleton's casters and rules first. With it, in `implementation_plan.md` §0: the sync of the rules library from geocal (eight files differ), a decimal-comma locale configuration, and two checks (a name bound twice in a class, a `load` that throws). Nothing built |
 | 2026-11-23 | Started on rifle (maintainer: the "geocal first" hold was about frenchpeas's load, not an order; commits allowed for this plan; do the plan in its order) | Fresh autotools and CMake builds in `cxx-python-skeleton-build/{auto,cmake}` pass (368 python tests) |
 | 2026-11-23 | P4 item 1 (with 2, 3, 5) | CMake `SKELETON_SANITIZERS`, `SKELETON_COVERAGE` + `coverage` target, `SKELETON_WERROR`; configure `--enable-coverage`; `ci_local.sh` `cmake-asan`. Found: `blitz.pc`'s `-DNDEBUG -O2` on every CMake compile line (Debug had asserts off); fixed. Coverage numbers equal on both build systems |
+| 2026-11-23 | P7 | `ArrayAdLike` family over the rank, `AutoDerivativeLike` with arithmetic, object arrays (cost: 7 and 2.5 us per element in a debug build), string arrays incl. in/out as lists. P7 done |
 | 2026-11-23 | P5 steps 2 to 4 | Frozen-output fixtures (277b657), `_derived` and in/out overrides in the converter; framework's unmarked problems 91 to 19 (all `ostream&` in `print`). P5 done |
 | 2026-11-23 | P6 items 4 to 7 | Virtual properties (pure, derived below pure, derived alone), in-place arguments (new `CXX_PYTHON_RULES_NB_OVERRIDE_INOUT`), an enum used from another file and pickled, python methods on a bound class. P6 done |
 | 2026-11-23 | P6 items 1, 3 | Observers of a `shared_ptr` and a vector (found: `Observable<T>` couldn't be derived from for such a T; fixed with `observable_value_type`), a director deep in the virtual diamond |

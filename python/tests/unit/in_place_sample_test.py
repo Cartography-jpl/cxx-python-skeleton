@@ -118,3 +118,33 @@ def test_python_methods_on_bound_class():
     text = stub.read_text()
     assert "def upper_name(self) -> str: ..." in text
     assert "def names(self) -> list[str]: ..." in text
+
+
+def test_string_arrays():
+    """blitz::Array<std::string, N> (framework's state vector names, P7
+    item 3): a nested tuple out, any nested sequence in, and an in/out
+    argument of an override as a list python changes in place."""
+    assert EffectLike.name_grid(2, 3) == (("00", "01", "02"), ("10", "11", "12"))
+    assert EffectLike.joined(["a", "b"]) == "a,b"
+    assert EffectLike.joined(("x",)) == "x"
+    with pytest.raises(TypeError):
+        EffectLike.joined([1, 2])
+
+    class Names(EffectLike):
+        def apply_effect(self, Spec, G):
+            pass
+
+        def state_vector_name(self, Names):
+            assert isinstance(Names, list)
+            for i in range(len(Names)):
+                Names[i] = f"py{i}"
+
+    class SuperNames(EffectLike):
+        def apply_effect(self, Spec, G):
+            pass
+
+        def state_vector_name(self, Names):
+            Names[:] = [n.upper() for n in super().state_vector_name(Names)]
+
+    assert Names().state_names(3) == ("py0", "py1", "py2")
+    assert SuperNames().state_names(2) == ("CPP0", "CPP1")

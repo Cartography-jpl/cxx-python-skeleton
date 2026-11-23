@@ -32,6 +32,11 @@ public:
   {
     CXX_PYTHON_RULES_NB_OVERRIDE_INOUT("add_names", add_names, Names);
   }
+  void state_vector_name(blitz::Array<std::string, 1>& Names) const override
+  {
+    CXX_PYTHON_RULES_NB_OVERRIDE_INOUT("state_vector_name", state_vector_name,
+                                       Names);
+  }
 };
 }
 
@@ -115,6 +120,20 @@ void init_in_place_sample(nb::module_& m)
           return Names;
         },
         "Names"_a, doc("add_names"));
+    c.def(
+        "state_vector_name",
+        [](const EffectLike& self, blitz::Array<std::string, 1> Names) {
+          if(dynamic_cast<const trampoline_tag*>(&self))
+            self.EffectLike::state_vector_name(Names);
+          else
+            self.state_vector_name(Names);
+          return Names;
+        },
+        "Names"_a, doc("state_vector_name"));
+    c.def("state_names", &EffectLike::state_names, "N"_a, doc("state_names"));
+    c.def_static("name_grid", &EffectLike::name_grid, "Rows"_a, "Cols"_a,
+                 doc("name_grid"));
+    c.def_static("joined", &EffectLike::joined, "Names"_a, doc("joined"));
     c.def("applied", &EffectLike::applied, "V"_a, "N"_a, doc("applied"));
     c.def("extended", &EffectLike::extended, "N"_a, "V"_a, doc("extended"));
     c.def("filled", &EffectLike::filled, "N"_a, doc("filled"));

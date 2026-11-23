@@ -554,6 +554,24 @@ template<class T> void assign_back(T& Ref, std::type_identity_t<T>&& V)
     Ref = std::move(V);
 }
 
+// A blitz::Array of something numpy can't hold (std::string, a bound
+// class) is a nested tuple in python; an in/out argument gets nested lists,
+// which an override can change in place.
+template<class T> inline constexpr bool is_object_blitz_array = false;
+template<class E, int N>
+inline constexpr bool is_object_blitz_array<blitz::Array<E, N>> =
+    !CXX_PYTHON_RULES_NAMESPACE::nbblitz::is_numpy_scalar<E>;
+
+inline nanobind::object tuples_to_lists(nanobind::handle H)
+{
+  if(!nanobind::isinstance<nanobind::tuple>(H))
+    return nanobind::borrow(H);
+  nanobind::list l;
+  for(nanobind::handle x : H)
+    l.append(tuples_to_lists(x));
+  return l;
+}
+
 // Hidden, as nanobind's own types are (it holds a nanobind object).
 template<class T> struct __attribute__((visibility("hidden"))) inout_arg {
   static constexpr bool by_reference = nanobind::detail::is_base_caster_v<
@@ -567,6 +585,9 @@ template<class T> struct __attribute__((visibility("hidden"))) inout_arg {
     if constexpr(by_reference)
       obj = nanobind::cast(const_cast<std::remove_const_t<T>*>(&X),
                            nanobind::rv_policy::reference);
+    else if constexpr(is_object_blitz_array<std::remove_const_t<T>> &&
+                      !std::is_const_v<T>)
+      obj = tuples_to_lists(nanobind::cast(X));
     else
       obj = nanobind::cast(X);
   }

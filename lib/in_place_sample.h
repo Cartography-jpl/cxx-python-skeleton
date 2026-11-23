@@ -83,6 +83,49 @@ public:
   }
 
   //-----------------------------------------------------------------------
+  /// Fill in the names of a state vector, like framework's
+  /// state_vector_name_sub(blitz::Array<std::string, 1>&): this one writes
+  /// "cpp<i>" into each.
+  //-----------------------------------------------------------------------
+
+  virtual void state_vector_name(blitz::Array<std::string, 1>& Names) const
+  {
+    for(int i = 0; i < Names.rows(); ++i)
+      Names(i) = "cpp" + std::to_string(i);
+  }
+
+  //-----------------------------------------------------------------------
+  /// N names from state_vector_name (C++ caller).
+  //-----------------------------------------------------------------------
+
+  blitz::Array<std::string, 1> state_names(int N) const
+  {
+    blitz::Array<std::string, 1> res(N);
+    state_vector_name(res);
+    return res;
+  }
+
+  //-----------------------------------------------------------------------
+  /// A string array returned by value and taken by const reference.
+  //-----------------------------------------------------------------------
+
+  static blitz::Array<std::string, 2> name_grid(int Rows, int Cols)
+  {
+    blitz::Array<std::string, 2> res(Rows, Cols);
+    for(int i = 0; i < Rows; ++i)
+      for(int j = 0; j < Cols; ++j)
+        res(i, j) = std::to_string(i) + std::to_string(j);
+    return res;
+  }
+  static std::string joined(const blitz::Array<std::string, 1>& Names)
+  {
+    std::string res;
+    for(int i = 0; i < Names.rows(); ++i)
+      res += (i ? "," : "") + Names(i);
+    return res;
+  }
+
+  //-----------------------------------------------------------------------
   /// C++ callers: what the functions did to their argument.
   //-----------------------------------------------------------------------
 
