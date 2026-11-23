@@ -1839,6 +1839,25 @@ class Converter:
             ]
         if "with_set" in a.kind:
             return [f'    c.def_prop_rw("{a.pyname}", {getter}, {setter}, {doc});']
+        if "derived" in a.kind or a.kind == "python_attribute_abstract":
+            # As SWIG had them: the method _v_NAME (which a python subclass
+            # overrides) and a property calling it. A class that implements
+            # it (_derived) calls its C++ function for a python subclass's
+            # super()._v_NAME(), and a subclass that doesn't override gets
+            # the C++ function (the trampoline's override isn't pure).
+            if "derived" in a.kind and tramp:
+                c = "const " if "nonconst" not in a.kind else ""
+                getter = (
+                    f"[]({get_self} self) -> decltype(auto) {{ if(dynamic_cast<{c}{tramp}*>(&self)) "
+                    f"return self.{ci_cpp}::{a.cppname}(); return self.{a.cppname}(); }}"
+                )
+            return [
+                f'    c.def("_v_{a.pyname}", {getter});',
+                (
+                    f'    c.def_prop_ro("{a.pyname}", [](nb::handle self) '
+                    f'{{ return self.attr("_v_{a.pyname}")(); }}, {doc});'
+                ),
+            ]
         return [f'    c.def_prop_ro("{a.pyname}", {getter}, {doc});']
 
     def trampoline(self, ci: ClassInfo) -> list[str]:
@@ -1856,7 +1875,12 @@ class Converter:
         # any that nothing else binds.
         self.overrides: list[tuple[str, Func]] = []
         virt = [f for f in ms if f.virtual and not f.static]
+        # The nearest declaration of each attribute (ci's first, then its
+        # bases'): a _derived one below an _abstract one is not pure.
+        nearest: dict[str, Attr] = {}
         for a in attrs:
+            nearest.setdefault(a.pyname, a)
+        for a in nearest.values():
             if a.kind in ("python_attribute_with_set_virtual",):
                 t = self.qualify(a.type)
                 virt.append(
@@ -1886,14 +1910,18 @@ class Converter:
                         pyname=f"_v_{a.pyname}",
                     )
                 )
-            elif "virtual" in a.type or a.kind == "python_attribute_abstract":
+            elif (
+                "virtual" in a.type
+                or a.kind == "python_attribute_abstract"
+                or "derived" in a.kind
+            ):
                 t = self.qualify(a.type.replace("virtual ", "").strip())
                 virt.append(
                     Func(
                         a.cppname,
                         t,
                         [],
-                        const=True,
+                        const="nonconst" not in a.kind,
                         virtual=True,
                         pyname=f"_v_{a.pyname}",
                         pure=a.kind == "python_attribute_abstract",
@@ -1913,6 +1941,10 @@ class Converter:
             pyn = f.pyname or f.name
             self.overrides.append((pyn, f))
             refs = [p for p in f.params if self.is_bound_ref(p.type)]
+            # A non-const reference to an unbound type: the python
+            # override's change is converted back (_INOUT). Not for a
+            # stream, which has no conversion either way.
+            inout = []
             for p in f.params:
                 pt = norm_type(p.type)
                 if (
@@ -1920,13 +1952,21 @@ class Converter:
                     and not pt.startswith("const ")
                     and not self.is_bound_ref(p.type)
                 ):
-                    self.unmarked[ci.module][
-                        "director virtual with a non-const reference to an "
-                        f"unbound type, {pt} (a python override's change "
-                        "doesn't reach C++)"
-                    ] += 1
+                    if re.search(r"\bstd::[io]?stream\b", pt):
+                        self.unmarked[ci.module][
+                            f"director virtual with a {pt} argument (no "
+                            "conversion; python overrides desc() instead)"
+                        ] += 1
+                    else:
+                        inout.append(p)
             # NB_OVERRIDE_NAME would pass a copy of such an object to python.
-            if refs and len(f.params) == 1 and not f.pure:
+            if inout:
+                macro = (
+                    "CXX_PYTHON_RULES_NB_OVERRIDE_PURE_INOUT"
+                    if f.pure
+                    else "CXX_PYTHON_RULES_NB_OVERRIDE_INOUT"
+                )
+            elif refs and len(f.params) == 1 and not f.pure:
                 macro = "CXX_PYTHON_RULES_NB_OVERRIDE_REF"
             elif refs:
                 macro = (
@@ -2107,12 +2147,7 @@ class Converter:
             )
         for a in ci.attrs + extra_a:
             body += self.attr_def(ci.cpp, a, tramp=tramp if a in ci.attrs else None)
-        for a in ci.attrs:
-            if "derived" in a.kind:
-                self.unmarked[ci.module][
-                    f"%{a.kind} (a plain property: no _v_ method, and a pure "
-                    "override in a trampoline when a base declares it _abstract)"
-                ] += 1
+
         for x in ci.members:
             kind = ("def_ro" if x.const else "def_rw") + ("_static" if x.static else "")
             body.append(f'    c.{kind}("{x.name}", &{ci.cpp}::{x.name});')

@@ -491,6 +491,27 @@ class that inherits it). The summary file is `cxx-python-skeleton-build/p5_frame
 rifle. Next for P5: step 2 (frozen-output tests) and step 3 (`_derived` first, then the director
 in/out arguments with P6 item 5).
 
+**Steps 2 to 4 done 2026-11-23; P5 is done.**
+* Step 2: `python/tests/data/i_to_nanobind_277b657/` holds the 20 class `.i` files of `277b657` with their
+  headers and the converter's output on them (reviewed: the same as the run before step 1's changes),
+  frozen; `test_frozen_output_277b657` checks it byte for byte. The small fixtures are the 52 tests of
+  `i_to_nanobind_test.py`, `%rename` and the in/out and `_derived` shapes among them. No compile check of
+  the frozen output: it would need the 277b657 headers built, not cheap.
+* Step 3: `_derived` now writes what P6 item 4 settled: `_v_NAME` (with dispatch where the class has a
+  trampoline) and a property calling it, and a trampoline override that is pure only where the *nearest*
+  declaration is `_abstract`. A non-const reference to an unbound type in a director virtual gets
+  `CXX_PYTHON_RULES_NB_OVERRIDE_INOUT` (P6 item 5). The rest of the vocabulary (`%fp_shared_ptr`/`%shared_ptr`
+  as any `*shared_ptr` macro, `%nodefaultctor`, `%feature("notabstract")`, class-scope enums, `%rename`,
+  `%pythoncode %{ %}`) was already done for geocal (see "State on 2026-11-16"); `%pythoncode` stays
+  `HAND CONVERT` by P6 item 7's decision (the methods move to the package's python).
+* Step 4: `%sub_state_virtual_func` needs no rule of its own: the `%define` expansion added for geocal puts its
+  virtual functions into each `*ImpBase` class, so each trampoline overrides them and each class rebinds
+  them with its own dispatch. That is P6 item 2's shape (the derived director's trampoline has the template's
+  overrides) written out per class instead of shared; correct, just longer.
+* Framework, after: **294 converted, 99 `HAND CONVERT`, 19 known problems not marked** (from 91): what is left
+  unmarked is `print(std::ostream&)` in director classes (19 overrides; python overrides `desc()` instead,
+  as the skeleton's classes do). Summary: `cxx-python-skeleton-build/p5_framework_summary_step3.txt`.
+
 ### P6. Director shapes framework has and the skeleton doesn't
 
 One sample class each, C++ test, binding, Python test with a subclass (override called from C++, exception
@@ -830,6 +851,7 @@ attributes and 570 shared-pointer types over 300 files). *If not done:* framewor
 | 2026-11-20 | P11 added, from geocal's Phase 10 session | A bug-finding kit: geocal's probes made project independent, each tested on a planted bug, and run on the skeleton's casters and rules first. With it, in `implementation_plan.md` §0: the sync of the rules library from geocal (eight files differ), a decimal-comma locale configuration, and two checks (a name bound twice in a class, a `load` that throws). Nothing built |
 | 2026-11-23 | Started on rifle (maintainer: the "geocal first" hold was about frenchpeas's load, not an order; commits allowed for this plan; do the plan in its order) | Fresh autotools and CMake builds in `cxx-python-skeleton-build/{auto,cmake}` pass (368 python tests) |
 | 2026-11-23 | P4 item 1 (with 2, 3, 5) | CMake `SKELETON_SANITIZERS`, `SKELETON_COVERAGE` + `coverage` target, `SKELETON_WERROR`; configure `--enable-coverage`; `ci_local.sh` `cmake-asan`. Found: `blitz.pc`'s `-DNDEBUG -O2` on every CMake compile line (Debug had asserts off); fixed. Coverage numbers equal on both build systems |
+| 2026-11-23 | P5 steps 2 to 4 | Frozen-output fixtures (277b657), `_derived` and in/out overrides in the converter; framework's unmarked problems 91 to 19 (all `ostream&` in `print`). P5 done |
 | 2026-11-23 | P6 items 4 to 7 | Virtual properties (pure, derived below pure, derived alone), in-place arguments (new `CXX_PYTHON_RULES_NB_OVERRIDE_INOUT`), an enum used from another file and pickled, python methods on a bound class. P6 done |
 | 2026-11-23 | P6 items 1, 3 | Observers of a `shared_ptr` and a vector (found: `Observable<T>` couldn't be derived from for such a T; fixed with `observable_value_type`), a director deep in the virtual diamond |
 | 2026-11-23 | P6 item 2 | A class-template director and a director derived from an instance: trampoline class template on the bound class, `trampoline_tag` for super() dispatch, `SKELETON_SERIALIZE_INSTANTIATE`; tests incl. pickle, under ASan |

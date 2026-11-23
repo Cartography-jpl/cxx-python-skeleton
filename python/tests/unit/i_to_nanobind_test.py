@@ -1493,6 +1493,7 @@ class Base : public GenericObject {
 public:
   %python_attribute_abstract(size, int);
   virtual void fill(blitz::Array<double, 1>& V) = 0;
+  virtual void write(std::ostream& Os) const;
 };
 class D : public Base {
 public:
@@ -1512,6 +1513,95 @@ public:
     s = summ.read_text()
     assert "a.i: converted, 2 classes" in s
     assert "HAND CONVERT %extend: 1" in s
-    assert "not marked: %python_attribute_derived" in s
-    assert "unbound type, blitz::Array<double, 1> &" in s
+    assert "%python_attribute_derived" not in s
+    assert "not marked: director virtual with a std::ostream & argument" in s
     assert "Total: 1 files, 1 converted, 0 with failures, 1 HAND CONVERT" in s
+
+
+def test_derived_attribute_below_abstract(tmp_path):
+    """%python_attribute_derived: a _v_NAME method and a property calling
+    it; in a trampoline the override isn't pure when a nearer class
+    implements it (framework P5 step 3, as virtual_property_sample_nb.cc)."""
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class Shape : public GenericObject {
+public:
+  %python_attribute_abstract(num_channels, int);
+};
+class Fixed : public Shape {
+public:
+  Fixed();
+  %python_attribute_derived(num_channels, int);
+};
+}
+%feature("director") Ns::Shape;
+%feature("director") Ns::Fixed;
+"""
+        },
+    )
+    t = squash(out["a_nb.cc"])
+    assert (
+        'int num_channels() const override { NB_OVERRIDE_PURE_NAME("_v_num_channels"'
+        in t
+    )
+    assert 'int num_channels() const override { NB_OVERRIDE_NAME("_v_num_channels"' in t
+    assert 'c.def("_v_num_channels", [](const Fixed& self)' in t
+    assert (
+        "if(dynamic_cast<const PyFixed*>(&self)) return self.Fixed::num_channels()" in t
+    )
+    assert (
+        'c.def_prop_ro("num_channels", [](nb::handle self) { return self.attr("_v_num_channels")(); }'
+        in t
+    )
+
+
+def test_inout_override(tmp_path):
+    """A director virtual with a non-const reference to an unbound type
+    gets the _INOUT override (the python change is converted back)."""
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class S : public GenericObject {
+public:
+  S();
+  virtual void names(int I, blitz::Array<std::string, 1>& Names) const;
+  virtual void pure_names(std::vector<double>& V) const = 0;
+};
+}
+%feature("director") Ns::S;
+"""
+        },
+    )
+    t = squash(out["a_nb.cc"])
+    assert 'CXX_PYTHON_RULES_NB_OVERRIDE_INOUT("names", names, I, Names)' in t
+    assert 'CXX_PYTHON_RULES_NB_OVERRIDE_PURE_INOUT("pure_names", pure_names, V)' in t
+
+
+def test_frozen_output_277b657(tmp_path):
+    """The converter's output on the skeleton's SWIG files of 277b657 is
+    unchanged (tests/data/i_to_nanobind_277b657/README.md)."""
+    d = Path(__file__).resolve().parents[1] / "data" / "i_to_nanobind_277b657"
+    out = tmp_path / "out"
+    files = sorted((d / "src").glob("*.i"))
+    rc = i2nb.main(
+        [
+            "--namespace",
+            "Skeleton",
+            "--header-dir",
+            str(d / "src"),
+            "--out-dir",
+            str(out),
+        ]
+        + [str(f) for f in files]
+    )
+    assert rc == 0
+    expected = {p.name: p.read_text() for p in (d / "expected").iterdir()}
+    got = {p.name: p.read_text() for p in out.iterdir()}
+    assert sorted(got) == sorted(expected)
+    for name in expected:
+        assert got[name] == expected[name], name
