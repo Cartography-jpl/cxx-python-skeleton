@@ -313,7 +313,18 @@ each row, or has a reason. *Goes to:* framework FT0 and FT1 (coverage, sanitizer
   F0 step 4 says to.
 * Item 5: `ci_local.sh` configuration `cmake-asan` (Debug, sanitizers, `-Werror`, on `env/asan`).
 
-Left: item 4 (stubs, docstring-name test) and the table.
+**Item 4 and the table done 2026-11-23.** CMake target `stubs` (in `all`): `nanobind.stubgen` then
+`stub_postprocess.py`, into the build tree's `skeleton_cxx/`; the same file as autotools' (`diff` empty), and
+`mypy` uses it. The docstring-name test: `doc()` records each name it was asked for that doxygen doesn't know
+(`doxy2nanobind.py` now also writes the names it knows without documentation), and
+`nanobind_test.py::test_docstring_names` checks the module's `_docstring_missing()` is empty and its table
+isn't (a build without doxygen fails it, as framework's F5 step 7 wants). **It found two real gaps:** the
+rules library's functions (`serialize_write` and ten more) were named `CXX_PYTHON_RULES_NAMESPACE::...` by
+doxygen, which doesn't expand the macro (now `PREDEFINED` from the project's `NB_NAMESPACE`, a new
+`nanobind.am` variable); and the CMake build didn't give doxygen the rules library's headers at all. Both
+fixed; the docstrings themselves are unchanged (353 entries; those functions have one group comment, so no
+text). The table "autotools has / CMake has" is in `README.md`; every row is yes on both sides or says why
+not. **P4 is done.**
 
 ### P5. The converter: make it run, test it, then framework's vocabulary
 
@@ -713,6 +724,7 @@ attributes and 570 shared-pointer types over 300 files). *If not done:* framewor
 | 2026-11-20 | P11 added, from geocal's Phase 10 session | A bug-finding kit: geocal's probes made project independent, each tested on a planted bug, and run on the skeleton's casters and rules first. With it, in `implementation_plan.md` §0: the sync of the rules library from geocal (eight files differ), a decimal-comma locale configuration, and two checks (a name bound twice in a class, a `load` that throws). Nothing built |
 | 2026-11-23 | Started on rifle (maintainer: the "geocal first" hold was about frenchpeas's load, not an order; commits allowed for this plan; do the plan in its order) | Fresh autotools and CMake builds in `cxx-python-skeleton-build/{auto,cmake}` pass (368 python tests) |
 | 2026-11-23 | P4 item 1 (with 2, 3, 5) | CMake `SKELETON_SANITIZERS`, `SKELETON_COVERAGE` + `coverage` target, `SKELETON_WERROR`; configure `--enable-coverage`; `ci_local.sh` `cmake-asan`. Found: `blitz.pc`'s `-DNDEBUG -O2` on every CMake compile line (Debug had asserts off); fixed. Coverage numbers equal on both build systems |
+| 2026-11-23 | P4 items 4 and table | CMake stubs (identical to autotools'), the docstring-name test (found the rules library's functions under a macro name in doxygen, and CMake's doxygen input missing the rules headers; fixed), the parity table in `README.md`. P4 done |
 | 2026-11-23 | P0 | `md` is `std::mdspan` with gcc 16 (configure/CMake decide, recorded in `skeleton_config.h`), Kokkos otherwise; `submdspan` replaced by a Blitz slice; `env/gcc16`, `env/clang16` and their `ci_local.sh` configurations. Passes with gcc 14, 15, 16 (both ways) and clang 22 on libstdc++ 16 with lint |
 | 2026-11-23 | P2 | `ColumnMajorSample` serialized (converts in `load`), project-owned element list (`skeleton_blitz_serialize_types.h`), `char` and `AutoDerivativeLike` element types; framework's archive form is byte for byte the same; 22 new golden files, none changed |
 | 2026-11-23 | P5 step 1 | Converter runs over all 294 framework files: 99 `HAND CONVERT`, 91 known problems not marked (table under P5); one class had been lost silently. `--summary`, `--dry-run`, per-file failures |

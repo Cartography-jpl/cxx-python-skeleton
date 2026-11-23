@@ -268,9 +268,10 @@ set(DOXY2NANOBIND ${CMAKE_CURRENT_SOURCE_DIR}/cxx_python_rules/nanobind/doxy2nan
 # the stamp, so Ninja doesn't recompile it otherwise), as in nanobind.am.
 if(DOXYGEN)
   # The library's .cc files too: a /// comment at a definition is a docstring.
-  string(REPLACE ";" " " DOX_INPUT "${LIB_HEADERS};${LIB_SRC}")
+  # (the rules library's headers too, as autotools does)
+  string(REPLACE ";" " " DOX_INPUT "${LIB_HEADERS};${RULES_HEADERS};${LIB_SRC}")
   set(NB_DOC_XML nb_doc/xml)
-  set(NB_DOC_DOXYGEN COMMAND ${CMAKE_COMMAND} -E env OUTDIR=nb_doc "INPUT=${DOX_INPUT}"
+  set(NB_DOC_DOXYGEN COMMAND ${CMAKE_COMMAND} -E env OUTDIR=nb_doc "INPUT=${DOX_INPUT}" NB_NAMESPACE=Skeleton
     ${DOXYGEN} ${CMAKE_CURRENT_SOURCE_DIR}/cxx_python_rules/nanobind/doxygen_nanobind.cfg)
 else()
   set(NB_DOC_XML no_doxygen)
@@ -283,7 +284,7 @@ add_custom_command(OUTPUT ${NB_DOC_STAMP} BYPRODUCTS ${NB_DOC}
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${NB_DOC}.tmp ${NB_DOC}
   COMMAND ${CMAKE_COMMAND} -E rm -rf nb_doc ${NB_DOC}.tmp
   COMMAND ${CMAKE_COMMAND} -E touch ${NB_DOC_STAMP}
-  DEPENDS ${LIB_HEADERS} ${LIB_SRC} ${DOXY2NANOBIND}
+  DEPENDS ${LIB_HEADERS} ${RULES_HEADERS} ${LIB_SRC} ${DOXY2NANOBIND}
   WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} VERBATIM)
 add_custom_target(nb_docstrings DEPENDS ${NB_DOC_STAMP})
 
@@ -318,6 +319,26 @@ foreach(m _bindings _skeleton_downstream)
     LIBRARY_OUTPUT_DIRECTORY ${PKG} BUILD_RPATH $<TARGET_FILE_DIR:skeleton>)
 endforeach()
 
+set(SKELETON_PYTHONPATH ${CMAKE_CURRENT_BINARY_DIR}/python:${CMAKE_CURRENT_SOURCE_DIR}/python)
+# Python stubs (_bindings.pyi) for mypy and editors, from the built module,
+# as nanobind.am makes them: nanobind.stubgen, then stub_postprocess.py
+# (the C++ bases nanobind lacks, and the members the python package adds
+# to the bound classes, from importing the skeleton package).
+file(GLOB SKELETON_PY CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/python/skeleton/*.py)
+set(STUB ${PKG}/_bindings.pyi)
+add_custom_command(OUTPUT ${STUB}
+  COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${CMAKE_CURRENT_BINARY_DIR}/python
+    ${SKELETON_SANITIZER_PYTHON_ENV}
+    ${Python_EXECUTABLE} -m nanobind.stubgen -m skeleton_cxx._bindings -o ${STUB} -q -P
+  COMMAND ${CMAKE_COMMAND} -E env PYTHONPATH=${SKELETON_PYTHONPATH}
+    ${SKELETON_SANITIZER_PYTHON_ENV}
+    ${Python_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/cxx_python_rules/nanobind/stub_postprocess.py
+    skeleton_cxx._bindings ${STUB} skeleton
+  DEPENDS _bindings ${SKELETON_PY}
+    ${CMAKE_CURRENT_SOURCE_DIR}/cxx_python_rules/nanobind/stub_postprocess.py
+  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} VERBATIM)
+add_custom_target(stubs ALL DEPENDS ${STUB})
+
 # Tests
 enable_testing()
 file(GLOB TEST_SRC CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lib/*_test.cc)
@@ -345,7 +366,6 @@ set_tests_properties(cpp PROPERTIES ENVIRONMENT
 add_test(NAME python COMMAND ${Python_EXECUTABLE} -m pytest -q -p no:cacheprovider
   --basetemp=${CMAKE_CURRENT_BINARY_DIR}/pytest_tmp tests
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/python)
-set(SKELETON_PYTHONPATH ${CMAKE_CURRENT_BINARY_DIR}/python:${CMAKE_CURRENT_SOURCE_DIR}/python)
 set_tests_properties(python PROPERTIES ENVIRONMENT
   "PYTHONPATH=${SKELETON_PYTHONPATH};${SKELETON_SANITIZER_PYTHON_ENV}")
 

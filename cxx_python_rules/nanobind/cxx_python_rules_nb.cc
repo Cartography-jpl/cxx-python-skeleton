@@ -117,6 +117,18 @@ void init_module(nb::module_& m)
   // For tests: python subclass objects read but not claimed (0 after
   // every read, also a failed one).
   m.def("_pending_director_count", &pending_director_count);
+  // For tests: the size of the docstring table (0 if the module was built
+  // without doxygen), and the names a binding asked for that it doesn't
+  // have (see docstring_missing; complete once the module is imported).
+  m.def("_docstring_count", [] { return docstring_table().size(); });
+  // (A list, not a std::vector: a project may bind std::vector<std::string>
+  // as an opaque type.)
+  m.def("_docstring_missing", [] {
+    nb::list res;
+    for(const auto& n : docstring_missing())
+      res.append(n);
+    return res;
+  });
   m.def("_is_registered", [](nb::handle T) {
     return nb::type_check(T) &&
            CXX_PYTHON_RULES_NAMESPACE::nbreg::find(nb::type_info(T)) != nullptr;

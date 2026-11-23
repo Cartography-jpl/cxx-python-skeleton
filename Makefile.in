@@ -48,6 +48,8 @@
 #   NB_LIBADD           the C++ library the bindings wrap
 #   NB_DOXYGEN_INPUT    files to take docstrings from: the headers and the
 #                       library's .cc files (/// comments at definitions)
+#   NB_NAMESPACE        the project's CXX_PYTHON_RULES_NAMESPACE (doxygen
+#                       needs it to name the rules library's functions)
 #   pkgpythoncxxdir    where the python package goes
 #   pkgpythoncxx_LTLIBRARIES (set, possibly empty, before this file and
 #                       before adding other modules to it)
@@ -1235,6 +1237,7 @@ NB_LIBADD = libskeleton.la
 @BUILD_PYTHON_BINDINGS_TRUE@_skeleton_downstream_la_LIBADD = libnanobind_core.la libskeleton.la
 # The headers, and the library's .cc files: a /// comment at a definition in
 # a .cc file is a docstring too (geocal Phase 10 finding 30).
+NB_NAMESPACE = Skeleton
 NB_DOXYGEN_INPUT = $(addprefix $(srcdir)/, $(filter %.h, \
 	$(skeletoninc_HEADERS))) $(wildcard $(addprefix $(srcdir)/, \
 	$(filter %.cc, $(libskeleton_la_SOURCES))))
@@ -3491,7 +3494,7 @@ vpath %.i $(srcdir)/@srclib@
 @BUILD_PYTHON_BINDINGS_TRUE@nb_docstrings.stamp: $(NB_DOXYGEN_INPUT) @cxxpythonrules@/nanobind/doxy2nanobind.py @cxxpythonrules@/nanobind/doxygen_nanobind.cfg
 @BUILD_PYTHON_BINDINGS_TRUE@	rm -rf nb_doc && mkdir -p nb_doc
 @BUILD_PYTHON_BINDINGS_TRUE@	if test -n "$(DOXYGEN)" -a "$(DOXYGEN)" != "no"; then \
-@BUILD_PYTHON_BINDINGS_TRUE@	  OUTDIR=nb_doc INPUT="$(NB_DOXYGEN_INPUT)" $(DOXYGEN) $(srcdir)/@cxxpythonrules@/nanobind/doxygen_nanobind.cfg > /dev/null; \
+@BUILD_PYTHON_BINDINGS_TRUE@	  OUTDIR=nb_doc INPUT="$(NB_DOXYGEN_INPUT)" NB_NAMESPACE="$(NB_NAMESPACE)" $(DOXYGEN) $(srcdir)/@cxxpythonrules@/nanobind/doxygen_nanobind.cfg > /dev/null; \
 @BUILD_PYTHON_BINDINGS_TRUE@	fi
 @BUILD_PYTHON_BINDINGS_TRUE@	$(PYTHON) $(srcdir)/@cxxpythonrules@/nanobind/doxy2nanobind.py nb_doc/xml nb_docstrings.cc.tmp
 @BUILD_PYTHON_BINDINGS_TRUE@	if cmp -s nb_docstrings.cc.tmp nb_docstrings.cc; then \

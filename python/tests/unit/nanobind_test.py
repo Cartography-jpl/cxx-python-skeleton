@@ -180,3 +180,14 @@ def test_serialization_names(tmp_path):
     assert b.serialize_read_binary_generic(tmp_path / "a.bin").v == 4
     b.serialize_write(tmp_path / "a.xml", a)
     assert b.serialize_read_generic(str(tmp_path / "a.xml")).v == 4
+
+
+def test_docstring_names():
+    """Every name a binding asks the docstring table for is in it
+    (doc("f") of a renamed or misspelled member silently gives an empty
+    docstring), and the table isn't empty (a build without doxygen gives
+    no docstrings at all, without an error). framework's plan F5 step 7."""
+    import skeleton_cxx._bindings as b
+
+    assert b._docstring_count() > 0, "no docstrings: built without doxygen?"
+    assert b._docstring_missing() == []

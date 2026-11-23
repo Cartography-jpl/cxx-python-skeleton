@@ -32,6 +32,7 @@
 #include <exception>
 #include <functional>
 #include <map>
+#include <set>
 #include <string_view>
 #include <string>
 #include <vector>
@@ -92,6 +93,22 @@ inline void init_statics()
 //-----------------------------------------------------------------------
 
 std::map<std::string, const char*, std::less<>>& docstring_table();
+/// The names doxygen knows that have no documentation (generated too).
+std::set<std::string, std::less<>>& docstring_undocumented();
+
+//-----------------------------------------------------------------------
+/// The names doc() was asked for that doxygen doesn't know (the module's
+/// _docstring_missing() returns them, for a test that every name a
+/// binding uses is documented; a name that doesn't exist is usually a
+/// typo or a renamed member).
+//-----------------------------------------------------------------------
+
+inline std::set<std::string, std::less<>>& docstring_missing()
+{
+  static std::set<std::string, std::less<>> res;
+  return res;
+}
+
 inline const char* doc(std::string_view Name)
 {
   auto& t = docstring_table();
@@ -111,7 +128,12 @@ inline const char* doc(std::string_view Name)
       s += c;
   }
   i = t.find(s);
-  return i == t.end() ? "" : i->second;
+  if(i != t.end())
+    return i->second;
+  const auto& u = docstring_undocumented();
+  if(!u.contains(Name) && !u.contains(s))
+    docstring_missing().emplace(Name);
+  return "";
 }
 
 //-----------------------------------------------------------------------
