@@ -236,6 +236,33 @@ build have that the CMake one lacks?
 each row, or has a reason. *Goes to:* framework FT0 and FT1 (coverage, sanitizers) and F0 step 4.
 *If not done:* framework writes the options itself and offers them back.
 
+**Item 1 done 2026-11-23 (rifle), with items 2, 3 and 5:**
+* `-DSKELETON_SANITIZERS=ON` (or a list, e.g. `address`): `-fsanitize=... -fno-omit-frame-pointer` on every
+  target (`add_compile_options`/`add_link_options`, so nanobind's library too), a link check, no `-DBZ_DEBUG`
+  with `undefined`, the test environments of `common.am` (`UBSAN_OPTIONS`, `LSAN_OPTIONS` with
+  `script/lsan.supp`, `ASAN_OPTIONS`), and the python test preloads `libasan`/`libubsan` (found with
+  `$CXX -print-file-name`). Difference from autotools: CMake links the shared library with the compiler
+  driver, so `libskeleton.so` has `libasan.so` as `NEEDED` (libtool's `-nostdlib` leaves it out); the
+  consumer test therefore builds its program with the same flags (`run.cmake`'s `SANITIZER_FLAGS`), or the
+  runtime wouldn't come first. Checked on the compile lines; Debug build in `env/asan`: 3/3 ctests pass
+  (C++ 17 s, python 31 s).
+* `-DSKELETON_COVERAGE=ON` and the target `coverage` (the same `gcovr` filters as `make coverage`), and
+  configure's new `--enable-coverage` for the autotools side (the recipe is still in `skeleton.am`'s
+  comment). Both give the same numbers: lines 92.4% (2475 of 2679), functions 91.6%, branches 52.4%;
+  python 94%. Build sizes 452 MB (CMake) and 885 MB (autotools, with install).
+* `-DSKELETON_WERROR=ON` (item 2), used by both `ci_local.sh` CMake configurations.
+* **Item 3 found a real bug:** conda-forge's `blitz.pc` has `-DNDEBUG -D_FORTIFY_SOURCE=2 -O2` in its
+  `Cflags`, and `pkg_check_modules(... IMPORTED_TARGET)` put them at the **end of every compile line**, so a
+  CMake Debug build had `assert()` off and `-O2`. (autotools filtered these in `config/m4/ac_blitz.m4`
+  already; CMake reads `CXXFLAGS` but not conda's `CPPFLAGS`, so `-DNDEBUG` came only from Blitz.) Fixed:
+  `INTERFACE_COMPILE_OPTIONS` of `PkgConfig::BLITZ` filtered in `CMakeLists.txt` and in the installed
+  `skeletonConfig.cmake`. Debug also gets `-DBZ_DEBUG` (not with UBSan) and `-Og` when conda's `CXXFLAGS`
+  have an `-O` (CMake's Debug adds only `-g`). **framework: check its own Blitz and Debug flags**; its plan's
+  F0 step 4 says to.
+* Item 5: `ci_local.sh` configuration `cmake-asan` (Debug, sanitizers, `-Werror`, on `env/asan`).
+
+Left: item 4 (stubs, docstring-name test) and the table.
+
 ### P5. The converter: make it run, test it, then framework's vocabulary
 
 *Question.* What does `i_to_nanobind.py` do with framework's 302 `.i` files, and can its output be trusted?
@@ -324,6 +351,43 @@ members, several-parameter templates, `.none()` for null defaults, and
 `CXX_PYTHON_RULES_NB_OVERRIDE_REFS`/`_PURE_REFS` (P6's several-argument overrides). Check each item of P5
 and P6 against the tree before starting it. geocal went from 604 `HAND CONVERT` marks to 77 in two commits;
 framework's count can't be taken until the two stops are fixed.
+
+**Step 1 done 2026-11-23 (rifle).** `i_to_nanobind.py` now reports a file it can't read or write (standard
+error, exit status 1) and converts the others; `--summary FILE` (`-` for standard output) and `--dry-run`. Fixes
+for what stopped it or lost text silently on framework's files:
+* `%{ %}` blocks are taken out before the preprocessing and the statement scan, with their directive. A bare
+  `%init` after its block had been removed stopped the run (`fp_logger.i`). `%init`, `%inline`, python
+  blocks (`%pythonbegin`) and a block with code other than preprocessor lines (a helper class) are
+  `HAND CONVERT`; `%typemap(...) decl %{ %}` keeps its code.
+* `%feature("pythonprepend") X::f %{ ... %}` has no `;`: the class after it was taken into the
+  statement and **lost without a mark** (`StateMappingAtIndexes`). Now `HAND CONVERT`, and a check that
+  every class declared in a file was read (else `HAND CONVERT`, "the converter didn't read it").
+* A class declared in two `.i` files stopped the writing (`nb_base`); now both are written, and marked.
+* `%template (name) ...` with a space (4 vectors were `HAND CONVERT`), `%warnfilter(n) X;` (dropped).
+
+Tests: 8 in `i_to_nanobind_test.py` (50 pass). No change on the skeleton's 20 `.i` files of `277b657`;
+on geocal's 227 (`102c14ed6^`) the only changes are two new, correct `HAND CONVERT` marks.
+
+**Measurement over framework** (`develop_2_0` at `150ba1ab6`, 294 files: the 302 less the eight generated RT
+interface files, P5 item 5; `--namespace FullPhysics --director-serialization-macro
+fp_director_serialization`, every `lib/*/` as a header directory, 28 s). Before: stops reading the first
+file. After: **294 converted, 0 failures, 99 `HAND CONVERT`, 91 known problems not marked:**
+
+| `HAND CONVERT` kind | n | | Not marked (known wrong or incomplete) | n |
+|---|---|---|---|---|
+| `%pythoncode` | 41 | | director virtual with a non-const `blitz::Array<std::string, 1>&` | 33 |
+| `%extend` | 33 | | `%python_attribute_derived` | 29 |
+| name bound twice | 9 | | director virtual with a non-const `std::ostream&` (`print`) | 19 |
+| `%{ %}` code | 4 | | same, `blitz::Array<double, 1>&` / `<double, 2>&` | 2 / 2 |
+| other declaration (members of function type, an out-of-class static) | 3 | | `%python_attribute_derived_nonconst` | 2 |
+| `%typemap` | 3 | | same, `std::shared_ptr<NamedSpectrum>&` / its vector (P6 item 1) | 2 / 2 |
+| `%init`, `%feature` with code | 2, 2 | | | |
+| `%pythonbegin`, `%template` of `blitz::Array<AutoDerivative<double>, 1>` (P7) | 1, 1 | | | |
+
+The "not marked" counts are per override in a trampoline (a base's virtual counts once per director
+class that inherits it). The summary file is `cxx-python-skeleton-build/p5_framework_summary_after.txt` on
+rifle. Next for P5: step 2 (frozen-output tests) and step 3 (`_derived` first, then the director
+in/out arguments with P6 item 5).
 
 ### P6. Director shapes framework has and the skeleton doesn't
 
@@ -595,5 +659,8 @@ attributes and 570 shared-pointer types over 300 files). *If not done:* framewor
 | 2026-11-17 | P10 revised, from framework's session | framework now puts the C++ SDK inside the Python package (one layout, no layout switch) and adds a self-contained wheel as a second target. P10 follows: the one layout, the SDK as a component that can be left out, discovery by a helper and a `cmake.prefix` entry point with two consumers, a consumer's link. Three scikit-build-core mechanisms were written from memory and are checked first. The wheel's repair stays out, by decision: it is framework's own work |
 | 2026-11-19 | RT interface generator decided, from framework's session | framework keeps and repairs its generator (was its Q19, open). The generated RT interface `.i` files leave the converter's load (P5 item 5 rewritten); §5's row updated. A table-form binding sample is a possible later item here, only if framework asks |
 | 2026-11-20 | P11 added, from geocal's Phase 10 session | A bug-finding kit: geocal's probes made project independent, each tested on a planted bug, and run on the skeleton's casters and rules first. With it, in `implementation_plan.md` §0: the sync of the rules library from geocal (eight files differ), a decimal-comma locale configuration, and two checks (a name bound twice in a class, a `load` that throws). Nothing built |
+| 2026-11-23 | Started on rifle (maintainer: the "geocal first" hold was about frenchpeas's load, not an order; commits allowed for this plan; do the plan in its order) | Fresh autotools and CMake builds in `cxx-python-skeleton-build/{auto,cmake}` pass (368 python tests) |
+| 2026-11-23 | P4 item 1 (with 2, 3, 5) | CMake `SKELETON_SANITIZERS`, `SKELETON_COVERAGE` + `coverage` target, `SKELETON_WERROR`; configure `--enable-coverage`; `ci_local.sh` `cmake-asan`. Found: `blitz.pc`'s `-DNDEBUG -O2` on every CMake compile line (Debug had asserts off); fixed. Coverage numbers equal on both build systems |
+| 2026-11-23 | P5 step 1 | Converter runs over all 294 framework files: 99 `HAND CONVERT`, 91 known problems not marked (table under P5); one class had been lost silently. `--summary`, `--dry-run`, per-file failures |
 | 2026-11-12 | Independent review (a fresh session; read-only, with two trial runs) | Applied. **P2's premise was wrong:** framework's column-major classes already convert in their own `load`, so the skeleton's row-major load fits; P2 is now the sample of that convention plus two missing element types. **P5:** the converter aborts on framework's files and mis-converts `_derived` and `%rename` silently; a "make it survive" step and silent-drop counting added; no general `%define` expander. **P3:** dry run done (634 changes in 455 files, 11 lines of hand work); step reduced to script tests and one decision. **P4:** per-suite ctests and per-case directories moved to §5; coverage first. **P9:** `blitz_mdspan.h` has no `layout_left` view to build on. Added: n-argument in-place overrides (P6), string arrays (P7), the wider Blitz copy rule (P1), live files instead of `.sample` files, the order against framework's FT0, "if not done" lines |
 | 2026-11-12 | Second independent review (read-only; both dry runs rerun, the converter tried on the 22 `.i` files of `277b657`) | Applied. The first review's corrections held. **P5:** `%sub_state_virtual_func` is used in 13 files beyond its own and gets a specific rule; the test oracle is the converter's own frozen output, not the live bindings; the failure causes corrected (stripped `%{...%}` blocks, template class heads); more silent mis-conversions listed; two vocabulary items dropped, three added. **P2:** the element types are one line each, the work is a project-owned type list; the value-and-gradient type is defined in P2. **P6:** the derived-director case, pure and several-argument in-place overrides, enums, Python methods on a bound class. **P1:** `ArrayAd` is not a deep-copy class. **P0:** `<version>`, a locked gcc 16 environment. **P4:** a `cmake-asan` configuration; sanitizers first as well, since framework's maintainer moved its sanitizer option before FT. "Done when" and "if not done" lines completed |

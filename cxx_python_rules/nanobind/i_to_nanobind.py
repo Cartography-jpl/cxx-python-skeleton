@@ -3,6 +3,15 @@
 binding code.
 
     i_to_nanobind.py --namespace Skeleton --header-dir lib --out-dir OUT a.i b.i ...
+    i_to_nanobind.py --namespace Skeleton --header-dir lib --dry-run --summary - *.i
+
+A file the converter can't read or write is reported (on standard error,
+and in the summary) and left out; the others are still converted, and the
+exit status is 1. --summary FILE (- for standard output) lists per file
+whether it was converted, its HAND CONVERT items by kind, and the
+constructs written without a mark that are known to be wrong or incomplete
+(a "not marked" line; e.g. a %python_attribute_derived). --dry-run writes
+no files.
 
 All the .i files of a module are read together, so class hierarchies and
 %template instances can span files. For each a.i this writes OUT/a_nb.cc
@@ -83,6 +92,11 @@ follows them:
 * not needed, left out with a note at the end of the file: OUTPUT
   typemaps, out typemaps for GenericObject, %feature("autodoc"), #define
   lines for SWIG.
+
+%{ ... %} blocks give the #include lines of the output; code in them other
+than preprocessor lines (a helper class, %init's code, %inline), python code
+blocks (%pythonbegin, %feature("pythonprepend") ... %{ %}) and a class
+declared in the file but lost by the statement scan are HAND CONVERT.
 
 Anything else (%extend, %pythoncode other than the attribute macros, other
 %typemaps, %template of a type that isn't a class template of the .i files,
@@ -380,6 +394,9 @@ class ClassInfo:
     nodefaultctor: bool = False
     pyname: str = ""
     cpp: str = ""
+    # Set in finish.
+    nb_base: str | None = None
+    extra_bases: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -514,6 +531,7 @@ def statements(body: str):
                 "import",
                 "module",
                 "copyctor",
+                "warnfilter",
             ):
                 k = body.index(";", i) if ";" in body[i:] else n
                 nl = body.find("\n", i)
@@ -608,6 +626,43 @@ def statements(body: str):
 # ---------------------------------------------------------------------------
 
 
+def failure_text(e: BaseException) -> str:
+    """An exception as one line, with where in this script it was raised."""
+    tb = e.__traceback__
+    line = None
+    while tb is not None:
+        if tb.tb_frame.f_code.co_filename == __file__:
+            line = (tb.tb_lineno, tb.tb_frame.f_code.co_name)
+        tb = tb.tb_next
+    where = f" (i_to_nanobind.py line {line[0]}, {line[1]})" if line else ""
+    return f"{type(e).__name__}: {e}{where}"
+
+
+def hand_kind(text: str) -> str:
+    """The kind of a HAND CONVERT item, for --summary."""
+    t = text.strip()
+    m = re.match(r"%(\w+)", t)
+    if m:
+        return "%" + m.group(1)
+    if t.startswith("%{"):
+        return "%{ %} code"
+    if t.startswith("#"):
+        return "#if not decided"
+    if " is bound as " in t:
+        return "name bound twice"
+    if "the converter didn't read it" in t:
+        return "class not read"
+    if "is declared in" in t:
+        return "class in two files"
+    if "no python method for this operator" in t:
+        return "operator"
+    if "not a class template of these .i files" in t:
+        return "%template of an unknown template"
+    if re.match(r"(template\s*<|class|struct)\b", t):
+        return "class head not parsed"
+    return "other declaration"
+
+
 def names_bound_twice(lines: list[str]) -> list[tuple[str, str]]:
     """The names the binding lines of one class (c.def..., the class
     variable is c) bind as two kinds: as a property (or data member) and
@@ -678,6 +733,15 @@ class Converter:
         self.notabstract: set[str] = set()  # %feature("notabstract")
         self.copyctor: set[str] = set()  # %copyctor
         self.pending_director_serialization: list[str] = []
+        # Per module (.i file): why it couldn't be read or written, and the
+        # constructs written without a HAND CONVERT mark that are known to be
+        # wrong or incomplete (for --summary).
+        self.failures: dict[str, list[str]] = collections.defaultdict(list)
+        self.unmarked: dict[str, collections.Counter] = collections.defaultdict(
+            collections.Counter
+        )
+        # The text of each module's binding file, by write().
+        self.texts: dict[str, str] = {}
 
     # -- reading -----------------------------------------------------------
 
@@ -781,17 +845,88 @@ class Converter:
         """Put the %pythoncode text back (for HAND CONVERT comments)."""
         return re.sub(r"@PYCODE(\d+)@", lambda m: self.pycode[int(m.group(1))], s)
 
+    def code_blocks(self, text: str, mod: Module) -> str:
+        """Take out the %{ ... %} blocks (with their directive: %init,
+        %inline, %header, ...), before the preprocessing: SWIG copies them
+        into the wrapper as they are. Their #include "..." lines are the
+        headers the bindings include. Code other than preprocessor lines
+        and using declarations (a class or function defined there, the
+        code %init runs) is HAND CONVERT: the bindings need it too."""
+
+        def take(m: re.Match) -> str:
+            d, code = m.group(1), m.group(2)
+            mod.includes += re.findall(r'#include\s*"([^"]+)"', code)
+            rest = [
+                ln
+                for ln in strip_comments(code).split("\n")
+                if ln.strip()
+                and not ln.strip().startswith("#")
+                and not re.match(r"\s*(using\b|namespace\s+\w+\s*=)", ln)
+                # an empty namespace block
+                and not re.fullmatch(r"\s*(namespace\s+\w+\s*\{|\{|\}\s*;?)\s*", ln)
+            ]
+            if d in ("pythonbegin", "pythonprepend", "pythonappend"):
+                mod.hand.append(
+                    f"%{d} %{{" + code + "%}: python code SWIG put in the "
+                    "python module; put it in the package's python"
+                )
+            elif d == "init":
+                mod.hand.append(
+                    "%init %{" + code + "%}: code run when the module is "
+                    "imported; put it in the init function"
+                )
+            elif d == "inline":
+                mod.hand.append(
+                    "%inline %{" + code + "%}: code SWIG compiled and bound; "
+                    "move it to a header and bind it"
+                )
+            elif rest:
+                mod.hand.append(
+                    f"%{d or ''}{{" + code + "%}: code the SWIG wrapper "
+                    "compiled (not only #include lines); the bindings need it "
+                    "(move it to a header)"
+                )
+            # Keep the line count, for error messages.
+            return "\n" * m.group(0).count("\n")
+
+        # The code of a %typemap(...) decl %{ ... %} is the typemap's (kept
+        # with it, as { ... }, for its HAND CONVERT comment).
+        def typemap_code(m: re.Match) -> str:
+            return m.group(1) + "{" + m.group(2) + "}"
+
+        text = re.sub(
+            r"(%(?:typemap|typecheck)\s*\([^)]*\)[^;%{]*)%\{(.*?)%\}",
+            typemap_code,
+            text,
+            flags=re.DOTALL,
+        )
+
+        # %feature("pythonprepend") Class::method %{ ... %} and the like.
+        def feature_code(m: re.Match) -> str:
+            mod.hand.append(
+                m.group(0).strip() + ": a %feature with code (python code "
+                "SWIG ran around the call); write it in the package's python "
+                "or in the binding"
+            )
+            return "\n" * m.group(0).count("\n")
+
+        text = re.sub(
+            r'%feature\s*\("[^"]*"\)\s*[^;%{"]*%\{.*?%\}',
+            feature_code,
+            text,
+            flags=re.DOTALL,
+        )
+        return re.sub(r"(?:%(\w+)\s*)?%\{(.*?)%\}", take, text, flags=re.DOTALL)
+
     def read(self, path: Path) -> None:
         mod = Module(path.stem, path)
         self.modules[mod.name] = mod
         text = re.sub(r"%define\b.*?%enddef", "", path.read_text(), flags=re.DOTALL)
         text = self.protect_pythoncode(self.expand(text))
+        text = self.code_blocks(text, mod)
         text, unknown = preprocess(text)
         for u in unknown:
             mod.hand.append(f"{u}: not decided by this converter, its code was kept")
-        for b in re.findall(r"%\{(.*?)%\}", text, flags=re.DOTALL):
-            mod.includes += re.findall(r'#include\s*"([^"]+)"', b)
-        text = re.sub(r"%\{.*?%\}", "", text, flags=re.DOTALL)
         # A #define outside %{ %} is for SWIG's preprocessor (SWIG made no
         # python constant of these: their values aren't literals).
         for m in re.finditer(
@@ -807,6 +942,26 @@ class Converter:
         ):
             mod.imports.append(m.group(1) or m.group(2))
         self.parse_body(text, mod, None)
+        # A class the statement scanner lost (taken into a statement before
+        # it) would be missing from the output without a word.
+        read = {
+            ci.name
+            for ci in [*self.classes.values(), *self.templates.values()]
+            + list(self.specializations.values())
+            if ci.module == mod.name
+        }
+        for name in dict.fromkeys(
+            re.findall(
+                r"^\s*(?:template\s*<[^>]*>\s*)?(?:class|struct)\s+(\w+)[^;{]*\{",
+                text,
+                re.MULTILINE,
+            )
+        ):
+            if name not in read:
+                mod.hand.append(
+                    f"class {name}: declared in this file, but the converter "
+                    "didn't read it (the statement before it took it in)"
+                )
 
     def qualify_enums(self, ci: ClassInfo) -> None:
         """In ci's declarations, name its enum types and values with the
@@ -900,6 +1055,13 @@ class Converter:
                 elif tparams:
                     self.templates[name] = ci
                 else:
+                    old = self.classes.get(name)
+                    if old is not None and old.module != mod.name:
+                        mod.hand.append(
+                            f"class {name} is declared in {old.module}.i too; "
+                            "it is bound in both files (a duplicate class "
+                            "name fails at import): keep one"
+                        )
                     self.classes[name] = ci
                     mod.items.append(("class", ci))
                 continue
@@ -1038,7 +1200,7 @@ class Converter:
         if m:
             self.copyctor.add(norm_type(m.group(1)).replace(f"{self.ns}::", ""))
             return
-        m = re.match(r"%template\((\w+)\)\s*(.+)$", d, re.DOTALL)
+        m = re.match(r"%template\s*\(\s*(\w+)\s*\)\s*(.+)$", d, re.DOTALL)
         if m:
             pyname, typ = m.group(1), norm_type(m.group(2))
             typ = typ.replace(f"{self.ns}::", "")
@@ -1068,7 +1230,9 @@ class Converter:
         if m:
             self.nodefault.add(m.group(1).replace(f"{self.ns}::", ""))
             return
-        if re.match(r"%(include|import|base_import|module|naturalvar|ignore)\b", d):
+        if re.match(
+            r"%(include|import|base_import|module|naturalvar|ignore|warnfilter)\b", d
+        ):
             return
         (cls.hand if cls else mod.hand).append(d)
 
@@ -1233,7 +1397,13 @@ class Converter:
             for kind, it in mod.items:
                 if kind == "instance":
                     typ, pyname = it
-                    ci = self.instantiate(typ, pyname)
+                    try:
+                        ci = self.instantiate(typ, pyname)
+                    except Exception as e:  # noqa: BLE001 (any failure is reported, the run goes on)
+                        self.failures[mod.name].append(
+                            f"%template({pyname}) {typ}: {failure_text(e)}"
+                        )
+                        continue
                     if ci is None:
                         mod.hand.append(
                             f"%template({pyname}) {typ}: not a class template of "
@@ -1267,7 +1437,16 @@ class Converter:
         # Which base becomes the nanobind base, and which classes are reached
         # only as secondary or virtual bases.
         self.secondary: set[str] = {"GenericObject"}
-        for name, ci in self.classes.items():
+        # (A class declared in two files is in self.classes once, and in
+        # both modules' items.)
+        every = {id(ci): ci for ci in self.classes.values()}
+        for mod in self.modules.values():
+            every.update({id(it): it for k, it in mod.items if k == "class"})
+        for ci in every.values():
+            name = ci.name
+            ci.pyname = ci.pyname or name
+            if not ci.cpp:
+                ci.cpp = f"{self.ns}::{name}" if "<" not in name else self.qualify(name)
             ci.nb_base = None
             hb = self.header_bases(name) if "<" not in name else []
             vb = {n for n, v in hb if v}
@@ -1734,6 +1913,18 @@ class Converter:
             pyn = f.pyname or f.name
             self.overrides.append((pyn, f))
             refs = [p for p in f.params if self.is_bound_ref(p.type)]
+            for p in f.params:
+                pt = norm_type(p.type)
+                if (
+                    pt.endswith("&")
+                    and not pt.startswith("const ")
+                    and not self.is_bound_ref(p.type)
+                ):
+                    self.unmarked[ci.module][
+                        "director virtual with a non-const reference to an "
+                        f"unbound type, {pt} (a python override's change "
+                        "doesn't reach C++)"
+                    ] += 1
             # NB_OVERRIDE_NAME would pass a copy of such an object to python.
             if refs and len(f.params) == 1 and not f.pure:
                 macro = "CXX_PYTHON_RULES_NB_OVERRIDE_REF"
@@ -1916,6 +2107,12 @@ class Converter:
             )
         for a in ci.attrs + extra_a:
             body += self.attr_def(ci.cpp, a, tramp=tramp if a in ci.attrs else None)
+        for a in ci.attrs:
+            if "derived" in a.kind:
+                self.unmarked[ci.module][
+                    f"%{a.kind} (a plain property: no _v_ method, and a pure "
+                    "override in a trampoline when a base declares it _abstract)"
+                ] += 1
         for x in ci.members:
             kind = ("def_ro" if x.const else "def_rw") + ("_static" if x.static else "")
             body.append(f'    c.{kind}("{x.name}", &{ci.cpp}::{x.name});')
@@ -1965,8 +2162,12 @@ class Converter:
         body.append("  }")
         return out, body
 
-    def write(self, out_dir: Path) -> None:
-        out_dir.mkdir(parents=True, exist_ok=True)
+    def write(self, out_dir: Path | None, dry_run: bool = False) -> None:
+        """Write the binding files to out_dir (with dry_run, only make their
+        text, self.texts). A module whose text can't be made is reported in
+        self.failures and left out."""
+        if not dry_run:
+            out_dir.mkdir(parents=True, exist_ok=True)
         opaque = [
             "// The std::vector types bound with nb::bind_vector, declared opaque (a",
             "// python object that refers to the C++ vector, rather than a converted",
@@ -1980,9 +2181,16 @@ class Converter:
         opaque = list(dict.fromkeys(opaque))
         for typ, _, _ in self.vectors:
             opaque.append(f"NB_MAKE_OPAQUE({self.qualify(typ)})")
-        (out_dir / f"{self.prefix}_opaque.h").write_text("\n".join(opaque) + "\n")
-        for mod in self.modules.values():
-            self.write_module(mod, out_dir)
+        if not dry_run:
+            (out_dir / f"{self.prefix}_opaque.h").write_text("\n".join(opaque) + "\n")
+        for name, mod in list(self.modules.items()):
+            try:
+                self.texts[name] = self.module_text(mod)
+            except Exception as e:  # noqa: BLE001 (any failure is reported, the run goes on)
+                self.failures[name].append(f"writing: {failure_text(e)}")
+        if not dry_run:
+            for name, text in self.texts.items():
+                (out_dir / f"{name}_nb.cc").write_text(text)
         order: list[str] = []
         visiting: set[str] = set()
         # The module that binds each class.
@@ -1999,7 +2207,7 @@ class Converter:
             # imports. (An import cycle is broken where it is found; with the
             # bases first, it isn't broken between a base and its derived
             # class.)
-            if n in order or n in visiting or n not in self.modules:
+            if n in order or n in visiting or n not in self.texts:
                 return
             visiting.add(n)
             bases = [
@@ -2012,7 +2220,7 @@ class Converter:
             visiting.discard(n)
             order.append(n)
 
-        for n in self.modules:
+        for n in self.texts:
             visit(n)
         # A cycle can still put a module before the one binding a base of
         # its classes (the cycle is entered at the base's module): move such
@@ -2026,6 +2234,7 @@ class Converter:
                     for k, it in self.modules[n].items
                     if k == "class"
                     and it.nb_base in where
+                    and where[it.nb_base] in pos
                     and pos[where[it.nb_base]] > pos[n]
                 ),
                 None,
@@ -2047,9 +2256,10 @@ class Converter:
         lines += ["", f"void {self.prefix}_init_all(nb::module_& m)", "{"]
         lines += [f"  init_{n}(m);" for n in order]
         lines.append("}")
-        (out_dir / f"{self.prefix}_init.cc").write_text("\n".join(lines) + "\n")
+        if not dry_run:
+            (out_dir / f"{self.prefix}_init.cc").write_text("\n".join(lines) + "\n")
 
-    def write_module(self, mod: Module, out_dir: Path) -> None:
+    def module_text(self, mod: Module) -> str:
         pre, body = [], []
         for kind, it in mod.items:
             if kind == "class":
@@ -2115,15 +2325,55 @@ class Converter:
             + "\n".join(body)
             + "\n}\n"
         )
-        (out_dir / f"{mod.name}_nb.cc").write_text(text)
+        return text
 
 
-def main() -> int:
+def summary(c: Converter, files: list[Path]) -> str:
+    """Per file: converted or failed, the HAND CONVERT items by kind, and
+    the constructs written without a mark that are known to be wrong."""
+    out = []
+    tot_hand: collections.Counter = collections.Counter()
+    tot_unmarked: collections.Counter = collections.Counter()
+    nconv = nfail = 0
+    for f in files:
+        name = f.stem
+        text = c.texts.get(name)
+        fails = c.failures.get(name, [])
+        hand = collections.Counter(
+            hand_kind(m) for m in re.findall(r"// HAND CONVERT: (.*)", text or "")
+        )
+        unm = c.unmarked.get(name, collections.Counter())
+        if text is not None:
+            nconv += 1
+        if fails:
+            nfail += 1
+        tot_hand += hand
+        tot_unmarked += unm
+        status = "converted" if text is not None else "FAILED"
+        if text is not None and fails:
+            status = "converted, with failures"
+        nclass = len(re.findall(r"nb::class_<", text or ""))
+        out.append(f"{f}: {status}, {nclass} classes")
+        out += [f"  HAND CONVERT {k}: {n}" for k, n in sorted(hand.items())]
+        out += [f"  not marked: {k}: {n}" for k, n in sorted(unm.items())]
+        out += [f"  failure: {x}" for x in fails]
+    out.append("")
+    out.append(
+        f"Total: {len(files)} files, {nconv} converted, {nfail} with failures, "
+        f"{sum(tot_hand.values())} HAND CONVERT, "
+        f"{sum(tot_unmarked.values())} known problems not marked"
+    )
+    out += [f"  HAND CONVERT {k}: {n}" for k, n in tot_hand.most_common()]
+    out += [f"  not marked: {k}: {n}" for k, n in tot_unmarked.most_common()]
+    return "\n".join(out) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("files", nargs="+", type=Path)
     ap.add_argument("--namespace", required=True)
     ap.add_argument("--header-dir", action="append", type=Path, default=[])
-    ap.add_argument("--out-dir", type=Path, required=True)
+    ap.add_argument("--out-dir", type=Path)
     ap.add_argument(
         "--director-serialization-macro", default="skeleton_director_serialization"
     )
@@ -2138,7 +2388,19 @@ def main() -> int:
         help="add .none() to every shared_ptr argument (what SWIG accepted); "
         "by default add it by hand where C++ accepts a null pointer",
     )
-    args = ap.parse_args()
+    ap.add_argument(
+        "--dry-run", action="store_true", help="write no files (use with --summary)"
+    )
+    ap.add_argument(
+        "--summary",
+        metavar="FILE",
+        help="write a summary per file (converted or failed, HAND CONVERT "
+        "items by kind, known problems written without a mark) to FILE "
+        "(- for standard output)",
+    )
+    args = ap.parse_args(argv)
+    if args.out_dir is None and not args.dry_run:
+        ap.error("--out-dir is required unless --dry-run")
     c = Converter(
         args.namespace,
         args.header_dir,
@@ -2146,10 +2408,18 @@ def main() -> int:
         args.prefix,
         args.allow_none,
     )
+    # A file that can't be read is reported and left out; the run goes on.
     for f in args.files:
-        c.collect_defines(f)
+        try:
+            c.collect_defines(f)
+        except Exception as e:  # noqa: BLE001 (any failure is reported, the run goes on)
+            c.failures[f.stem].append(f"reading its %define macros: {failure_text(e)}")
     for f in args.files:
-        c.read(f)
+        try:
+            c.read(f)
+        except Exception as e:  # noqa: BLE001 (any failure is reported, the run goes on)
+            c.modules.pop(f.stem, None)
+            c.failures[f.stem].append(f"reading: {failure_text(e)}")
     # %extend std::vector<T> { %pickle_vector(); }
     for f in args.files:
         for m in re.finditer(
@@ -2161,8 +2431,17 @@ def main() -> int:
                     if t == typ:
                         c.extend_pickle_vector.add(pyname)
     c.finish()
-    c.write(args.out_dir)
-    return 0
+    c.write(args.out_dir, args.dry_run)
+    if args.summary:
+        text = summary(c, args.files)
+        if args.summary == "-":
+            sys.stdout.write(text)
+        else:
+            Path(args.summary).write_text(text)
+    for name, fails in c.failures.items():
+        for x in fails:
+            print(f"i_to_nanobind.py: {name}.i: {x}", file=sys.stderr)
+    return 1 if c.failures else 0
 
 
 if __name__ == "__main__":

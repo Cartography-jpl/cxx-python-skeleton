@@ -1281,3 +1281,237 @@ def test_names_bound_twice_rule():
         "s": "method and static method",
         "x": "property and method",
     }
+
+
+# --- Running over a whole tree (framework_prototype_plan.md P5 step 1) ---
+
+
+def run_main(tmp_path: Path, files: dict[str, str], *args: str) -> tuple[int, Path]:
+    """Run main() on the .i files (name -> text); returns the exit status
+    and the output directory."""
+    src = tmp_path / "src"
+    src.mkdir()
+    paths = []
+    for name, text in files.items():
+        (src / name).write_text(text)
+        paths.append(str(src / name))
+    out = tmp_path / "out"
+    rc = i2nb.main(
+        ["--namespace", "Ns", "--header-dir", str(src), "--out-dir", str(out)]
+        + list(args)
+        + paths
+    )
+    return rc, out
+
+
+def test_code_blocks_with_directives(tmp_path):
+    """%{ %} blocks are taken out before the preprocessing and the
+    statement scan: a bare %init after its block was removed used to stop
+    the run (framework's fp_logger.i). Code in them (not only #include) is
+    HAND CONVERT, as is %init's."""
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+%{
+#include "a.h"
+#if PY_MAJOR_VERSION > 2
+#define TEXT(s) PyUnicode_FromString(s)
+#endif
+namespace Ns {
+class Helper { public: void f(); };
+}
+%}
+namespace Ns {
+class A : public GenericObject {
+public:
+  A();
+  int value() const;
+};
+}
+%init %{
+  Ns::setup();
+%}
+"""
+        },
+    )
+    t = out["a_nb.cc"]
+    assert '#include "a.h"' in t
+    assert 'nb::class_<A> c(m, "A"' in t
+    h = hand(t)
+    assert any(x.startswith("%init %{") for x in h)
+    assert "(not only #include lines)" in t
+    # The #if inside the block isn't reported as undecided.
+    assert not any(x.startswith("#if") for x in h)
+
+
+def test_feature_with_code_block(tmp_path):
+    """%feature("pythonprepend") X::f %{ python %} has no ';': it took in
+    the class after it (framework's state_mapping_at_indexes.i)."""
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+%{
+#include "a.h"
+%}
+namespace Ns {
+%feature("pythonprepend") A::A %{
+  if not isinstance(args[0], int):
+    raise ValueError("an int")
+%}
+class A : public GenericObject {
+public:
+  A(int X);
+};
+}
+"""
+        },
+    )
+    t = out["a_nb.cc"]
+    assert 'nb::class_<A> c(m, "A"' in t
+    assert any(x.startswith('%feature("pythonprepend")') for x in hand(t))
+
+
+def test_typemap_code_block(tmp_path):
+    """%typemap(...) decl %{ code %} keeps its code in its HAND CONVERT."""
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+%typemap(in) Ns::Thing %{ $1 = convert($input); %}
+namespace Ns {
+class A : public GenericObject {
+public:
+  A();
+};
+}
+"""
+        },
+    )
+    h = hand(out["a_nb.cc"])
+    assert len(h) == 1 and "convert($input)" in h[0]
+
+
+def test_template_with_space_and_warnfilter(tmp_path):
+    """%template (name) with a space is a %template; %warnfilter(n) X; is
+    dropped."""
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+%warnfilter(509) Ns::A;
+namespace Ns {
+class A : public GenericObject {
+public:
+  A();
+};
+}
+%template (vector_a) std::vector<boost::shared_ptr<Ns::A> >;
+"""
+        },
+    )
+    t = out["a_nb.cc"]
+    assert "nb::bind_vector<std::vector<std::shared_ptr<A>>>" in t
+    assert hand(t) == []
+
+
+def test_class_not_read_is_marked(tmp_path):
+    """A class the statement scanner takes into the statement before it is
+    reported, not dropped without a word."""
+    out = convert(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+%feature("something") A::f
+class A : public GenericObject {
+public:
+  A();
+};
+}
+"""
+        },
+    )
+    assert any("didn't read it" in x for x in hand(out["a_nb.cc"]))
+
+
+def test_class_in_two_files(tmp_path):
+    """The same class in two .i files: marked, and both files still written
+    (it stopped the run while writing: no nb_base)."""
+    cls = """
+namespace Ns {
+class A : public GenericObject {
+public:
+  A();
+};
+}
+"""
+    out = convert(tmp_path, {"a.i": cls, "b.i": cls})
+    assert "a_nb.cc" in out and "b_nb.cc" in out
+    assert any("declared in a.i too" in x for x in hand(out["b_nb.cc"]))
+
+
+def test_failure_in_one_file_goes_on(tmp_path, capsys):
+    """A file the converter can't read is reported, the others are written,
+    and the exit status is 1."""
+    rc, out = run_main(
+        tmp_path,
+        {
+            # An %extend without its block
+            "bad.i": "%extend Ns::B\n",
+            "good.i": """
+namespace Ns {
+class A : public GenericObject {
+public:
+  A();
+};
+}
+""",
+        },
+        "--summary",
+        "-",
+    )
+    assert rc == 1
+    assert (out / "good_nb.cc").exists() and not (out / "bad_nb.cc").exists()
+    assert "init_good(m);" in (out / "nb_init.cc").read_text()
+    o = capsys.readouterr()
+    assert "bad.i: FAILED" in o.out and "good.i: converted, 1 classes" in o.out
+    assert "bad.i: reading: ValueError" in o.err
+
+
+def test_summary_and_dry_run(tmp_path):
+    """--dry-run writes nothing; --summary FILE counts the HAND CONVERT
+    items by kind and the known problems written without a mark."""
+    summ = tmp_path / "summary.txt"
+    rc, out = run_main(
+        tmp_path,
+        {
+            "a.i": """
+namespace Ns {
+class Base : public GenericObject {
+public:
+  %python_attribute_abstract(size, int);
+  virtual void fill(blitz::Array<double, 1>& V) = 0;
+};
+class D : public Base {
+public:
+  D();
+  %python_attribute_derived(size, int);
+  %extend { int twice() { return 2 * $self->size(); } }
+};
+}
+%feature("director") Ns::Base;
+"""
+        },
+        "--dry-run",
+        "--summary",
+        str(summ),
+    )
+    assert rc == 0 and not out.exists()
+    s = summ.read_text()
+    assert "a.i: converted, 2 classes" in s
+    assert "HAND CONVERT %extend: 1" in s
+    assert "not marked: %python_attribute_derived" in s
+    assert "unbound type, blitz::Array<double, 1> &" in s
+    assert "Total: 1 files, 1 converted, 0 with failures, 1 HAND CONVERT" in s
