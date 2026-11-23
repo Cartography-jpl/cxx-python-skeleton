@@ -1,0 +1,2 @@
+# A sample data file installed in the skeleton package (package_data.py).
+sample_value = 42

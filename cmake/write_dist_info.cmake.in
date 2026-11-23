@@ -1,0 +1,18 @@
+# Run at the end of a plain "cmake --install" (CMakeLists.txt): writes
+# skeleton-<version>.dist-info in site-packages, so pip sees the package
+# and "pip uninstall skeleton" removes what this install put there. RECORD
+# lists the installed files (CMAKE_INSTALL_MANIFEST_FILES, the files of the
+# components installed so far) relative to site-packages, without hashes.
+get_filename_component(_site "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/@skeleton_site_dir@" ABSOLUTE)
+set(_info "${_site}/skeleton-@PROJECT_VERSION@.dist-info")
+file(REMOVE_RECURSE "${_info}")
+file(WRITE "${_info}/METADATA" "Metadata-Version: 2.1\nName: skeleton\nVersion: @PROJECT_VERSION@\n")
+file(WRITE "${_info}/INSTALLER" "cmake\n")
+list(APPEND CMAKE_INSTALL_MANIFEST_FILES "${_info}/METADATA" "${_info}/INSTALLER" "${_info}/RECORD")
+set(_record "")
+foreach(_f IN LISTS CMAKE_INSTALL_MANIFEST_FILES)
+  file(RELATIVE_PATH _r "${_site}" "${_f}")
+  string(APPEND _record "${_r},,\n")
+endforeach()
+file(WRITE "${_info}/RECORD" "${_record}")
+message(STATUS "Installing: ${_info}")

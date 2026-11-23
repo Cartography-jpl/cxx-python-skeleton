@@ -1,0 +1,24 @@
+# A second consumer of the skeleton package (framework_prototype_plan.md
+# P10 item 4): a python extension module built with scikit-build-core that
+# links skeleton::skeleton, as a downstream binding of framework would.
+# find_package(skeleton) has no hint: skeleton's "cmake.prefix" entry point
+# puts its package directory on CMAKE_PREFIX_PATH. search.site-packages is
+# off so that the entry point is the only way it can be found (with it on,
+# CMake's <prefix>/<name>*/lib/cmake/<name>/ search finds
+# site-packages/skeleton_cxx/lib/cmake/skeleton too; framework's
+# refractor/framework/ is one level too deep for that).
+#   pip install --no-deps --no-build-isolation --prefix <p> cmake/consumer_skbuild
+# with skeleton installed where python finds it.
+
+[build-system]
+requires = ["scikit-build-core >= 1.1", "nanobind"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "skeleton-consumer"
+version = "0.1"
+requires-python = ">=3.13"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+search.site-packages = false

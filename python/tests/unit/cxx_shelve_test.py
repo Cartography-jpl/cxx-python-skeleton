@@ -293,9 +293,7 @@ def test_sqlite_deprecated(isolated_dir):
         assert "sqlite shelve" in str(dep[0].message)
         # Resolved: under make installcheck the test path may be relative.
         here = Path(__file__).resolve()
-        assert all(
-            Path(x.filename).resolve() == here and x.lineno == line for x in dep
-        )
+        assert all(Path(x.filename).resolve() == here and x.lineno == line for x in dep)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         write_shelve("t.xml", GenericObjectA(1))

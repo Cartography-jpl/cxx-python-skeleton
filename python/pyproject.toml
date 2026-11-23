@@ -27,6 +27,9 @@ requires-python = ">=3.13"
 [tool.setuptools]
 packages = ["skeleton", "skeleton_swig"]
 
+[tool.setuptools.package-data]
+skeleton = ["data/*"]
+
 [[tool.mypy.overrides]]
 module = [
     "skeleton_cxx.*",

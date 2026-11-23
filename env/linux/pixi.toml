@@ -49,6 +49,8 @@ mdspan = "==0.6.1.dev20260223"
 # For the CMake reference build of the nanobind module (CMakeLists.txt)
 cmake = "*"
 ninja = "*"
+# The pip build of the CMake reference build (pyproject.toml at the top)
+scikit-build-core = ">=1.1.2,<2"
 # Test coverage ("make coverage")
 gcovr = "*"
 pytest-cov = "*"

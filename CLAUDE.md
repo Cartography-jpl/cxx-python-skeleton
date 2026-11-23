@@ -62,6 +62,30 @@ python module, tests) exists as an example for CMake projects such as framework.
 `coverage`, `-DSKELETON_WERROR=ON`, `-DSKELETON_STD_STACKTRACE=OFF`; `-DCMAKE_BUILD_TYPE=Debug` gives
 `_GLIBCXX_ASSERTIONS`, `-DBZ_DEBUG` and `-Og`.
 
+The CMake build also has a pip build (`pyproject.toml` at the top, scikit-build-core; `framework_prototype_plan.md`
+P10). Both install one layout, everything in the python package: `skeleton/`, and `skeleton_cxx/` with the
+modules, `lib/libskeleton.so` and the C++ SDK (`include/skeleton/`, `lib/cmake/skeleton/`; components `python`
+and `sdk`, `-DSKELETON_INSTALL_SDK=OFF` or `-C install.components=python` without the SDK). A downstream CMake
+build gets `skeleton_DIR` from `python -m skeleton --cmakedir` (`skeleton.get_cmake_dir()`), or, built with
+scikit-build-core, needs no hint (the `cmake.prefix` entry point). Data files are in `skeleton/data/`, found by
+`skeleton.data_path()` (`$SKELETON_DATA_DIR` overrides).
+
+```sh
+pip install --no-deps --no-build-isolation --ignore-installed --prefix <p> -C build-dir=<dir> .
+cmake --install <cmake build> --prefix $CONDA_PREFIX   # the same files in site-packages, with a dist-info
+```
+
+- `--ignore-installed`: without it, `pip install --prefix` uninstalls a `skeleton` from the environment.
+- A plain `cmake --install` writes `skeleton-<version>.dist-info` (`cmake/write_dist_info.cmake.in`), so `pip show
+  skeleton` and `pip uninstall skeleton` work. `pip install .` reusing a ctest build directory (`-C build-dir=`)
+  reconfigures it (`Release`, `SKBUILD`) and rebuilds everything; install from the tested build with `cmake
+  --install` instead (decision 26 in `implementation_plan.md`).
+- A second `pip install` with the same `build-dir`: 6.5 s with nothing changed (configure check, wheel, install),
+  6.9 s after touching a library `.cc`, 7.6 s after touching a binding `.cc` (rifle, -j by default).
+- The modules' RPATH is `$ORIGIN/lib`, ahead of conda's `$CONDA_PREFIX/lib`, so the package's `libskeleton.so` is
+  loaded even with an old one in the environment's `lib/`. A downstream module without an RPATH to
+  `skeleton_cxx/lib` works after `import skeleton` (the library is loaded by then), not alone.
+
 ```sh
 ./bootstrap                 # regenerate configure/Makefile.in from .am/.ac files (autoreconf)
 ./configure                 # standard autotools configure

@@ -15,13 +15,27 @@ from .cxx_shelve import (
 from .dummy import (
     dummy_func,
 )
+from .package_data import (
+    DATA_DIR_ENV,
+    data_path,
+)
+from .sdk import (
+    get_cmake_dir,
+    get_include,
+    get_library_dir,
+)
 from .spectrum_extension import (
     spectrum_names,
 )
 
 __all__ = [
+    "DATA_DIR_ENV",
     "SQLiteShelf",
+    "data_path",
     "dummy_func",
+    "get_cmake_dir",
+    "get_include",
+    "get_library_dir",
     "have_jsonpickle",
     "read_shelve",
     "shelve_time_after",

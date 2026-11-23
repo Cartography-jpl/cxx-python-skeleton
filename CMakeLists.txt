@@ -400,30 +400,100 @@ if(SKELETON_COVERAGE)
     DEPENDS skeleton_test_all _bindings _skeleton_downstream VERBATIM)
 endif()
 
-# Install: the library, its headers and the CMake package.
-install(TARGETS skeleton EXPORT skeletonTargets
-  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-  FILE_SET HEADERS DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/skeleton)
-install(EXPORT skeletonTargets NAMESPACE skeleton::
-  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/skeleton)
+# Install: everything goes in the python package skeleton_cxx/, the C++
+# SDK too (framework_prototype_plan.md P10):
+#   skeleton_cxx/            the modules and python files   component python
+#   skeleton_cxx/lib/        libskeleton.so                 component python
+#   skeleton_cxx/include/skeleton/, skeleton_cxx/lib/cmake/skeleton/
+#                            headers, CMake package         component sdk
+# SKELETON_PACKAGE_DIR is that directory relative to the install root: under
+# pip (scikit-build-core, which sets SKBUILD) the root is site-packages, else
+# the environment's site-packages relative to the prefix, so that
+# "cmake --install <build> --prefix $CONDA_PREFIX" puts it where pip would.
+# A plain install also installs the pure python packages and a dist-info
+# (pip installs them itself). -DSKELETON_INSTALL_SDK=OFF leaves out the
+# sdk component's rules, as a pip build with install.components=["python"]
+# does.
+if(SKBUILD)
+  set(skeleton_site_dir "")
+else()
+  execute_process(COMMAND "${Python_EXECUTABLE}" -c
+    "import sysconfig; print(sysconfig.get_path('platlib', vars={'base': '', 'platbase': ''}).lstrip('/'))"
+    OUTPUT_STRIP_TRAILING_WHITESPACE OUTPUT_VARIABLE skeleton_site_dir)
+endif()
+if(skeleton_site_dir)
+  set(SKELETON_PACKAGE_DIR "${skeleton_site_dir}/skeleton_cxx")
+else()
+  set(SKELETON_PACKAGE_DIR skeleton_cxx)
+endif()
+option(SKELETON_INSTALL_SDK "Install the C++ SDK (headers, CMake package) in the python package" ON)
+set(skeleton_cmake_dir ${SKELETON_PACKAGE_DIR}/lib/cmake/skeleton)
+if(SKELETON_INSTALL_SDK)
+  install(TARGETS skeleton EXPORT skeletonTargets
+    LIBRARY DESTINATION ${SKELETON_PACKAGE_DIR}/lib COMPONENT python
+    FILE_SET HEADERS DESTINATION ${SKELETON_PACKAGE_DIR}/include/skeleton COMPONENT sdk)
+  install(EXPORT skeletonTargets NAMESPACE skeleton:: DESTINATION ${skeleton_cmake_dir}
+    COMPONENT sdk)
+else()
+  install(TARGETS skeleton LIBRARY DESTINATION ${SKELETON_PACKAGE_DIR}/lib COMPONENT python)
+endif()
 configure_package_config_file(${CMAKE_CURRENT_SOURCE_DIR}/cmake/skeletonConfig.cmake.in
-  ${CMAKE_CURRENT_BINARY_DIR}/skeletonConfig.cmake
-  INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/skeleton)
+  ${CMAKE_CURRENT_BINARY_DIR}/skeletonConfig.cmake INSTALL_DESTINATION ${skeleton_cmake_dir})
 write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/skeletonConfigVersion.cmake
   COMPATIBILITY SameMinorVersion)
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/skeletonConfig.cmake
-  ${CMAKE_CURRENT_BINARY_DIR}/skeletonConfigVersion.cmake
-  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/skeleton)
+if(SKELETON_INSTALL_SDK)
+  install(FILES ${CMAKE_CURRENT_BINARY_DIR}/skeletonConfig.cmake
+    ${CMAKE_CURRENT_BINARY_DIR}/skeletonConfigVersion.cmake
+    DESTINATION ${skeleton_cmake_dir} COMPONENT sdk)
+endif()
+# The modules find libskeleton in lib/ next to them, wherever the package is.
+set_target_properties(_bindings _skeleton_downstream PROPERTIES INSTALL_RPATH "$ORIGIN/lib")
+install(TARGETS _bindings _skeleton_downstream LIBRARY DESTINATION ${SKELETON_PACKAGE_DIR}
+  COMPONENT python)
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/cxx_python_rules/__init__.py
+  ${CMAKE_CURRENT_SOURCE_DIR}/cxx_python_rules/_nanobind_support.py
+  ${CMAKE_CURRENT_SOURCE_DIR}/cxx_python_rules/py.typed ${STUB}
+  DESTINATION ${SKELETON_PACKAGE_DIR} COMPONENT python)
+if(NOT SKBUILD)
+  foreach(p skeleton skeleton_swig)
+    install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/python/${p} DESTINATION "${skeleton_site_dir}"
+      COMPONENT python PATTERN __pycache__ EXCLUDE PATTERN "*~" EXCLUDE REGEX "/\\.[^/]*$" EXCLUDE)
+  endforeach()
+  # The dist-info, so pip sees the package and "pip uninstall skeleton"
+  # removes it: RECORD lists the files installed so far (this is the last
+  # install rule), without hashes, which pip accepts for an uninstall.
+  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/cmake/write_dist_info.cmake.in
+    ${CMAKE_CURRENT_BINARY_DIR}/write_dist_info.cmake @ONLY)
+  install(SCRIPT ${CMAKE_CURRENT_BINARY_DIR}/write_dist_info.cmake COMPONENT python)
+endif()
 
-# A small project that uses the installed package (find_package(skeleton)):
-# install into a directory in the build tree, then configure, build and run
-# cmake/consumer_test against it.
-add_test(NAME consumer COMMAND ${CMAKE_COMMAND}
-  -DSKELETON_BUILD=${CMAKE_CURRENT_BINARY_DIR}
-  -DSKELETON_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/cmake/consumer_test
-  -DPREFIX_PATH=${CMAKE_PREFIX_PATH}
-  "-DSANITIZER_FLAGS=${SKELETON_SANITIZER_FLAGS}"
-  -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/consumer_test/run.cmake)
-if(SKELETON_SANITIZERS)
-  set_tests_properties(consumer PROPERTIES ENVIRONMENT "${SKELETON_SANITIZER_CXX_ENV}")
+# The same CMake package for the build tree, in the build tree's python
+# package (python/skeleton_cxx/lib/cmake/skeleton), so
+# "python -m skeleton --cmakedir" works from there too.
+if(SKELETON_INSTALL_SDK)
+  export(EXPORT skeletonTargets NAMESPACE skeleton::
+    FILE ${PKG}/lib/cmake/skeleton/skeletonTargets.cmake)
+  configure_package_config_file(${CMAKE_CURRENT_SOURCE_DIR}/cmake/skeletonConfig.cmake.in
+    ${PKG}/lib/cmake/skeleton/skeletonConfig.cmake
+    INSTALL_DESTINATION ${PKG}/lib/cmake/skeleton INSTALL_PREFIX ${CMAKE_CURRENT_BINARY_DIR})
+  configure_file(${CMAKE_CURRENT_BINARY_DIR}/skeletonConfigVersion.cmake
+    ${PKG}/lib/cmake/skeleton/skeletonConfigVersion.cmake COPYONLY)
+
+  # A small project that uses the package (find_package(skeleton)), with
+  # skeleton_DIR from "python -m skeleton --cmakedir": configure, build and
+  # run cmake/consumer_test against the build tree's package. PYTHON_ENV is
+  # the helper's environment, a list separated with "|".
+  string(REPLACE ";" "|" skeleton_consumer_python_env
+    "PYTHONPATH=${SKELETON_PYTHONPATH};${SKELETON_SANITIZER_PYTHON_ENV}")
+  add_test(NAME consumer COMMAND ${CMAKE_COMMAND}
+    -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/consumer_test
+    -DSKELETON_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/cmake/consumer_test
+    -DPYTHON=${Python_EXECUTABLE}
+    "-DPYTHON_ENV=${skeleton_consumer_python_env}"
+    -DPREFIX_PATH=${CMAKE_PREFIX_PATH}
+    "-DSANITIZER_FLAGS=${SKELETON_SANITIZER_FLAGS}"
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/consumer_test/run.cmake)
+  if(SKELETON_SANITIZERS)
+    set_tests_properties(consumer PROPERTIES ENVIRONMENT "${SKELETON_SANITIZER_CXX_ENV}")
+  endif()
 endif()

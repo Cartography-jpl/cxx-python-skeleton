@@ -787,6 +787,63 @@ checks are decision rows.
 if it ever wants this shape.
 *If not done:* framework works the layout and the discovery out in F5 on a tree with a ten-minute build.
 
+**Done 2026-11-23 (rifle).** The three mechanisms were checked first, against scikit-build-core 1.1.2's source
+(decision 25 in `implementation_plan.md`): all three exist as framework's plan has them, with details it
+didn't have: the `cmake.prefix` value is a *module*, which scikit-build-core imports (loading the extension);
+it only helps projects scikit-build-core builds; and site-packages is on the prefix path anyway, which with
+CMake's `<name>*` rule already finds `skeleton_cxx/lib/cmake/skeleton` (not framework's deeper
+`refractor/framework/`).
+1. `pyproject.toml` at the top of the source tree (pip wants it there; `python/pyproject.toml` stays for
+   autotools); version from `project()` (regex provider, `[[tool.dynamic-metadata]]`); `build.targets` the
+   modules and the stub, not the C++ tests. `scikit-build-core` added to `env/linux`. Into an empty prefix:
+   `skeleton/`, `skeleton_cxx/`, `skeleton_swig/` and the dist-info, nothing else. **Found:** `pip install
+   --prefix` without `--ignore-installed` uninstalled the environment's own `skeleton` (the scratch env's old
+   autotools install), as `python.am` already knew.
+2. One layout, `SKELETON_PACKAGE_DIR` (`skeleton_cxx` under `SKBUILD`, else `<site-packages relative to the
+   prefix>/skeleton_cxx`, from `sysconfig`; computed each configure, not cached, so a reused build directory
+   can't keep the other one). Module RPATH `$ORIGIN/lib`; `readelf`: `$ORIGIN/lib` then conda's
+   `$CONDA_PREFIX/lib` (from conda's `LDFLAGS`), no build-directory path in any installed file; the
+   exported targets use `${_IMPORT_PREFIX}` only (site-packages under pip, the prefix under a plain install).
+   The package imports, the python tests pass and the consumer passes after `skeleton*/` is copied to another
+   directory. The `libskeleton.so` loaded is the package's even with an old one in the environment's `lib/`
+   (it comes first in the RPATH). The old prefix install (`lib/`, `include/skeleton`, `lib/cmake`) is gone;
+   the autotools build is unchanged (it is the prefix-layout build).
+3. Components `python` and `sdk`, `-DSKELETON_INSTALL_SDK=OFF`. `-C install.components=python`: no header, no
+   CMake file; 446 python tests pass; `--cmakedir`/`--includedir` exit 1 with the reason, `--libdir` works.
+4. `python -m skeleton --cmakedir|--includedir|--libdir`, `skeleton.get_cmake_dir()`, `get_include()`,
+   `get_library_dir()` (`skeleton/sdk.py`; finds `skeleton_cxx` with `find_spec`, without importing it).
+   `cmake/consumer_test/run.cmake` takes `skeleton_DIR` from the helper, no prefix install of its own; under
+   ctest it runs against the build tree's package, which now has a build-tree CMake package
+   (`export(EXPORT)` into `python/skeleton_cxx/lib/cmake/skeleton`). The `cmake.prefix` entry point
+   (`skeleton = "skeleton_cxx"`), and `cmake/consumer_skbuild`, a nanobind module built by scikit-build-core
+   with `search.site-packages = false`, so the entry point is the only way it finds the SDK; it does. The
+   `<env>/lib/cmake/skeleton` stub is not built: a wheel's `data` scheme (`${SKBUILD_DATA_DIR}/lib/cmake/...`)
+   could install it to `<prefix>/lib/cmake/skeleton`, and the stub would find site-packages from its own
+   location (`../../python3.X/site-packages`, the version written in at build time); framework's F8.
+5. A consumer *program* links with CMake's build RPATH to `skeleton_cxx/lib` (`readelf`). The consumer
+   *module* (no RPATH of its own to the package): alone, it loaded the scratch env's stale
+   `$CONDA_PREFIX/lib/libskeleton.so` through conda's RPATH and failed with an undefined symbol (in a clean
+   env: "not found"); after `import skeleton` it works, the library being loaded by soname already. So a
+   downstream binding imports framework first (the natural order anyway), or sets
+   `INSTALL_RPATH` to the package's `lib/`. Its RPATH also starts with an empty entry (`:$CONDA_PREFIX/lib`,
+   the current directory to the loader), from CMake's empty install RPATH plus conda's flag; worth a look in
+   framework's recipe.
+6. A plain `cmake --install --prefix $CONDA_PREFIX` installs the same files into site-packages plus
+   `skeleton-0.10.dist-info` (`cmake/write_dist_info.cmake.in`: RECORD from the install manifest, no hashes);
+   `pip show skeleton` sees it, `pip uninstall skeleton` removes exactly it. The recipe's two forms: decision
+   26, `cmake --install` from the tested build (reusing the build for `pip install` reconfigured it as Release
+   with `SKBUILD` and rebuilt everything).
+7. `skeleton/data/sample.txt`, `skeleton.data_path()` (`importlib.resources`, `$SKELETON_DATA_DIR`), in
+   all three installs (setuptools `package-data` for autotools); `python/tests/unit/sdk_test.py`.
+8. Second `pip install` with a fixed `build-dir`: 6.5 s with no change, 6.9 s after touching a library `.cc`,
+   7.6 s after a binding `.cc`; the first, 34 s. The fixed cost is the configure check and the wheel.
+   `install.strip` is on by default: a debug pip install needs `-C install.strip=false`.
+9. `ci_local.sh` configuration `pip`: the pip install into an empty prefix, the checks of items 1 and 2, the
+   python tests and both consumers with `PYTHONPATH` the prefix only and no `LD_LIBRARY_PATH`.
+
+Results of items 6 and 8 are in `CLAUDE.md` ("Build system"). **Also found, P8 time:** the CMake build
+copied the rules' python files only at configure time (see P8).
+
 ### P11. A bug-finding kit, run on the skeleton first
 
 **Done 2026-11-21:** the kit is `script/bug_hunt/` (README with the planted bug results and "What the kit
@@ -906,6 +963,7 @@ recompiles one file per changed binding; nothing here argues for more than one m
 | 2026-11-20 | P11 added, from geocal's Phase 10 session | A bug-finding kit: geocal's probes made project independent, each tested on a planted bug, and run on the skeleton's casters and rules first. With it, in `implementation_plan.md` §0: the sync of the rules library from geocal (eight files differ), a decimal-comma locale configuration, and two checks (a name bound twice in a class, a `load` that throws). Nothing built |
 | 2026-11-23 | Started on rifle (maintainer: the "geocal first" hold was about frenchpeas's load, not an order; commits allowed for this plan; do the plan in its order) | Fresh autotools and CMake builds in `cxx-python-skeleton-build/{auto,cmake}` pass (368 python tests) |
 | 2026-11-23 | P4 item 1 (with 2, 3, 5) | CMake `SKELETON_SANITIZERS`, `SKELETON_COVERAGE` + `coverage` target, `SKELETON_WERROR`; configure `--enable-coverage`; `ci_local.sh` `cmake-asan`. Found: `blitz.pc`'s `-DNDEBUG -O2` on every CMake compile line (Debug had asserts off); fixed. Coverage numbers equal on both build systems |
+| 2026-11-23 | P10 | pip build (`pyproject.toml`, scikit-build-core 1.1.2) and plain CMake install give one layout, SDK inside `skeleton_cxx/` as a component; helper, `cmake.prefix` entry point, two consumers, dist-info, package data; `ci_local.sh pip`. The three "from memory" mechanisms hold (decision 25); recipe form decision 26. Found: `pip --prefix` uninstalls the env's copy; a downstream module needs `import skeleton` first |
 | 2026-11-23 | P8 | The four contract tests; found and fixed: `__getstate__`/`__setstate__` of a python subclass were ignored by director serialization |
 | 2026-11-23 | 300-file measurement | 300 binding files: 70 s at -j30, 34 min serial, 7 MB, import 0.13 s, stubgen 0.3 s; NB_STATIC and NB_SHARED the same |
 | 2026-11-23 | P7 | `ArrayAdLike` family over the rank, `AutoDerivativeLike` with arithmetic, object arrays (cost: 7 and 2.5 us per element in a debug build), string arrays incl. in/out as lists. P7 done |

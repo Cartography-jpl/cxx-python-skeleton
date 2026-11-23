@@ -47,7 +47,7 @@ CI_HOME=${CI_HOME:-$HOME/ci-runs/$REPO_NAME}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 
 # Configurations in the order they are listed and started.
-ALL_CONFIGS="default style generated no-python no-serialization no-stdtrace minimums gcc16 newest asan clang clang16 cmake cmake-asan locale"
+ALL_CONFIGS="default style generated no-python no-serialization no-stdtrace minimums gcc16 newest asan clang clang16 cmake cmake-asan pip locale"
 OPTIONAL_CONFIGS="distcheck"
 CANARY_CONFIGS="newest"
 
@@ -81,6 +81,7 @@ config_doc() {
     clang16) echo "clang 22 with gcc 16's libstdc++ (std::mdspan): build, check, golden-check, lint" ;;
     cmake) echo "the CMake reference build and ctest" ;;
     cmake-asan) echo "the CMake reference build with -DSKELETON_SANITIZERS=ON, Debug: build, ctest" ;;
+    pip) echo "pip install of pyproject.toml (scikit-build-core) into an empty prefix: python tests, both consumers" ;;
     locale) echo "every test process in de_DE.UTF-8 (decimal comma): build, check, golden-check" ;;
     distcheck) echo "make distcheck (slow)" ;;
   esac
@@ -215,6 +216,34 @@ cmake -S $SRC -B . -G Ninja -DCMAKE_PREFIX_PATH=$CONDA_PREFIX -DCMAKE_BUILD_TYPE
   -DSKELETON_SANITIZERS=ON -DSKELETON_WERROR=ON
 cmake --build . -j $JOBS
 ctest --output-on-failure
+EOF
+      ;;
+    pip)
+      # The pip build (pyproject.toml, scikit-build-core) into an empty
+      # prefix; then, with only that on PYTHONPATH (nothing of the build
+      # tree): only the python packages are installed, no file holds the
+      # build directory's path, the python tests pass, the CMake consumer
+      # gets the SDK from "python -m skeleton --cmakedir", and a
+      # scikit-build-core consumer finds it through the cmake.prefix entry
+      # point. --ignore-installed: without it pip uninstalls a "skeleton"
+      # from the environment (framework_prototype_plan.md P10).
+      cat <<'EOF'
+pipi() { pip install -q --no-deps --no-build-isolation --ignore-installed "$@"; }
+pipi --prefix $PWD/inst -C build-dir=$PWD/build $SRC
+site=$(python -c "import sysconfig; print(sysconfig.get_path('platlib', vars={'base': '$PWD/inst', 'platbase': '$PWD/inst'}))")
+ls $site | tee installed.txt
+test "$(grep -v '^skeleton-.*\.dist-info$' installed.txt | tr '\n' ' ')" = "skeleton skeleton_cxx skeleton_swig "
+test -z "$(find inst -type f | grep -v "^inst/${site#$PWD/inst/}/")"
+! grep -rl --binary-files=text "$PWD/build" inst
+unset LD_LIBRARY_PATH
+(cd $SRC/python && PYTHONPATH=$site pytest -q -n $JOBS -p no:cacheprovider --basetemp=$PWD/pytest_tmp tests)
+PYTHONPATH=$site python -c "import skeleton; assert skeleton.__file__.startswith('$site')"
+cmake -DWORK_DIR=$PWD/consumer -DSKELETON_SOURCE=$SRC/cmake/consumer_test -DPYTHON=python \
+  -DPYTHON_ENV=PYTHONPATH=$site -DPREFIX_PATH=$CONDA_PREFIX -P $SRC/cmake/consumer_test/run.cmake
+cp -a $SRC/cmake/consumer_skbuild consumer_skbuild
+PYTHONPATH=$site pipi --prefix $PWD/inst2 -C build-dir=$PWD/build2 ./consumer_skbuild
+site2=${site/\/inst\//\/inst2\/}
+PYTHONPATH=$site:$site2 python -c "import skeleton, skeleton_consumer; assert skeleton_consumer.roundtrip(5) == 5"
 EOF
       ;;
     locale)

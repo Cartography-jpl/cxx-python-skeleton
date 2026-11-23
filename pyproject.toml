@@ -1,0 +1,42 @@
+# The pip build of the CMake reference build (framework_prototype_plan.md
+# P10): "pip install ." builds CMakeLists.txt with scikit-build-core and
+# installs skeleton/ (the python code) and skeleton_cxx/ (the extension
+# modules, libskeleton and the C++ SDK: headers and CMake package). It is
+# at the top of the source tree because pip wants it there. The autotools
+# build doesn't use it: it installs python/ with python/pyproject.toml.
+#
+#   pip install --no-deps --no-build-isolation .
+#   pip install --no-deps --no-build-isolation -C install.components=python .
+#                                                     (without the SDK)
+
+[build-system]
+requires = ["scikit-build-core >= 1.1"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "skeleton"
+# From project() in CMakeLists.txt (below).
+dynamic = ["version"]
+description = "Skeleton"
+license = "BSD-3-Clause"
+requires-python = ">=3.13"
+
+# A project built with scikit-build-core that does find_package(skeleton)
+# gets skeleton_cxx's directory on its CMAKE_PREFIX_PATH, which has
+# lib/cmake/skeleton.
+[project.entry-points."cmake.prefix"]
+skeleton = "skeleton_cxx"
+
+[[tool.dynamic-metadata]]
+provider = "scikit_build_core.metadata.regex"
+field = "version"
+input = "CMakeLists.txt"
+regex = 'project\(skeleton VERSION (?P<value>[0-9.]+)'
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.version = ">=3.27"
+# Only the targets the package needs, not the C++ tests.
+build.targets = ["_bindings", "_skeleton_downstream", "stubs"]
+wheel.packages = ["python/skeleton", "python/skeleton_swig"]
+wheel.exclude = ["**/__pycache__", "**/*~", "**/.*"]

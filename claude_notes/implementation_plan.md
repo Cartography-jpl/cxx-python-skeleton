@@ -302,6 +302,7 @@ apply it there (or record why not) in geocal's plan:
 | **Directors of a class template and of classes derived from an instance (framework; geocal if it has any)** | 2026-11-23, P6 item 2 | `lib/sub_state_sample_nb.cc` is the pattern: the template's overrides in a trampoline class template on the bound class, derived trampolines extend it, and super() dispatch checks `cxx_python_rules_nb::trampoline_tag`. A dispatch that checks one trampoline type recurses for a python subclass of a derived class. New macro `SKELETON_SERIALIZE_INSTANTIATE(...)` for a class template's `serialize`. |
 | **`Observable<shared_ptr<X>>` and `Observable<vector<...>>` (framework)** | 2026-11-23, P6 item 1 | The skeleton's `Observable<T>` (private constructor, `friend T`) can't be a base for such a T; take `observer.h` (`observable_value_type`, `SKELETON_EXPORT_OBSERVER_KEY2`) and `observer_nb.h` (`NB_OVERRIDE_NAME` for a `shared_ptr` T). geocal's observers all observe the class itself: nothing changes there. |
 | **Virtual properties, in/out override arguments (geocal, framework)** | 2026-11-23, P6 items 4, 5 | The `_v_NAME` pattern for `_abstract` and `_derived` properties (`virtual_property_sample_nb.cc`; a subclass of an implementing class must get the C++ function); `CXX_PYTHON_RULES_NB_OVERRIDE_INOUT` for an override that changes an unbound argument in place. Both are in `cxx_python_rules/nanobind/README.md`. |
+| **The pip build with the SDK in the package (framework)** | 2026-11-23, P10, decisions 25, 26 | `CMakeLists.txt` "Install" (`SKELETON_PACKAGE_DIR`, components, `$ORIGIN/lib`, the build-tree export, `cmake/write_dist_info.cmake.in`), the top `pyproject.toml`, `python/skeleton/sdk.py` and `__main__.py`, `cmake/consumer_test/run.cmake`, `cmake/consumer_skbuild`, `ci_local.sh pip`. framework needs the `cmake.prefix` entry point (its `refractor/framework/` is too deep for CMake's site-packages search); pass `--ignore-installed` to `pip --prefix`; a downstream module imports framework first or gets an RPATH. Also: copy python files with `configure_file(COPYONLY)`, not `file(COPY)` (P8). |
 | **Director serialization uses a subclass's `__getstate__`/`__setstate__` (geocal, framework)** | 2026-11-23, P8 | They were ignored (the `__dict__` was written and restored). Take `_nanobind_support.py` and `director_load` in `cxx_python_rules_nb.h`. refractor-muses' observation classes define `__getstate__`. |
 
 **Progress log** (update as phases complete; one line per step):
@@ -1507,6 +1508,30 @@ example based on what geocal needs, and the bootstrap warning if simple. CMake i
     converts framework's 10 `void_cast_register` lines to it; no `*_BASE` variant with template arguments
     (a macro argument can't hold the commas of `ArrayAd<T, D>`), and no allow-list entries. `*_BASE_OBJECT` is
     variadic for the same reason.
+
+25. **The three scikit-build-core mechanisms framework's plan had from memory, checked** (2026-11-23,
+    `framework_prototype_plan.md` P10; against scikit-build-core 1.1.2's source and settings schema, the version
+    in `env/linux`): (a) `install.components` is a list, each passed to `cmake --install --component`; the
+    skeleton's `-C install.components=python` leaves out the headers and CMake package. (b) The `cmake.prefix`
+    entry point: its value is a module (`skeleton = "skeleton_cxx"`); scikit-build-core imports it and puts the
+    module's directory on `CMAKE_PREFIX_PATH` of *other projects it builds* (not plain CMake). Importing it
+    loads the extension module. `cmake.root` (sets `<name>_ROOT`) and `cmake.module` exist too. scikit-build-core
+    also puts site-packages on the prefix path (`search.site-packages`, default on), and CMake's
+    `<prefix>/<name>*/lib/cmake/<name>/` rule then finds `site-packages/skeleton_cxx/lib/cmake/skeleton` with
+    no entry point; framework's `refractor/framework/` is one directory too deep for that, so it needs the entry
+    point. (c) The install root: `CMAKE_INSTALL_PREFIX` is the wheel's platlib directory (site-packages in the
+    installed wheel; `wheel.install-dir` is relative to it, default empty); `SKBUILD=2`,
+    `SKBUILD_PLATLIB_DIR`, `SKBUILD_PROJECT_NAME`/`_VERSION` are set in the cache. Also: the version comes from
+    `project()` with the `scikit_build_core.metadata.regex` provider in the top-level `[[tool.dynamic-metadata]]`
+    table (the `tool.scikit-build.metadata` table is deprecated from 1.0); `install.strip` is on by default (no
+    debug symbols in a pip install unless turned off).
+
+26. **The conda recipe installs with `cmake --install` from the build that ran the tests**, not `pip install .`
+    reusing it (2026-11-23, P10 item 6). A plain `cmake --install` puts the same files in site-packages as pip
+    does, with a dist-info (`cmake/write_dist_info.cmake.in`: `pip show` and `pip uninstall` work). `pip
+    install -C build-dir=<the test build>` reconfigures that directory with `CMAKE_BUILD_TYPE=Release` and
+    `SKBUILD=2`, so it rebuilt everything (30 s here, framework's ten minutes there) and left the test build in
+    a different configuration than the one tested.
 
 **Open:**
 * *Answered 2026-11-06 (decision 23):* final module name (item 2) and repository name.
