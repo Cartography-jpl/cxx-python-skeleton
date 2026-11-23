@@ -847,6 +847,26 @@ the CMake build). framework's §6.8 says
 module or several object libraries). It is a lower bound: framework's classes are larger (about 1,170
 attributes and 570 shared-pointer types over 300 files). *If not done:* framework measures in its rehearsal.
 
+**Measured 2026-11-23 (rifle, 40 cores, gcc 15.3, nanobind 3.1, `-O2` Release, CMake + Ninja).** 300
+generated classes, each a `Printable` with a director trampoline (one virtual), two constructors, two
+properties, seven methods (a Blitz array each way, a `std::vector`, a static factory) in the skeleton's binding
+style (`docs`, `register_type`, `register_alias`, super() dispatch), one binding file each, one module, linked to
+the installed `skeleton` package. Generator: `cxx-python-skeleton-build/bench300/gen.py` (not committed).
+
+| | `NB_STATIC` (nanobind's default since 2.0) | `NB_SHARED` |
+|---|---|---|
+| Build, `-j30` (wall) | 70 s | 70 s |
+| Build, serial (sum of the 316 compile and link steps) | 2016 s (6.7 s per binding file) | 2013 s |
+| Module size | 7.1 MB | 7.3 MB + 0.2 MB `libnanobind.so` |
+| `import` | 136 ms | 131 ms |
+| `nanobind.stubgen` | 0.3 s | 0.3 s |
+
+So one module of 300 binding files builds in about a minute on a large machine and half an hour serially;
+nanobind's library linkage doesn't matter; import and stub time are small. framework's classes are bigger (about
+4 bindings per class here against framework's average of 4 attributes plus methods), so take this as a lower
+bound per file. Splitting into several object libraries would only help an incremental build, which already
+recompiles one file per changed binding; nothing here argues for more than one module.
+
 ## 5. Not for the skeleton
 
 | Item | Why not here | Where |
@@ -870,6 +890,7 @@ attributes and 570 shared-pointer types over 300 files). *If not done:* framewor
 | 2026-11-20 | P11 added, from geocal's Phase 10 session | A bug-finding kit: geocal's probes made project independent, each tested on a planted bug, and run on the skeleton's casters and rules first. With it, in `implementation_plan.md` §0: the sync of the rules library from geocal (eight files differ), a decimal-comma locale configuration, and two checks (a name bound twice in a class, a `load` that throws). Nothing built |
 | 2026-11-23 | Started on rifle (maintainer: the "geocal first" hold was about frenchpeas's load, not an order; commits allowed for this plan; do the plan in its order) | Fresh autotools and CMake builds in `cxx-python-skeleton-build/{auto,cmake}` pass (368 python tests) |
 | 2026-11-23 | P4 item 1 (with 2, 3, 5) | CMake `SKELETON_SANITIZERS`, `SKELETON_COVERAGE` + `coverage` target, `SKELETON_WERROR`; configure `--enable-coverage`; `ci_local.sh` `cmake-asan`. Found: `blitz.pc`'s `-DNDEBUG -O2` on every CMake compile line (Debug had asserts off); fixed. Coverage numbers equal on both build systems |
+| 2026-11-23 | 300-file measurement | 300 binding files: 70 s at -j30, 34 min serial, 7 MB, import 0.13 s, stubgen 0.3 s; NB_STATIC and NB_SHARED the same |
 | 2026-11-23 | P7 | `ArrayAdLike` family over the rank, `AutoDerivativeLike` with arithmetic, object arrays (cost: 7 and 2.5 us per element in a debug build), string arrays incl. in/out as lists. P7 done |
 | 2026-11-23 | P5 steps 2 to 4 | Frozen-output fixtures (277b657), `_derived` and in/out overrides in the converter; framework's unmarked problems 91 to 19 (all `ostream&` in `print`). P5 done |
 | 2026-11-23 | P6 items 4 to 7 | Virtual properties (pure, derived below pure, derived alone), in-place arguments (new `CXX_PYTHON_RULES_NB_OVERRIDE_INOUT`), an enum used from another file and pickled, python methods on a bound class. P6 done |
