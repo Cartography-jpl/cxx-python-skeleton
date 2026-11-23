@@ -1,5 +1,7 @@
 #pragma once
 #include "printable.h"
+#include <array>
+#include <cstddef>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -84,9 +86,35 @@ inline std::shared_ptr<GenericObject> generic_object_index(int I)
   // I comes from python, so check it (std::out_of_range).
   return generic_object_list().at(static_cast<std::size_t>(I));
 }
+
+/****************************************************************/ /**
+  A class template derived from GenericObjectA, the pattern of geocal's
+  HdfOrbit<PositionType, TimeCreatorType>: its save and load write the
+  base under a name chosen here (SKELETON_BASE_OBJECT), and the .cc file
+  instantiates them for each instance (SKELETON_SPLIT_INSTANTIATE) and
+  exports the instance's alias (SKELETON_EXPORT_IMPLEMENT).
+
+  Thread safety: as for a standard library type.
+*******************************************************************/
+template<class T, std::size_t N> class TemplateSample : public GenericObjectA {
+public:
+  TemplateSample() = default;
+  TemplateSample(int V, const std::array<T, N>& Values)
+    : GenericObjectA(V), values_(Values)
+  {
+  }
+  const std::array<T, N>& values() const { return values_; }
+  void print(std::ostream& Os) const override { Os << "TemplateSample"; }
+private:
+  std::array<T, N> values_{};
+  SKELETON_SERIALIZABLE_SPLIT();
+};
+
+using TemplateSampleDouble2 = TemplateSample<double, 2>;
 }
 
 SKELETON_EXPORT_KEY(GenericObjectA);
 SKELETON_EXPORT_KEY(GenericObjectB);
 SKELETON_EXPORT_KEY(GenericObjectB2);
 SKELETON_EXPORT_KEY(GenericObjectC);
+SKELETON_EXPORT_KEY(TemplateSampleDouble2);

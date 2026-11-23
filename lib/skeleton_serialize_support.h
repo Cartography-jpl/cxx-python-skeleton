@@ -26,6 +26,12 @@
 #define SKELETON_NVP2(x, y) boost::serialization::make_nvp(x, y)
 // Write or read the base class BASE (by name, as the XML element).
 #define SKELETON_BASE_OBJECT_NVP(BASE) BOOST_SERIALIZATION_BASE_OBJECT_NVP(BASE)
+// The base class BASE without a name of its own, to write with a name
+// chosen here: ar & SKELETON_NVP2("Name", SKELETON_BASE_OBJECT(Base)). For a
+// base whose name isn't a usable XML element name (a template instance:
+// give it an alias first) or whose archives used another name.
+#define SKELETON_BASE_OBJECT(BASE)                                             \
+  boost::serialization::base_object<BASE>(*this)
 // In serialize(): go on to save() and load() (class declared with
 // SKELETON_SERIALIZABLE_WITH_SPLIT).
 #define SKELETON_SPLIT_SAVE_LOAD(ar, version)                                  \
@@ -36,6 +42,11 @@
                                 const unsigned int version);                   \
   template void NAME::serialize(boost::archive::polymorphic_iarchive& ar,      \
                                 const unsigned int version);
+// The export part of SKELETON_IMPLEMENT alone, for a class that
+// instantiates its serialize (or save and load) itself, e.g. a class
+// template with SKELETON_SPLIT_INSTANTIATE.
+#define SKELETON_EXPORT_IMPLEMENT(NAME)                                        \
+  BOOST_CLASS_EXPORT_IMPLEMENT(Skeleton::NAME)
 // Instantiate save() and load() of a class, which may be a template
 // (variadic, because a template's name can contain commas).
 #define SKELETON_SPLIT_INSTANTIATE(...)                                        \

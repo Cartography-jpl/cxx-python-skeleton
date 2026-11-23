@@ -66,7 +66,7 @@ blitz::Array<T, N> row_major(const blitz::Array<T, N>& A)
 
 template<class Archive, class T, int N>
 void boost::serialization::save(Archive& ar, const blitz::Array<T, N>& A,
-                                const unsigned /* version */)
+                                [[maybe_unused]] const unsigned version)
 {
   const blitz::Array<T, N> a = row_major(A);
   constexpr auto names = shape_names<N>();
@@ -93,7 +93,7 @@ void boost::serialization::save(Archive& ar, const blitz::Array<T, N>& A,
 
 template<class Archive, class T, int N>
 void boost::serialization::load(Archive& ar, blitz::Array<T, N>& A,
-                                const unsigned /* version */)
+                                [[maybe_unused]] const unsigned version)
 {
   constexpr auto names = shape_names<N>();
   blitz::TinyVector<int, N> shape;

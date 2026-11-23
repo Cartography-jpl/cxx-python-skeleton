@@ -133,7 +133,13 @@ serialized; in the `.cc` file, inside `#ifdef <PREFIX>_HAVE_BOOST_SERIALIZATION`
 the body writes the members, and `SKELETON_IMPLEMENT` instantiates it for the
 polymorphic archives. `SKELETON_GENERIC_BASE(NAME)` registers the cast to
 `GenericObject` and `SKELETON_NVP_(x)` writes the member `x_` as an XML
-element named `x`; `SKELETON_BASE_OBJECT_NVP(BASE)` writes a base class.
+element named `x`; `SKELETON_BASE_OBJECT_NVP(BASE)` writes a base class, and
+`SKELETON_NVP2("Name", SKELETON_BASE_OBJECT(BASE))` writes it under a name
+chosen here (a template base, or an archive that used another name). A class
+template instantiates its own `save`/`load` (`SKELETON_SPLIT_INSTANTIATE`) and
+exports each instance's alias with `SKELETON_EXPORT_IMPLEMENT(ALIAS)`
+(`TemplateSample` in `generic_object_sample.{h,cc}`). Unused `version`
+parameters are `[[maybe_unused]] const unsigned int version`.
 Three shapes, with an example of each in the skeleton's `lib/`:
 
 * One `serialize()` (`GenericObjectA` in `generic_object_sample.{h,cc}`):
@@ -182,6 +188,29 @@ Blitz array members (`blitz_array_serialize_support.{h,cc}`):
   element is written with its own `serialize()`, element by element. The
   archive format is that of framework's per-rank code (tested byte for
   byte, `blitz_array_serialize_support/framework_form`).
+
+Blitz arrays as members: the copy rule
+--------------------------------------
+A `blitz::Array` **shares its data when copy constructed and copies the
+elements when assigned**. So the memberwise copies of a class with a Blitz
+member (rule of zero, or defaulted copies) make `std::swap`, `std::sort` and
+erasing from a `std::vector` by value duplicate values: the swap's
+temporary shares the first object's array, and the assignment into the
+first object writes through it. The rule:
+
+* a class with a Blitz member can be swapped, sorted or erased by value
+  only if it has a user-written **deep copy** (copy constructor and
+  assignment that copy the array, as `AutoDerivativeLike` in
+  `lib/auto_derivative_like.h` and framework's and geocal's
+  `AutoDerivative` do);
+* a class with a deep copy **never gets defaulted moves** (a move copies;
+  `.clang-tidy` allows the missing moves);
+* framework's **`ArrayAd` is not a deep-copy class**: its copy constructor
+  shares the arrays, its assignment copies elements, and swapping two fails
+  the same way.
+
+`lib/blitz_copy_rule_test.cc` pins all four shapes (geocal Phase 1 and
+framework's reviews found this; `framework_prototype_plan.md` P1).
 
 Archives are trusted input
 --------------------------

@@ -298,7 +298,7 @@ BOOST_AUTO_TEST_CASE(rewrite_identical)
        "director_example_nested", "director_example_map",
        "director_example_user", "array_sample", "array_sample_empty",
        "observer_map", "observer_ctor", "simple_camera_like", "diamond",
-       "column_major_sample"}) {
+       "column_major_sample", "template_sample"}) {
     for(bool binary : {false, true}) {
       auto obj = read_golden<GenericObject>(test_data_dir(), name, binary);
       std::string f =
@@ -332,6 +332,23 @@ BOOST_AUTO_TEST_CASE(blitz_arrays)
     check_ad_array<3>(test_data_dir(), ad + "3d", binary);
     check_ad_array<4>(test_data_dir(), ad + "4d", binary);
     check_ad_array<5>(test_data_dir(), ad + "5d", binary);
+  }
+}
+
+// A class template whose base is written with SKELETON_BASE_OBJECT, and
+// exported with SKELETON_EXPORT_IMPLEMENT (P1).
+BOOST_AUTO_TEST_CASE(template_sample)
+{
+  for(bool binary : {false, true}) {
+    auto t = read_golden<TemplateSampleDouble2>(test_data_dir(),
+                                                "template_sample", binary);
+    BOOST_CHECK_EQUAL(t->v(), 9);
+    BOOST_CHECK_EQUAL(t->values()[0], 0.5);
+    BOOST_CHECK_EQUAL(t->values()[1], -2);
+    // Read as its base too (the base's GenericObject cast is registered).
+    auto a =
+        read_golden<GenericObjectA>(test_data_dir(), "template_sample", binary);
+    BOOST_CHECK_EQUAL(a->v(), 9);
   }
 }
 

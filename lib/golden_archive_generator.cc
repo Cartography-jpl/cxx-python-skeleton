@@ -232,6 +232,9 @@ int run(int argc, char** argv)
   write_array_ad<5>("blitz_auto_derivative_like_array_5d");
   write_object("column_major_sample",
                std::make_shared<ColumnMajorSample>(3, 4));
+  // A class template written with SKELETON_BASE_OBJECT (P1).
+  write_object("template_sample", std::make_shared<TemplateSampleDouble2>(
+                                      9, std::array<double, 2>{0.5, -2}));
   return 0;
 }
 }

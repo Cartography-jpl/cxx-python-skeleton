@@ -1,6 +1,40 @@
-# clang-tidy checks for "make lint" (the same file is used in cxx-python-skeleton
-# and geocal). The code is clean for all of them, so new code keeps to them.
-# Add a check here only after the code has been cleaned up for it.
+# clang-tidy checks for "make lint" (geocal and framework use the same file,
+# with the differences listed below and their reasons). The code is clean
+# for all of them, so new code keeps to them. Add a check here only after
+# the code has been cleaned up for it.
+#
+# Brought back together with geocal's file on 2026-11-23
+# (claude_notes/framework_prototype_plan.md P1). geocal's settings are taken
+# where the reason holds for any project:
+# - cppcoreguidelines-prefer-member-initializer off: its fixes moved
+#   assignments ahead of the constructor code they depend on, and out of
+#   #ifdef blocks (geocal's Fftw2d, QuaternionOrbitData).
+# - performance-enum-size off: a uint8_t base type makes operator<< print an
+#   enum value as a character, for a few bytes saved.
+# - readability-redundant-access-specifiers off: headers repeat "public:"
+#   and "private:" to group members.
+# - readability-redundant-member-init off: it removes the explicit base
+#   class initializer that gcc's -Wextra asks for in a copy constructor.
+# - special-member-functions.AllowMissingMoveFunctions: copy-only classes are
+#   fine. Blitz arrays share data when copy constructed but copy elements
+#   on assignment, so defaulted moves on a class holding them break
+#   std::swap (lib/blitz_copy_rule_test.cc); such classes copy, deliberately.
+# - modernize-use-std-numbers.DiffThreshold: only exact spellings of the
+#   constants (M_PI and the like), not test data that is close to 1/pi.
+# Where the skeleton keeps a check geocal has off, the reason is geocal's own:
+# - bugprone-integer-division: geocal's findings are all its intended center
+#   pixel (number_line() / 2 to an ImageCoordinate).
+# - bugprone-throwing-static-initialization: geocal's deliberate globals.
+# - bugprone-empty-catch: geocal's deliberate empty catch blocks, each with
+#   a comment.
+# - geocal's bugprone-exception-escape.CheckedSwapFunctions (its
+#   swap(Line, Sample) members aren't std::swap style) and
+#   performance-unnecessary-value-param.AllowedTypes '^Time$' (its Orbit API)
+#   name geocal's classes.
+# Off everywhere: bugprone-easily-swappable-parameters flags every function
+# with two adjacent int (line, sample) or string parameters, which is most
+# of the geocal API. modernize-use-std-print is not wanted (it would rewrite
+# stream output that is supposed to stay a stream).
 Checks: >
   -*,
   modernize-use-override,
@@ -10,38 +44,37 @@ Checks: >
   modernize-make-shared,
   modernize-loop-convert,
   modernize-deprecated-headers,
-  google-explicit-constructor,
-  cppcoreguidelines-pro-type-member-init,
-  cppcoreguidelines-prefer-member-initializer,
-  modernize-use-using,
-  modernize-use-default-member-init,
-  modernize-pass-by-value,
-  performance-unnecessary-value-param,
-  readability-container-contains,
-  modernize-use-ranges,
   bugprone-*,
   -bugprone-easily-swappable-parameters,
-  modernize-concat-nested-namespaces,
-  modernize-avoid-c-arrays,
-  modernize-use-designated-initializers,
-  readability-redundant-typename,
-  readability-redundant-inline-specifier,
+  readability-container-contains,
+  readability-redundant-*,
+  -readability-redundant-access-specifiers,
+  -readability-redundant-member-init,
+  readability-container-size-empty,
   performance-*,
+  -performance-enum-size,
+  modernize-avoid-c-arrays,
+  modernize-pass-by-value,
+  modernize-use-using,
+  modernize-concat-nested-namespaces,
   misc-use-anonymous-namespace,
-  cppcoreguidelines-special-member-functions
+  modernize-use-ranges,
+  modernize-use-default-member-init,
+  cppcoreguidelines-special-member-functions,
+  cppcoreguidelines-pro-type-member-init,
+  google-explicit-constructor,
+  modernize-use-designated-initializers,
+  modernize-use-starts-ends-with,
+  modernize-use-std-numbers,
+  modernize-use-emplace,
+  modernize-min-max-use-initializer-list,
+  modernize-use-scoped-lock
 CheckOptions:
+  # A class with only "~X() = default" (often "override") is fine.
   cppcoreguidelines-special-member-functions.AllowSoleDefaultDtor: true
-  cppcoreguidelines-special-member-functions.AllowMissingMoveFunctionsWhenCopyIsDeleted: true
-# geocal uses the same file, but its "make lint" fails on a check until
-# geocal's code is cleaned up for it, so geocal adds the checks after
-# bugprone-* one at a time.
-# cppcoreguidelines-special-member-functions: a class that declares any of
-# the five special members declares them all, except that a lone defaulted
-# destructor, and missing moves when copying is deleted, are fine.
-# Off: bugprone-easily-swappable-parameters flags every function with two
-# adjacent int (line, sample) or string parameters, which is most of the
-# geocal API. modernize-use-std-print is not wanted (it would rewrite
-# stream output that is supposed to stay a stream).
+  # Copy-only classes are fine (see above).
+  cppcoreguidelines-special-member-functions.AllowMissingMoveFunctions: true
+  modernize-use-std-numbers.DiffThreshold: '1e-10'
 # Report on our headers too, but not on generated wrappers, vendored code or
 # copies of upstream code.
 HeaderFilterRegex: '.*/(lib|cxx_python_rules/lib|cxx_python_rules/nanobind)/.*'

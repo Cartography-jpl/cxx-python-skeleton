@@ -35,6 +35,7 @@ Contents:
 | `observer_map`, `observer_ctor` | `ObservableExample` with observers: `ctor` (registered in its constructor and again in `load()`), `plain` (`add_observer`), `kept` (`add_observer_and_keep_reference`), `dropped` (not in the archive, so not kept), and a `CacheExample`, in a `GenericObjectMap`; and the `ctor` observer on its own (it brings the observable, with `ctor` and `kept`). **Added 2026-11-06** (phase S5), with `boost::shared_ptr`; none of the files above changed. |
 | `simple_camera_like`, `diamond` | `SimpleCameraLike` (a `Printable`, an `Observable` and a `WithParameterLike` base) and `Diamond` (virtual diamond). **Added 2026-11-06** (phase S5). |
 | `blitz_char_array_{1..5}d`, `blitz_auto_derivative_like_array_{1..5}d`, `column_major_sample` | `char` arrays as the other element types; `AutoDerivativeLike` arrays (element `i`: value `i`, gradient `(i, -i)`, every third one an empty gradient), the class element type of `skeleton_blitz_serialize_types.h`; `ColumnMajorSample(3, 4)` (a column-major member, values in row-major order in the archive). **Added 2026-11-23** (`framework_prototype_plan.md` P2); none of the files above changed. |
+| `template_sample` | `TemplateSampleDouble2` (`TemplateSample<double, 2>`: a base written with `SKELETON_BASE_OBJECT` under the name `A`, v=9, values 0.5, -2). **Added 2026-11-23** (P1); none of the files above changed. |
 
 The arrays are written with the element name `array` and read directly (not
 through a `GenericObject`), so they are checked only by the C++ test.

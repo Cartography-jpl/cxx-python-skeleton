@@ -37,4 +37,25 @@ SKELETON_IMPLEMENT(GenericObjectA);
 SKELETON_IMPLEMENT(GenericObjectB);
 SKELETON_IMPLEMENT(GenericObjectB2);
 SKELETON_IMPLEMENT(GenericObjectC);
+
+template<class T, std::size_t N>
+template<class Archive>
+void TemplateSample<T, N>::save(
+    Archive& ar, [[maybe_unused]] const unsigned int version) const
+{
+  ar& SKELETON_NVP2("A", SKELETON_BASE_OBJECT(GenericObjectA));
+  ar& SKELETON_NVP_(values);
+}
+
+template<class T, std::size_t N>
+template<class Archive>
+void TemplateSample<T, N>::load(Archive& ar,
+                                [[maybe_unused]] const unsigned int version)
+{
+  ar& SKELETON_NVP2("A", SKELETON_BASE_OBJECT(GenericObjectA));
+  ar& SKELETON_NVP_(values);
+}
+
+SKELETON_EXPORT_IMPLEMENT(TemplateSampleDouble2);
+SKELETON_SPLIT_INSTANTIATE(TemplateSample<double, 2>);
 #endif

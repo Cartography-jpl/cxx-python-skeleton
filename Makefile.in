@@ -376,6 +376,7 @@ am_skeleton_test_all_OBJECTS =  \
 	@srclib@/skeleton_test_all-observer_test.$(OBJEXT) \
 	@srclib@/skeleton_test_all-multi_base_example_test.$(OBJEXT) \
 	@srclib@/skeleton_test_all-array_sample_test.$(OBJEXT) \
+	@srclib@/skeleton_test_all-blitz_copy_rule_test.$(OBJEXT) \
 	@srclib@/skeleton_test_all-thread_example_test.$(OBJEXT) \
 	@srclib@/skeleton_test_all-blitz_mdspan_test.$(OBJEXT) \
 	@srclib@/skeleton_test_all-raster_sample_test.$(OBJEXT)
@@ -452,6 +453,7 @@ am__depfiles_remade = ./$(DEPDIR)/_bindings_la-nb_docstrings.Plo \
 	@srclib@/$(DEPDIR)/libskeleton_la-with_parameter_like.Plo \
 	@srclib@/$(DEPDIR)/skeleton_test_all-array_sample_test.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-blitz_array_serialize_support_test.Po \
+	@srclib@/$(DEPDIR)/skeleton_test_all-blitz_copy_rule_test.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-blitz_mdspan_test.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-generic_object_map_test.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-global_fixture.Po \
@@ -1138,8 +1140,9 @@ skeleton_test_all_SOURCES = @srclib@/test_all.cc \
 	@srclib@/golden_archive_test.cc \
 	@srclib@/serialize_function_test.cc @srclib@/observer_test.cc \
 	@srclib@/multi_base_example_test.cc \
-	@srclib@/array_sample_test.cc @srclib@/thread_example_test.cc \
-	@srclib@/blitz_mdspan_test.cc @srclib@/raster_sample_test.cc
+	@srclib@/array_sample_test.cc @srclib@/blitz_copy_rule_test.cc \
+	@srclib@/thread_example_test.cc @srclib@/blitz_mdspan_test.cc \
+	@srclib@/raster_sample_test.cc
 dist_installskeleton_SCRIPTS = 
 
 # Make sure we don't have any pyc or pycache files floating around
@@ -1619,6 +1622,8 @@ golden_archive_generator$(EXEEXT): $(golden_archive_generator_OBJECTS) $(golden_
 	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/skeleton_test_all-array_sample_test.$(OBJEXT):  \
 	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
+@srclib@/skeleton_test_all-blitz_copy_rule_test.$(OBJEXT):  \
+	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/skeleton_test_all-thread_example_test.$(OBJEXT):  \
 	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/skeleton_test_all-blitz_mdspan_test.$(OBJEXT):  \
@@ -1763,6 +1768,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-with_parameter_like.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-array_sample_test.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-blitz_array_serialize_support_test.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-blitz_copy_rule_test.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-blitz_mdspan_test.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-generic_object_map_test.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-global_fixture.Po@am__quote@ # am--include-marker
@@ -2324,6 +2330,20 @@ _bindings_la-nb_docstrings.lo: nb_docstrings.cc
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/array_sample_test.cc' object='@srclib@/skeleton_test_all-array_sample_test.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/skeleton_test_all-array_sample_test.obj `if test -f '@srclib@/array_sample_test.cc'; then $(CYGPATH_W) '@srclib@/array_sample_test.cc'; else $(CYGPATH_W) '$(srcdir)/@srclib@/array_sample_test.cc'; fi`
+
+@srclib@/skeleton_test_all-blitz_copy_rule_test.o: @srclib@/blitz_copy_rule_test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/skeleton_test_all-blitz_copy_rule_test.o -MD -MP -MF @srclib@/$(DEPDIR)/skeleton_test_all-blitz_copy_rule_test.Tpo -c -o @srclib@/skeleton_test_all-blitz_copy_rule_test.o `test -f '@srclib@/blitz_copy_rule_test.cc' || echo '$(srcdir)/'`@srclib@/blitz_copy_rule_test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/skeleton_test_all-blitz_copy_rule_test.Tpo @srclib@/$(DEPDIR)/skeleton_test_all-blitz_copy_rule_test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/blitz_copy_rule_test.cc' object='@srclib@/skeleton_test_all-blitz_copy_rule_test.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/skeleton_test_all-blitz_copy_rule_test.o `test -f '@srclib@/blitz_copy_rule_test.cc' || echo '$(srcdir)/'`@srclib@/blitz_copy_rule_test.cc
+
+@srclib@/skeleton_test_all-blitz_copy_rule_test.obj: @srclib@/blitz_copy_rule_test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/skeleton_test_all-blitz_copy_rule_test.obj -MD -MP -MF @srclib@/$(DEPDIR)/skeleton_test_all-blitz_copy_rule_test.Tpo -c -o @srclib@/skeleton_test_all-blitz_copy_rule_test.obj `if test -f '@srclib@/blitz_copy_rule_test.cc'; then $(CYGPATH_W) '@srclib@/blitz_copy_rule_test.cc'; else $(CYGPATH_W) '$(srcdir)/@srclib@/blitz_copy_rule_test.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/skeleton_test_all-blitz_copy_rule_test.Tpo @srclib@/$(DEPDIR)/skeleton_test_all-blitz_copy_rule_test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/blitz_copy_rule_test.cc' object='@srclib@/skeleton_test_all-blitz_copy_rule_test.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/skeleton_test_all-blitz_copy_rule_test.obj `if test -f '@srclib@/blitz_copy_rule_test.cc'; then $(CYGPATH_W) '@srclib@/blitz_copy_rule_test.cc'; else $(CYGPATH_W) '$(srcdir)/@srclib@/blitz_copy_rule_test.cc'; fi`
 
 @srclib@/skeleton_test_all-thread_example_test.o: @srclib@/thread_example_test.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/skeleton_test_all-thread_example_test.o -MD -MP -MF @srclib@/$(DEPDIR)/skeleton_test_all-thread_example_test.Tpo -c -o @srclib@/skeleton_test_all-thread_example_test.o `test -f '@srclib@/thread_example_test.cc' || echo '$(srcdir)/'`@srclib@/thread_example_test.cc
@@ -3105,6 +3125,7 @@ distclean: distclean-am
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-with_parameter_like.Plo
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-array_sample_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-blitz_array_serialize_support_test.Po
+	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-blitz_copy_rule_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-blitz_mdspan_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-generic_object_map_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-global_fixture.Po
@@ -3224,6 +3245,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-with_parameter_like.Plo
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-array_sample_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-blitz_array_serialize_support_test.Po
+	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-blitz_copy_rule_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-blitz_mdspan_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-generic_object_map_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-global_fixture.Po

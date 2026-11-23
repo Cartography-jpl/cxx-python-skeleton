@@ -167,6 +167,32 @@ remaining difference has its reason in both; the two macros are in the live file
 reason they aren't is written down; the copy-rule test passes and the README has the rule. *Goes to:* framework F1 step 5.
 *If not done:* framework starts from the skeleton's list with geocal's settings (its §0, tenth round).
 
+**Done 2026-11-23 (rifle).** geocal's `.clang-tidy` had moved on since the plan (its Phase 6 and review
+pass 1 added checks; the three Phase-6-held checks are on in both now). Compared with geocal `6661ab195`:
+* Taken from geocal, the reason holds anywhere: `cppcoreguidelines-prefer-member-initializer` off,
+  `performance-enum-size` off, `AllowMissingMoveFunctions` (the Blitz copy rule), `modernize-use-starts-ends-with`,
+  `modernize-use-std-numbers` (with `DiffThreshold 1e-10`), `modernize-use-emplace`,
+  `modernize-min-max-use-initializer-list`, `modernize-use-scoped-lock`, `readability-container-size-empty`,
+  `readability-redundant-*` without `access-specifiers` and `member-init` (the latter removes the base
+  initializer gcc's `-Wextra` asks for in a copy constructor, which `AutoDerivativeLike` has). The skeleton
+  was clean for all of them already.
+* Kept on here, with the reason why geocal has them off written in the file (geocal-specific):
+  `bugprone-integer-division`, `-throwing-static-initialization`, `-empty-catch`; and geocal's two
+  options that name its classes (`CheckedSwapFunctions`, `AllowedTypes '^Time$'`). The skeleton keeps its
+  `ExcludeHeaderFilterRegex`. So the remaining differences each have a reason in the skeleton's file;
+  geocal's file can point to it.
+* The two macros: `SKELETON_BASE_OBJECT(BASE)` and `SKELETON_EXPORT_IMPLEMENT(NAME)` in
+  `skeleton_serialize_support.h` (so in `serialize_support.h.sample`); sample `TemplateSample<T, N>` (a class
+  template derived from `GenericObjectA`, geocal's `HdfOrbit` pattern) with golden `template_sample` and a
+  test that reads it as itself and as its base.
+* The copy rule: `lib/blitz_copy_rule_test.cc`, four shapes, each `std::swap`ped and `std::ranges::sort`ed:
+  rule of zero, defaulted copy without moves, and an `ArrayAd`-like class (memberwise copy constructor,
+  element-copying assignment, as framework's `array_ad.h`) all end with duplicated values;
+  `AutoDerivativeLike` (deep copy) is correct, also for `erase`. The rule is in `cxx_python_rules/README.md`,
+  "Blitz arrays as members: the copy rule".
+* `[[maybe_unused]] const unsigned int version` in the sample sources (`generic_object.cc`,
+  `generic_object_map.cc`, `blitz_array_serialize_support.cc`) and the new code.
+
 ### P2. Blitz serialization: a column-major member, and two element types
 
 *Question.* Is the rules library's Blitz serialization ready for framework's classes? (The first version of
@@ -724,6 +750,7 @@ attributes and 570 shared-pointer types over 300 files). *If not done:* framewor
 | 2026-11-20 | P11 added, from geocal's Phase 10 session | A bug-finding kit: geocal's probes made project independent, each tested on a planted bug, and run on the skeleton's casters and rules first. With it, in `implementation_plan.md` §0: the sync of the rules library from geocal (eight files differ), a decimal-comma locale configuration, and two checks (a name bound twice in a class, a `load` that throws). Nothing built |
 | 2026-11-23 | Started on rifle (maintainer: the "geocal first" hold was about frenchpeas's load, not an order; commits allowed for this plan; do the plan in its order) | Fresh autotools and CMake builds in `cxx-python-skeleton-build/{auto,cmake}` pass (368 python tests) |
 | 2026-11-23 | P4 item 1 (with 2, 3, 5) | CMake `SKELETON_SANITIZERS`, `SKELETON_COVERAGE` + `coverage` target, `SKELETON_WERROR`; configure `--enable-coverage`; `ci_local.sh` `cmake-asan`. Found: `blitz.pc`'s `-DNDEBUG -O2` on every CMake compile line (Debug had asserts off); fixed. Coverage numbers equal on both build systems |
+| 2026-11-23 | P1 | `.clang-tidy` brought together with geocal's (differences each with a reason), `SKELETON_BASE_OBJECT` and `SKELETON_EXPORT_IMPLEMENT` with `TemplateSample`, the Blitz copy-rule test and README rule, `[[maybe_unused]]` version parameters |
 | 2026-11-23 | P4 items 4 and table | CMake stubs (identical to autotools'), the docstring-name test (found the rules library's functions under a macro name in doxygen, and CMake's doxygen input missing the rules headers; fixed), the parity table in `README.md`. P4 done |
 | 2026-11-23 | P0 | `md` is `std::mdspan` with gcc 16 (configure/CMake decide, recorded in `skeleton_config.h`), Kokkos otherwise; `submdspan` replaced by a Blitz slice; `env/gcc16`, `env/clang16` and their `ci_local.sh` configurations. Passes with gcc 14, 15, 16 (both ways) and clang 22 on libstdc++ 16 with lint |
 | 2026-11-23 | P2 | `ColumnMajorSample` serialized (converts in `load`), project-owned element list (`skeleton_blitz_serialize_types.h`), `char` and `AutoDerivativeLike` element types; framework's archive form is byte for byte the same; 22 new golden files, none changed |
