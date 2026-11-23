@@ -242,6 +242,22 @@ AC_SUBST([SKELETON_SANITIZER_PRELOAD])
 AM_CONDITIONAL([SKELETON_SANITIZERS], [test -n "$skeleton_sanitizers"])
 
 #=================================================================
+# Test coverage: --enable-coverage builds everything with -O0 -g
+# --coverage, for "make coverage" (skeleton.am). Added after the debug
+# flags, so -O0 comes last on the compile line and wins.
+#=================================================================
+
+AC_ARG_ENABLE([coverage],
+  [AS_HELP_STRING([--enable-coverage],
+    [build for test coverage (-O0 -g --coverage), for "make coverage"])],
+  [], [enable_coverage=no])
+if test "x$enable_coverage" = "xyes"; then
+  CXXFLAGS="$CXXFLAGS -O0 -g --coverage"
+  CFLAGS="$CFLAGS -O0 -g --coverage"
+  LDFLAGS="$LDFLAGS --coverage"
+fi
+
+#=================================================================
 # Look for pkg-config files in the prefix, $THIRDPARTY (if set) and
 # $CONDA_PREFIX (if set) as well as pkg-config's own path.
 

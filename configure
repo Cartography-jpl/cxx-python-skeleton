@@ -890,6 +890,7 @@ enable_debug
 with_std_stacktrace
 enable_werror
 enable_sanitizers
+enable_coverage
 with_python
 with_doxygen
 with_boost
@@ -1580,6 +1581,8 @@ Optional Features:
   --enable-sanitizers[=LIST]
                           build with the sanitizers in LIST, comma separated
                           (default: address,undefined)
+  --enable-coverage       build for test coverage (-O0 -g --coverage), for
+                          "make coverage"
   --enable-python-editable-mode
                           install the python code in editable mode (pip
                           install -e) in make install
@@ -22501,6 +22504,27 @@ else
   SKELETON_SANITIZERS_FALSE=
 fi
 
+
+#=================================================================
+# Test coverage: --enable-coverage builds everything with -O0 -g
+# --coverage, for "make coverage" (skeleton.am). Added after the debug
+# flags, so -O0 comes last on the compile line and wins.
+#=================================================================
+
+# Check whether --enable-coverage was given.
+if test ${enable_coverage+y}
+then :
+  enableval=$enable_coverage;
+else case e in #(
+  e) enable_coverage=no ;;
+esac
+fi
+
+if test "x$enable_coverage" = "xyes"; then
+  CXXFLAGS="$CXXFLAGS -O0 -g --coverage"
+  CFLAGS="$CFLAGS -O0 -g --coverage"
+  LDFLAGS="$LDFLAGS --coverage"
+fi
 
 #=================================================================
 # Look for pkg-config files in the prefix, $THIRDPARTY (if set) and

@@ -47,7 +47,7 @@ CI_HOME=${CI_HOME:-$HOME/ci-runs/$REPO_NAME}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 
 # Configurations in the order they are listed and started.
-ALL_CONFIGS="default style generated no-python no-serialization no-stdtrace minimums newest asan clang cmake locale"
+ALL_CONFIGS="default style generated no-python no-serialization no-stdtrace minimums newest asan clang cmake cmake-asan locale"
 OPTIONAL_CONFIGS="distcheck"
 CANARY_CONFIGS="newest"
 
@@ -56,7 +56,7 @@ config_env() {
   case $1 in
     minimums) echo gcc14 ;;
     newest) echo newest ;;
-    asan) echo asan ;;
+    asan | cmake-asan) echo asan ;;
     clang) echo clang ;;
     *) echo linux ;;
   esac
@@ -76,6 +76,7 @@ config_doc() {
     asan) echo "--enable-sanitizers: build, check, golden-check" ;;
     clang) echo "clang 22 with conda gcc's libstdc++: build, check, golden-check" ;;
     cmake) echo "the CMake reference build and ctest" ;;
+    cmake-asan) echo "the CMake reference build with -DSKELETON_SANITIZERS=ON, Debug: build, ctest" ;;
     locale) echo "every test process in de_DE.UTF-8 (decimal comma): build, check, golden-check" ;;
     distcheck) echo "make distcheck (slow)" ;;
   esac
@@ -185,7 +186,15 @@ EOF
       ;;
     cmake)
       cat <<'EOF'
-cmake -S $SRC -B . -G Ninja -DCMAKE_PREFIX_PATH=$CONDA_PREFIX
+cmake -S $SRC -B . -G Ninja -DCMAKE_PREFIX_PATH=$CONDA_PREFIX -DSKELETON_WERROR=ON
+cmake --build . -j $JOBS
+ctest --output-on-failure
+EOF
+      ;;
+    cmake-asan)
+      cat <<'EOF'
+cmake -S $SRC -B . -G Ninja -DCMAKE_PREFIX_PATH=$CONDA_PREFIX -DCMAKE_BUILD_TYPE=Debug \
+  -DSKELETON_SANITIZERS=ON -DSKELETON_WERROR=ON
 cmake --build . -j $JOBS
 ctest --output-on-failure
 EOF

@@ -35,6 +35,16 @@ find_package(Boost 1.84 REQUIRED COMPONENTS serialization iostreams)
 find_package(PkgConfig REQUIRED)
 find_package(Threads REQUIRED)
 pkg_check_modules(BLITZ REQUIRED IMPORTED_TARGET blitz)
+# conda-forge's blitz.pc has the flags Blitz was built with in its Cflags
+# (-DNDEBUG -D_FORTIFY_SOURCE=2 -O2), which would end every compile line
+# here, turning off assert() and -O0 in a debug or coverage build. Keep only
+# the include directories, as configure does (config/m4/ac_blitz.m4).
+# cmake/skeletonConfig.cmake.in does the same for users of the package.
+get_target_property(skeleton_blitz_opts PkgConfig::BLITZ INTERFACE_COMPILE_OPTIONS)
+if(skeleton_blitz_opts)
+  list(FILTER skeleton_blitz_opts EXCLUDE REGEX "^-(DNDEBUG|D_FORTIFY_SOURCE.*|O.*)$")
+  set_target_properties(PkgConfig::BLITZ PROPERTIES INTERFACE_COMPILE_OPTIONS "${skeleton_blitz_opts}")
+endif()
 find_path(MDSPAN_INCLUDE_DIR mdspan/mdspan.hpp REQUIRED)
 find_program(DOXYGEN doxygen)
 
@@ -86,6 +96,89 @@ if(SKELETON_STD_STACKTRACE)
 endif()
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/config/skeleton_build_config.h "${SKELETON_BUILD_CONFIG}")
 
+# Sanitizers, as configure's --enable-sanitizers: -DSKELETON_SANITIZERS=ON
+# for AddressSanitizer and UndefinedBehaviorSanitizer, or a comma separated
+# list (e.g. address). Everything built here gets the flags, nanobind's
+# library too. The tests set the sanitizer options (script/lsan.supp has the
+# accepted Boost leak), and the python test preloads the runtimes, since
+# python itself isn't built with them. In a conda environment, configure in
+# one with conda's compiler activation (env/asan): without it the sanitizer
+# runtime can link against the host's libraries.
+set(SKELETON_SANITIZERS "" CACHE STRING
+  "Sanitizers to build with: ON for address,undefined, or a comma separated list")
+if(SKELETON_SANITIZERS STREQUAL "ON")
+  set(SKELETON_SANITIZERS address,undefined CACHE STRING "" FORCE)
+elseif(SKELETON_SANITIZERS MATCHES "^(OFF|NO|FALSE|0)$")
+  set(SKELETON_SANITIZERS "" CACHE STRING "" FORCE)
+endif()
+set(SKELETON_SANITIZER_FLAGS "")
+set(SKELETON_SANITIZER_PRELOAD "")
+if(SKELETON_SANITIZERS)
+  set(SKELETON_SANITIZER_FLAGS -fsanitize=${SKELETON_SANITIZERS} -fno-omit-frame-pointer)
+  include(CheckCXXSourceCompiles)
+  set(CMAKE_REQUIRED_FLAGS "${SKELETON_SANITIZER_FLAGS}")
+  set(CMAKE_REQUIRED_LINK_OPTIONS ${SKELETON_SANITIZER_FLAGS})
+  check_cxx_source_compiles("int main() { return 0; }" SKELETON_SANITIZERS_LINK)
+  unset(CMAKE_REQUIRED_FLAGS)
+  unset(CMAKE_REQUIRED_LINK_OPTIONS)
+  if(NOT SKELETON_SANITIZERS_LINK)
+    message(FATAL_ERROR "${CMAKE_CXX_COMPILER} can't build with ${SKELETON_SANITIZER_FLAGS}")
+  endif()
+  add_compile_options(${SKELETON_SANITIZER_FLAGS})
+  add_link_options(${SKELETON_SANITIZER_FLAGS})
+  foreach(skeleton_san address:asan undefined:ubsan)
+    string(REPLACE ":" ";" skeleton_san ${skeleton_san})
+    list(GET skeleton_san 0 skeleton_san_name)
+    list(GET skeleton_san 1 skeleton_san_lib)
+    if(",${SKELETON_SANITIZERS}," MATCHES ",${skeleton_san_name},")
+      execute_process(COMMAND ${CMAKE_CXX_COMPILER} -print-file-name=lib${skeleton_san_lib}.so
+        OUTPUT_VARIABLE skeleton_san_path OUTPUT_STRIP_TRAILING_WHITESPACE)
+      list(APPEND SKELETON_SANITIZER_PRELOAD ${skeleton_san_path})
+    endif()
+  endforeach()
+  string(REPLACE ";" " " SKELETON_SANITIZER_PRELOAD "${SKELETON_SANITIZER_PRELOAD}")
+endif()
+# The test environments (as common.am): the C++ tests check for leaks, the
+# python test doesn't (python doesn't free everything at exit).
+set(SKELETON_SANITIZER_ENV "")
+set(SKELETON_SANITIZER_CXX_ENV "")
+set(SKELETON_SANITIZER_PYTHON_ENV "")
+if(SKELETON_SANITIZERS)
+  set(SKELETON_SANITIZER_ENV
+    "UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1:suppressions=${CMAKE_CURRENT_SOURCE_DIR}/script/ubsan.supp"
+    "LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/script/lsan.supp")
+  set(SKELETON_SANITIZER_CXX_ENV ${SKELETON_SANITIZER_ENV} ASAN_OPTIONS=fast_unwind_on_malloc=0)
+  set(SKELETON_SANITIZER_PYTHON_ENV ${SKELETON_SANITIZER_ENV} ASAN_OPTIONS=detect_leaks=0
+    "LD_PRELOAD=${SKELETON_SANITIZER_PRELOAD}")
+endif()
+
+# A debug build in a conda environment: CMake starts CMAKE_CXX_FLAGS from
+# conda's CXXFLAGS, which have -O2, and adds only -g for Debug. Use -Og
+# then, as configure's --enable-debug does with conda's DEBUG_CXXFLAGS.
+if(CMAKE_CXX_FLAGS MATCHES "(^| )-O[1-3s]( |$)")
+  add_compile_options($<$<CONFIG:Debug>:-Og>)
+endif()
+
+# Test coverage: -DSKELETON_COVERAGE=ON builds everything with -O0 -g
+# --coverage, and the target "coverage" runs the C++ and python tests and
+# writes a report to coverage/ (index.html for the C++, python/index.html
+# for the python), as "make coverage" does. Needs gcovr and pytest-cov.
+option(SKELETON_COVERAGE "Build for test coverage (-O0 --coverage)" OFF)
+if(SKELETON_COVERAGE)
+  add_compile_options(-O0 -g --coverage)
+  add_link_options(--coverage)
+endif()
+
+# Blitz's bounds checks (-DBZ_DEBUG) in a debug build, as configure's
+# --enable-debug, but not with the undefined sanitizer: gcc takes over half
+# an hour on blitz_array_serialize_support.cc with both (see
+# config/m4_local/skeleton_common.m4).
+set(SKELETON_BZ_DEBUG ON)
+if(",${SKELETON_SANITIZERS}," MATCHES ",(undefined|vptr),")
+  set(SKELETON_BZ_DEBUG OFF)
+  message(STATUS "No Blitz bounds checks (-DBZ_DEBUG) with the undefined sanitizer: gcc is too slow with both")
+endif()
+
 # The C++ library: lib/*.cc and cxx_python_rules/lib/*.cc, without the tests,
 # the bindings and the golden archive generator.
 file(GLOB LIB_SRC CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lib/*.cc ${CMAKE_CURRENT_SOURCE_DIR}/cxx_python_rules/lib/*.cc)
@@ -102,12 +195,21 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   list(APPEND SKELETON_WARNINGS -Wduplicated-cond -Wduplicated-branches
     -Wlogical-op)
 endif()
+# -DSKELETON_WERROR=ON makes them errors, as configure's --enable-werror.
+option(SKELETON_WERROR "Treat the project's warnings as errors" OFF)
+if(SKELETON_WERROR)
+  list(APPEND SKELETON_WARNINGS -Werror)
+endif()
 target_compile_options(skeleton PRIVATE ${SKELETON_WARNINGS})
 target_compile_features(skeleton PUBLIC cxx_std_23)
-# As configure does: libstdc++'s assertions in a debug build, Boost's
-# asserts off otherwise (defined empty, as skeleton_build_config.h does).
+# As configure does: libstdc++'s assertions and Blitz's bounds checks in a
+# debug build, Boost's asserts off otherwise (defined empty, as
+# skeleton_build_config.h does).
 set(SKELETON_BUILD_DEFINITIONS $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>
   $<$<NOT:$<CONFIG:Debug>>:BOOST_DISABLE_ASSERTS=>)
+if(SKELETON_BZ_DEBUG)
+  list(APPEND SKELETON_BUILD_DEFINITIONS $<$<CONFIG:Debug>:BZ_DEBUG>)
+endif()
 target_compile_definitions(skeleton PRIVATE ${SKELETON_BUILD_DEFINITIONS})
 # The installed headers: lib/ and cxx_python_rules/lib/ without the ones
 # only the tests and bindings use, and the configuration header.
@@ -205,14 +307,47 @@ if(SKELETON_HAVE_WC2Y)
   target_compile_options(skeleton_test_all PRIVATE -Wno-c2y-extensions)
 endif()
 add_test(NAME cpp COMMAND skeleton_test_all)
-set_tests_properties(cpp PROPERTIES ENVIRONMENT "abs_top_srcdir=${CMAKE_CURRENT_SOURCE_DIR}")
+set_tests_properties(cpp PROPERTIES ENVIRONMENT
+  "abs_top_srcdir=${CMAKE_CURRENT_SOURCE_DIR};${SKELETON_SANITIZER_CXX_ENV}")
 # pytest's temporary directory in the build directory (pytest.ini's
 # ./pytest_tmp would be in the source tree, shared with other builds).
 add_test(NAME python COMMAND ${Python_EXECUTABLE} -m pytest -q -p no:cacheprovider
   --basetemp=${CMAKE_CURRENT_BINARY_DIR}/pytest_tmp tests
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/python)
+set(SKELETON_PYTHONPATH ${CMAKE_CURRENT_BINARY_DIR}/python:${CMAKE_CURRENT_SOURCE_DIR}/python)
 set_tests_properties(python PROPERTIES ENVIRONMENT
-  "PYTHONPATH=${CMAKE_CURRENT_BINARY_DIR}/python:${CMAKE_CURRENT_SOURCE_DIR}/python")
+  "PYTHONPATH=${SKELETON_PYTHONPATH};${SKELETON_SANITIZER_PYTHON_ENV}")
+
+if(SKELETON_COVERAGE)
+  find_program(GCOVR gcovr REQUIRED)
+  # gcov from the same compiler (conda names it after the target).
+  string(REGEX REPLACE "(g\\+\\+|c\\+\\+)$" "gcov" SKELETON_GCOV ${CMAKE_CXX_COMPILER})
+  if(NOT EXISTS ${SKELETON_GCOV})
+    set(SKELETON_GCOV gcov)
+  endif()
+  # As skeleton.am's "coverage": --merge-lines counts a line in a template
+  # as covered if any instance runs it. gcov records the physical source
+  # path, so the filter uses it too.
+  file(REAL_PATH ${CMAKE_CURRENT_SOURCE_DIR} SKELETON_REAL_SOURCE_DIR)
+  add_custom_target(coverage
+    COMMAND ${CMAKE_COMMAND} -E rm -rf coverage
+    COMMAND find . -name "*.gcda" -delete
+    COMMAND ${CMAKE_COMMAND} -E make_directory coverage/python
+    COMMAND ${CMAKE_COMMAND} -E env ${SKELETON_SANITIZER_CXX_ENV} abs_top_srcdir=${CMAKE_CURRENT_SOURCE_DIR}
+      $<TARGET_FILE:skeleton_test_all>
+    COMMAND ${CMAKE_COMMAND} -E chdir ${CMAKE_CURRENT_SOURCE_DIR}/python
+      ${CMAKE_COMMAND} -E env PYTHONPATH=${SKELETON_PYTHONPATH} ${SKELETON_SANITIZER_PYTHON_ENV}
+      COVERAGE_FILE=${CMAKE_CURRENT_BINARY_DIR}/coverage/.coverage
+      ${Python_EXECUTABLE} -m pytest -q -p no:cacheprovider --basetemp=${CMAKE_CURRENT_BINARY_DIR}/pytest_tmp
+      --cov=skeleton --cov-report=term --cov-report=html:${CMAKE_CURRENT_BINARY_DIR}/coverage/python tests
+    COMMAND ${GCOVR} --gcov-executable ${SKELETON_GCOV} -r ${SKELETON_REAL_SOURCE_DIR} .
+      --filter "${SKELETON_REAL_SOURCE_DIR}/(lib|cxx_python_rules/lib)/"
+      --exclude ".*_test\\.cc" --exclude ".*golden_archive_generator.*"
+      --exclude ".*(global_fixture|test_all).*"
+      --merge-lines --print-summary --html-details coverage/index.html
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+    DEPENDS skeleton_test_all _bindings _skeleton_downstream VERBATIM)
+endif()
 
 # Install: the library, its headers and the CMake package.
 install(TARGETS skeleton EXPORT skeletonTargets
@@ -236,4 +371,8 @@ add_test(NAME consumer COMMAND ${CMAKE_COMMAND}
   -DSKELETON_BUILD=${CMAKE_CURRENT_BINARY_DIR}
   -DSKELETON_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/cmake/consumer_test
   -DPREFIX_PATH=${CMAKE_PREFIX_PATH}
+  "-DSANITIZER_FLAGS=${SKELETON_SANITIZER_FLAGS}"
   -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/consumer_test/run.cmake)
+if(SKELETON_SANITIZERS)
+  set_tests_properties(consumer PROPERTIES ENVIRONMENT "${SKELETON_SANITIZER_CXX_ENV}")
+endif()

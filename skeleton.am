@@ -40,7 +40,7 @@ EXTRA_DIST+= config/m4
 
 #=================================================================
 # Test coverage report. This needs a build configured with
-#   CXXFLAGS="-O0 -g --coverage" LDFLAGS="--coverage"
+# --enable-coverage (or CXXFLAGS="-O0 -g --coverage" LDFLAGS="--coverage"),
 # followed by "make install". The python tests are run against the
 # python source tree (put first on PYTHONPATH, so another installed copy
 # can't shadow it). This then runs the C++ and python

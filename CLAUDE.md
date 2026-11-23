@@ -56,7 +56,10 @@ pattern in use, and is expected to be deleted/replaced when this skeleton is use
 ## Build system
 
 Autotools (autoconf/automake) is the primary build. A small CMake reference build (`CMakeLists.txt`: library,
-python module, tests) exists as an example for CMake projects such as framework.
+python module, tests) exists as an example for CMake projects such as framework. Its options match configure's:
+`-DSKELETON_SANITIZERS=ON` (or a list; configure it in `env/asan`), `-DSKELETON_COVERAGE=ON` with the target
+`coverage`, `-DSKELETON_WERROR=ON`, `-DSKELETON_STD_STACKTRACE=OFF`; `-DCMAKE_BUILD_TYPE=Debug` gives
+`_GLIBCXX_ASSERTIONS`, `-DBZ_DEBUG` and `-Og`.
 
 ```sh
 ./bootstrap                 # regenerate configure/Makefile.in from .am/.ac files (autoreconf)
@@ -85,6 +88,8 @@ Useful `configure` options:
 - `--without-std-stacktrace` — `Exception::stacktrace()` uses Boost.Stacktrace (addresses and exported names, no file
   and line) instead of `std::stacktrace`. The fallback for platforms without `<stacktrace>` (macOS); configure picks it
   by itself there. The scratch build for it is `build-nostdtrace`.
+- `--enable-coverage` — `-O0 -g --coverage`, for `make coverage` (then `make install`, `make coverage`; report
+  in `coverage/`).
 - `--enable-debug` — debug flags (conda's `DEBUG_*FLAGS` in an env with its compiler activation, without
   `-DNDEBUG`), `-DBZ_DEBUG` (Blitz bounds checks) and `-D_GLIBCXX_ASSERTIONS` (libstdc++ bounds and precondition
   checks).
@@ -171,7 +176,7 @@ lines only a sample has go between `// sample only:` and `// end sample only`). 
 
 ## Tests
 
-`script/ci_local.sh` tests a commit (or `--staged`) from a clean copy in 12 configurations (one runs every test in a decimal comma locale), with the pixi environments
+`script/ci_local.sh` tests a commit (or `--staged`) from a clean copy in 13 configurations (one runs every test in a decimal comma locale), with the pixi environments
 under `env/` (`env/README.md`); see `claude_notes/local_ci.md`. `script/ci_local.sh --list` shows them.
 
 **C++ tests** (Boost.Test, binary `skeleton_test_all`, built from `lib/test_all.cc` + `*_test.cc` files):
