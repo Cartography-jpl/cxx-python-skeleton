@@ -48,6 +48,13 @@ def test_auto_derivative_arithmetic():
     assert w.value == 1.0
     np.testing.assert_array_equal(w.gradient, [2.0, -1.0])
     assert (1.0 + x).value == 3.0
+    # A float on either side of a subtraction.
+    a = x - 0.5
+    assert a.value == 1.5
+    np.testing.assert_array_equal(a.gradient, [1.0, 0.0])
+    b = 5.0 - y
+    assert b.value == 2.0
+    np.testing.assert_array_equal(b.gradient, [0.0, -1.0])
     assert x == AutoDerivativeLike(2.0, np.array([1.0, 0.0]))
     with pytest.raises(TypeError):
         hash(x)

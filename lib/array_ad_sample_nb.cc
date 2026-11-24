@@ -99,6 +99,16 @@ void init_array_ad_sample(nb::module_& m)
         },
         nb::is_operator());
     c.def(
+        "__sub__",
+        [=](const AD& X, double Y) { return AD(X.value() - Y, grad(X)); },
+        nb::is_operator());
+    c.def(
+        "__rsub__",
+        [=](const AD& X, double Y) {
+          return AD(Y - X.value(), combine(X, AD(), -1, 0));
+        },
+        nb::is_operator());
+    c.def(
         "__mul__",
         [=](const AD& X, const AD& Y) {
           return AD(X.value() * Y.value(), combine(X, Y, Y.value(), X.value()));

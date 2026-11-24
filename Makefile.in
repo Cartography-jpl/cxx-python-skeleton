@@ -394,6 +394,9 @@ am_skeleton_test_all_OBJECTS =  \
 	@srclib@/skeleton_test_all-sub_state_sample_test.$(OBJEXT) \
 	@srclib@/skeleton_test_all-spectrum_observer_sample_test.$(OBJEXT) \
 	@srclib@/skeleton_test_all-virtual_property_sample_test.$(OBJEXT) \
+	@srclib@/skeleton_test_all-in_place_sample_test.$(OBJEXT) \
+	@srclib@/skeleton_test_all-array_ad_sample_test.$(OBJEXT) \
+	@srclib@/skeleton_test_all-virtual_diamond_example_test.$(OBJEXT) \
 	@srclib@/skeleton_test_all-thread_example_test.$(OBJEXT) \
 	@srclib@/skeleton_test_all-blitz_mdspan_test.$(OBJEXT) \
 	@srclib@/skeleton_test_all-raster_sample_test.$(OBJEXT)
@@ -478,6 +481,7 @@ am__depfiles_remade = ./$(DEPDIR)/_bindings_la-nb_docstrings.Plo \
 	@srclib@/$(DEPDIR)/libskeleton_la-virtual_diamond_example.Plo \
 	@srclib@/$(DEPDIR)/libskeleton_la-virtual_property_sample.Plo \
 	@srclib@/$(DEPDIR)/libskeleton_la-with_parameter_like.Plo \
+	@srclib@/$(DEPDIR)/skeleton_test_all-array_ad_sample_test.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-array_sample_test.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-blitz_array_serialize_support_test.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-blitz_copy_rule_test.Po \
@@ -486,6 +490,7 @@ am__depfiles_remade = ./$(DEPDIR)/_bindings_la-nb_docstrings.Plo \
 	@srclib@/$(DEPDIR)/skeleton_test_all-global_fixture.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-global_fixture_default.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-golden_archive_test.Po \
+	@srclib@/$(DEPDIR)/skeleton_test_all-in_place_sample_test.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-multi_base_example_test.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-observer_test.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-printable_test.Po \
@@ -496,6 +501,7 @@ am__depfiles_remade = ./$(DEPDIR)/_bindings_la-nb_docstrings.Plo \
 	@srclib@/$(DEPDIR)/skeleton_test_all-sub_state_sample_test.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-test_all.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-thread_example_test.Po \
+	@srclib@/$(DEPDIR)/skeleton_test_all-virtual_diamond_example_test.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-virtual_property_sample_test.Po
 am__mv = mv -f
 CXXCOMPILE = $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) \
@@ -995,11 +1001,19 @@ dist_bin_SCRIPTS =
 AM_LDFLAGS = 
 BUILT_SOURCES = complain_if_afids
 include_HEADERS = 
+# The CMake reference build's files (CMakeLists.txt itself is listed in
+# cxx_python_rules.am) and its pip build.
 # Automake doesn't seem to include two directories of m4 macros, so explicitly
 # add
 
 # Test files
-EXTRA_DIST = README.md bootstrap config/m4_local/README \
+EXTRA_DIST = README.md bootstrap pyproject.toml \
+	cmake/skeletonConfig.cmake.in cmake/write_dist_info.cmake.in \
+	cmake/consumer_test/CMakeLists.txt cmake/consumer_test/main.cc \
+	cmake/consumer_test/run.cmake \
+	cmake/consumer_skbuild/CMakeLists.txt \
+	cmake/consumer_skbuild/consumer_ext.cc \
+	cmake/consumer_skbuild/pyproject.toml config/m4_local/README \
 	config/valgrind.suppressions config/m4 \
 	@srcscript@/make_compile_commands.py \
 	@srcscript@/run_clang_tidy.sh @srcscript@/api_snapshot.py \
@@ -1184,6 +1198,9 @@ skeleton_test_all_SOURCES = @srclib@/test_all.cc \
 	@srclib@/sub_state_sample_test.cc \
 	@srclib@/spectrum_observer_sample_test.cc \
 	@srclib@/virtual_property_sample_test.cc \
+	@srclib@/in_place_sample_test.cc \
+	@srclib@/array_ad_sample_test.cc \
+	@srclib@/virtual_diamond_example_test.cc \
 	@srclib@/thread_example_test.cc @srclib@/blitz_mdspan_test.cc \
 	@srclib@/raster_sample_test.cc
 dist_installskeleton_SCRIPTS = 
@@ -1693,6 +1710,12 @@ golden_archive_generator$(EXEEXT): $(golden_archive_generator_OBJECTS) $(golden_
 	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/skeleton_test_all-virtual_property_sample_test.$(OBJEXT):  \
 	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
+@srclib@/skeleton_test_all-in_place_sample_test.$(OBJEXT):  \
+	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
+@srclib@/skeleton_test_all-array_ad_sample_test.$(OBJEXT):  \
+	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
+@srclib@/skeleton_test_all-virtual_diamond_example_test.$(OBJEXT):  \
+	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/skeleton_test_all-thread_example_test.$(OBJEXT):  \
 	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/skeleton_test_all-blitz_mdspan_test.$(OBJEXT):  \
@@ -1845,6 +1868,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-virtual_diamond_example.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-virtual_property_sample.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-with_parameter_like.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-array_ad_sample_test.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-array_sample_test.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-blitz_array_serialize_support_test.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-blitz_copy_rule_test.Po@am__quote@ # am--include-marker
@@ -1853,6 +1877,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-global_fixture.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-global_fixture_default.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-golden_archive_test.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-in_place_sample_test.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-multi_base_example_test.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-observer_test.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-printable_test.Po@am__quote@ # am--include-marker
@@ -1863,6 +1888,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-sub_state_sample_test.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-test_all.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-thread_example_test.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-virtual_diamond_example_test.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-virtual_property_sample_test.Po@am__quote@ # am--include-marker
 
 $(am__depfiles_remade):
@@ -2538,6 +2564,48 @@ _bindings_la-nb_docstrings.lo: nb_docstrings.cc
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/virtual_property_sample_test.cc' object='@srclib@/skeleton_test_all-virtual_property_sample_test.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/skeleton_test_all-virtual_property_sample_test.obj `if test -f '@srclib@/virtual_property_sample_test.cc'; then $(CYGPATH_W) '@srclib@/virtual_property_sample_test.cc'; else $(CYGPATH_W) '$(srcdir)/@srclib@/virtual_property_sample_test.cc'; fi`
+
+@srclib@/skeleton_test_all-in_place_sample_test.o: @srclib@/in_place_sample_test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/skeleton_test_all-in_place_sample_test.o -MD -MP -MF @srclib@/$(DEPDIR)/skeleton_test_all-in_place_sample_test.Tpo -c -o @srclib@/skeleton_test_all-in_place_sample_test.o `test -f '@srclib@/in_place_sample_test.cc' || echo '$(srcdir)/'`@srclib@/in_place_sample_test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/skeleton_test_all-in_place_sample_test.Tpo @srclib@/$(DEPDIR)/skeleton_test_all-in_place_sample_test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/in_place_sample_test.cc' object='@srclib@/skeleton_test_all-in_place_sample_test.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/skeleton_test_all-in_place_sample_test.o `test -f '@srclib@/in_place_sample_test.cc' || echo '$(srcdir)/'`@srclib@/in_place_sample_test.cc
+
+@srclib@/skeleton_test_all-in_place_sample_test.obj: @srclib@/in_place_sample_test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/skeleton_test_all-in_place_sample_test.obj -MD -MP -MF @srclib@/$(DEPDIR)/skeleton_test_all-in_place_sample_test.Tpo -c -o @srclib@/skeleton_test_all-in_place_sample_test.obj `if test -f '@srclib@/in_place_sample_test.cc'; then $(CYGPATH_W) '@srclib@/in_place_sample_test.cc'; else $(CYGPATH_W) '$(srcdir)/@srclib@/in_place_sample_test.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/skeleton_test_all-in_place_sample_test.Tpo @srclib@/$(DEPDIR)/skeleton_test_all-in_place_sample_test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/in_place_sample_test.cc' object='@srclib@/skeleton_test_all-in_place_sample_test.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/skeleton_test_all-in_place_sample_test.obj `if test -f '@srclib@/in_place_sample_test.cc'; then $(CYGPATH_W) '@srclib@/in_place_sample_test.cc'; else $(CYGPATH_W) '$(srcdir)/@srclib@/in_place_sample_test.cc'; fi`
+
+@srclib@/skeleton_test_all-array_ad_sample_test.o: @srclib@/array_ad_sample_test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/skeleton_test_all-array_ad_sample_test.o -MD -MP -MF @srclib@/$(DEPDIR)/skeleton_test_all-array_ad_sample_test.Tpo -c -o @srclib@/skeleton_test_all-array_ad_sample_test.o `test -f '@srclib@/array_ad_sample_test.cc' || echo '$(srcdir)/'`@srclib@/array_ad_sample_test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/skeleton_test_all-array_ad_sample_test.Tpo @srclib@/$(DEPDIR)/skeleton_test_all-array_ad_sample_test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/array_ad_sample_test.cc' object='@srclib@/skeleton_test_all-array_ad_sample_test.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/skeleton_test_all-array_ad_sample_test.o `test -f '@srclib@/array_ad_sample_test.cc' || echo '$(srcdir)/'`@srclib@/array_ad_sample_test.cc
+
+@srclib@/skeleton_test_all-array_ad_sample_test.obj: @srclib@/array_ad_sample_test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/skeleton_test_all-array_ad_sample_test.obj -MD -MP -MF @srclib@/$(DEPDIR)/skeleton_test_all-array_ad_sample_test.Tpo -c -o @srclib@/skeleton_test_all-array_ad_sample_test.obj `if test -f '@srclib@/array_ad_sample_test.cc'; then $(CYGPATH_W) '@srclib@/array_ad_sample_test.cc'; else $(CYGPATH_W) '$(srcdir)/@srclib@/array_ad_sample_test.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/skeleton_test_all-array_ad_sample_test.Tpo @srclib@/$(DEPDIR)/skeleton_test_all-array_ad_sample_test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/array_ad_sample_test.cc' object='@srclib@/skeleton_test_all-array_ad_sample_test.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/skeleton_test_all-array_ad_sample_test.obj `if test -f '@srclib@/array_ad_sample_test.cc'; then $(CYGPATH_W) '@srclib@/array_ad_sample_test.cc'; else $(CYGPATH_W) '$(srcdir)/@srclib@/array_ad_sample_test.cc'; fi`
+
+@srclib@/skeleton_test_all-virtual_diamond_example_test.o: @srclib@/virtual_diamond_example_test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/skeleton_test_all-virtual_diamond_example_test.o -MD -MP -MF @srclib@/$(DEPDIR)/skeleton_test_all-virtual_diamond_example_test.Tpo -c -o @srclib@/skeleton_test_all-virtual_diamond_example_test.o `test -f '@srclib@/virtual_diamond_example_test.cc' || echo '$(srcdir)/'`@srclib@/virtual_diamond_example_test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/skeleton_test_all-virtual_diamond_example_test.Tpo @srclib@/$(DEPDIR)/skeleton_test_all-virtual_diamond_example_test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/virtual_diamond_example_test.cc' object='@srclib@/skeleton_test_all-virtual_diamond_example_test.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/skeleton_test_all-virtual_diamond_example_test.o `test -f '@srclib@/virtual_diamond_example_test.cc' || echo '$(srcdir)/'`@srclib@/virtual_diamond_example_test.cc
+
+@srclib@/skeleton_test_all-virtual_diamond_example_test.obj: @srclib@/virtual_diamond_example_test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/skeleton_test_all-virtual_diamond_example_test.obj -MD -MP -MF @srclib@/$(DEPDIR)/skeleton_test_all-virtual_diamond_example_test.Tpo -c -o @srclib@/skeleton_test_all-virtual_diamond_example_test.obj `if test -f '@srclib@/virtual_diamond_example_test.cc'; then $(CYGPATH_W) '@srclib@/virtual_diamond_example_test.cc'; else $(CYGPATH_W) '$(srcdir)/@srclib@/virtual_diamond_example_test.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/skeleton_test_all-virtual_diamond_example_test.Tpo @srclib@/$(DEPDIR)/skeleton_test_all-virtual_diamond_example_test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/virtual_diamond_example_test.cc' object='@srclib@/skeleton_test_all-virtual_diamond_example_test.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/skeleton_test_all-virtual_diamond_example_test.obj `if test -f '@srclib@/virtual_diamond_example_test.cc'; then $(CYGPATH_W) '@srclib@/virtual_diamond_example_test.cc'; else $(CYGPATH_W) '$(srcdir)/@srclib@/virtual_diamond_example_test.cc'; fi`
 
 @srclib@/skeleton_test_all-thread_example_test.o: @srclib@/thread_example_test.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/skeleton_test_all-thread_example_test.o -MD -MP -MF @srclib@/$(DEPDIR)/skeleton_test_all-thread_example_test.Tpo -c -o @srclib@/skeleton_test_all-thread_example_test.o `test -f '@srclib@/thread_example_test.cc' || echo '$(srcdir)/'`@srclib@/thread_example_test.cc
@@ -3327,6 +3395,7 @@ distclean: distclean-am
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-virtual_diamond_example.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-virtual_property_sample.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-with_parameter_like.Plo
+	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-array_ad_sample_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-array_sample_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-blitz_array_serialize_support_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-blitz_copy_rule_test.Po
@@ -3335,6 +3404,7 @@ distclean: distclean-am
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-global_fixture.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-global_fixture_default.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-golden_archive_test.Po
+	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-in_place_sample_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-multi_base_example_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-observer_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-printable_test.Po
@@ -3345,6 +3415,7 @@ distclean: distclean-am
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-sub_state_sample_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-test_all.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-thread_example_test.Po
+	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-virtual_diamond_example_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-virtual_property_sample_test.Po
 	-rm -f Makefile
 distclean-am: clean-am distclean-compile distclean-generic \
@@ -3460,6 +3531,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-virtual_diamond_example.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-virtual_property_sample.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-with_parameter_like.Plo
+	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-array_ad_sample_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-array_sample_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-blitz_array_serialize_support_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-blitz_copy_rule_test.Po
@@ -3468,6 +3540,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-global_fixture.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-global_fixture_default.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-golden_archive_test.Po
+	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-in_place_sample_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-multi_base_example_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-observer_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-printable_test.Po
@@ -3478,6 +3551,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-sub_state_sample_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-test_all.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-thread_example_test.Po
+	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-virtual_diamond_example_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-virtual_property_sample_test.Po
 	-rm -f Makefile
 maintainer-clean-am: distclean-am maintainer-clean-generic

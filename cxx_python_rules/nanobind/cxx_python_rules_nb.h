@@ -540,10 +540,12 @@ nanobind::object call_override(nanobind::handle F, const A&... Args)
 //-----------------------------------------------------------------------
 /// An in/out argument of a python override (CXX_PYTHON_RULES_NB_OVERRIDE_INOUT):
 /// an object of a bound class goes by reference, as in override_arg; a
-/// non-const reference to anything else (a std::vector, a blitz::Array,
-/// a std::string) is converted, and after the override has run the python
-/// object, which it may have changed in place, is converted back into the
-/// C++ argument. A blitz::Array of another shape is resized.
+/// non-const reference to anything else (a std::vector, a blitz::Array)
+/// is converted, and after the override has run the python object, which
+/// it may have changed in place, is converted back into the C++ argument.
+/// A blitz::Array of another shape is resized. Only a python object that
+/// can change in place carries a change back: a std::string& becomes a
+/// str, which can't, so the C++ argument keeps its value.
 //-----------------------------------------------------------------------
 
 template<class T> void assign_back(T& Ref, std::type_identity_t<T>&& V)

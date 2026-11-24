@@ -32,6 +32,15 @@ libskeleton_la_LDFLAGS+= $(STACKTRACE_LIBS)
 libskeleton_la_LDFLAGS+= -ldl
 
 EXTRA_DIST+= README.md bootstrap
+# The CMake reference build's files (CMakeLists.txt itself is listed in
+# cxx_python_rules.am) and its pip build.
+EXTRA_DIST+= pyproject.toml
+EXTRA_DIST+= cmake/skeletonConfig.cmake.in cmake/write_dist_info.cmake.in
+EXTRA_DIST+= cmake/consumer_test/CMakeLists.txt cmake/consumer_test/main.cc
+EXTRA_DIST+= cmake/consumer_test/run.cmake
+EXTRA_DIST+= cmake/consumer_skbuild/CMakeLists.txt
+EXTRA_DIST+= cmake/consumer_skbuild/consumer_ext.cc
+EXTRA_DIST+= cmake/consumer_skbuild/pyproject.toml
 EXTRA_DIST+= config/m4_local/README
 EXTRA_DIST+= config/valgrind.suppressions
 # Automake doesn't seem to include two directories of m4 macros, so explicitly

@@ -57,11 +57,12 @@ public:
   }
 };
 
-// The other instance; python could subclass it too.
+// The other instance, which python subclasses directly too.
 class PySubStateLikePressure
   : public PySubStateLikeOverrides<SubStateLike<PressureLike>> {
 public:
   using PySubStateLikeOverrides::PySubStateLikeOverrides;
+  PySubStateLikePressure() = default;
   double surface_pressure() const override
   {
     NB_OVERRIDE_PURE_NAME("surface_pressure", surface_pressure);
@@ -135,6 +136,9 @@ void bind_sub_state_like(nb::module_& m, const char* Name, const char* Doc_name)
 CXX_PYTHON_RULES_NB_DIRECTOR_SERIALIZATION(PySubStateLikeCorrection,
                                            SubStateLike<CorrectionLike>,
                                            SubStateLike_CorrectionLike)
+CXX_PYTHON_RULES_NB_DIRECTOR_SERIALIZATION(PySubStateLikePressure,
+                                           SubStateLike<PressureLike>,
+                                           SubStateLike_PressureLike)
 CXX_PYTHON_RULES_NB_DIRECTOR_SERIALIZATION(PyPressureImpBaseLike,
                                            PressureImpBaseLike,
                                            PressureImpBaseLike)

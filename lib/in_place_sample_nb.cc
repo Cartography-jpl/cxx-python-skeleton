@@ -97,9 +97,11 @@ void init_in_place_sample(nb::module_& m)
           return self.extend(N, Spec);
         },
         "N"_a, "Spec"_a, doc("extend"));
-    // fill and add_names change their argument, which python can't see
-    // for these types (a converted copy): bound for a subclass's super()
-    // only, returning the changed value.
+    // fill, add_names and state_vector_name change their argument. Python
+    // can't rely on seeing that: a list is a converted copy (a float64
+    // numpy array given to fill is the exception, it is passed without a
+    // copy and is changed). So they return the changed value; they are
+    // bound for a subclass's super().
     c.def(
         "fill",
         [](const EffectLike& self, blitz::Array<double, 1> A) {
