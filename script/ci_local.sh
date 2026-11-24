@@ -251,14 +251,22 @@ EOF
       # using the library might set it: the C++ tests set it from
       # SKELETON_TEST_LOCALE (lib/test_all.cc: setlocale and the C++
       # global locale), each python process from a sitecustomize
-      # (setlocale; python leaves the C++ global locale alone). The locale
-      # is built here, since machines often don't have it.
+      # (setlocale; python leaves the C++ global locale alone). The system's
+      # locale if it has one, else one built here with localedef (which
+      # needs the system's charmap sources: rifle's RHEL 8 has the locale
+      # but not the sources). Checked before the tests run: localedef can
+      # fail after making an empty directory.
       cat <<'EOF'
 $SRC/configure --prefix=$PWD/inst --enable-debug --enable-werror
 mkdir -p locale/site
-localedef -i de_DE -f UTF-8 locale/de_DE.UTF-8 || test -d locale/de_DE.UTF-8
+check_locale='import locale; locale.setlocale(locale.LC_ALL, "de_DE.UTF-8")'
+if ! python -c "$check_locale" 2> /dev/null; then
+  localedef -i de_DE -f UTF-8 locale/de_DE.UTF-8 || true
+  export LOCPATH=$PWD/locale
+fi
+python -c "$check_locale"
 printf 'import locale\nlocale.setlocale(locale.LC_ALL, "de_DE.UTF-8")\n' > locale/site/sitecustomize.py
-export LOCPATH=$PWD/locale SKELETON_TEST_LOCALE=de_DE.UTF-8
+export SKELETON_TEST_LOCALE=de_DE.UTF-8
 export PYTHONPATH=$PWD/locale/site${PYTHONPATH:+:$PYTHONPATH}
 make -j$JOBS
 make -j$JOBS check

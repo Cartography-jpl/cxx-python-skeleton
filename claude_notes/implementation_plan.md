@@ -18,6 +18,22 @@ Related documents:
 
 ## 0. Handoff: where to pick up (read this first)
 
+**Progress (2026-11-23, rifle; maintainer: the "geocal first" hold was only about frenchpeas's load, do
+`framework_prototype_plan.md` in its order, committing as it goes):** that plan is done except P9 (waits for
+framework's F6): P4, P5, P2, P0, P1, P3, P6, P7, the 300-file measurement, P8 and P10, in `88e8789` to
+`81a0fd0`. What geocal and framework take from each step is a row in "Notes for geocal (and framework)" below
+(dated 2026-11-23); decisions 24 to 26 in §13. The findings of most use elsewhere: conda-forge's `blitz.pc` puts
+`-DNDEBUG -O2` on every CMake compile line (Debug had `assert()` off; P4); a python subclass's own
+`__getstate__`/`__setstate__` were ignored by director serialization (P8); `file(COPY)` of python files left
+a stale copy in CMake builds, which made a fork-pool test hang (P8); `pip install --prefix` without
+`--ignore-installed` uninstalls the environment's copy (P10). New environments `env/gcc16` and
+`env/clang16`; `env/linux` has `scikit-build-core`; `ci_local.sh` has the `gcc16`, `clang16`, `cmake-asan`
+and `pip` configurations. The first full `ci_local.sh` run on rifle (all 16 configurations, at `81a0fd0`)
+passed except `locale`: rifle's RHEL 8 has `de_DE.utf8` installed but not the charmap sources `localedef`
+needs, and `|| test -d` hid the failure (localedef had made an empty directory). The configuration now uses
+the system's locale when it has one and checks the locale works before the tests. Next: framework's own work (its F steps take these results); here, P9 when
+framework gets to F6.
+
 **Progress (2026-11-21, maintainer: "do the geocal work first", committing as it goes for the maintainer to
 review as a block):** item 1 done (the sync both ways and `director_load`, with its second half, the
 unclaimed entries); item 4's second check done as far as it can be (the leak is Boost's, test

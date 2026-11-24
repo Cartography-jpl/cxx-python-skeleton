@@ -1,8 +1,9 @@
 # Prototypes for framework (plan)
 
-**Date:** 2026-11-12, revised twice the same day after two independent reviews (§6); P10 added 2026-11-16 and revised 2026-11-17; P11 added 2026-11-20. **Status:** plan only. Nothing
-has been built; two of the planned dry runs were tried by the reviewers and their results are recorded below
-(P3, P5). Code work starts when the maintainer says so (`CLAUDE.md`).
+**Date:** 2026-11-12, revised twice the same day after two independent reviews (§6); P10 added 2026-11-16 and revised 2026-11-17; P11 added 2026-11-20. **Status (2026-11-23, rifle):** done
+except P9, which waits for framework's F6. P0 to P8, P10, P11 and the 300-file measurement are done and
+committed on `modernize` (`88e8789` to `81a0fd0`; commits allowed for this plan by the maintainer); each step's
+"Done" paragraph has its results, §6 the log, `implementation_plan.md` §0 the rows for geocal and framework.
 **Written from:** a review of framework's plan (`../refractor-framework/claude_notes/modernization_plan.md`, its
 §11 "What is worth prototyping in the skeleton") against what geocal found in its Phase 0 and Phase 1
 (`../geocal-repo/claude_notes/modernization_progress_log.md` and the "Current state and open items" block of
