@@ -129,4 +129,7 @@ fail and the script exit 1. Found and fixed while trying it:
 - the configurations shared one source tree, and an automake rebuild rule in one of them rewrote `configure` and
   `Makefile.in` under another (a failed link). Each configuration now has its own copy of the source, and the
   generated files get newer timestamps than their inputs after `git archive` (which gives every file the commit time).
-Not tried: `--status` (needs a pushed commit), `--fresh-env`, `distcheck`, and anything on rifle.
+Not tried: `--status` (needs a pushed commit), `--fresh-env`. `distcheck` passes since 2026-11-23: the
+tarball had lacked the python package, its tests, the golden archives, the binding headers and `py.typed`;
+`make install` now installs the python package from a copy in the build directory (the source tree is read
+only in `distcheck`) and under `DESTDIR` when it is set, and `make uninstall` removes it.

@@ -1006,8 +1006,16 @@ include_HEADERS =
 # Automake doesn't seem to include two directories of m4 macros, so explicitly
 # add
 
+# The python package, its tests and their data in the distribution (the
+# package is installed by pip, so automake doesn't know its files).
+
 # Test files
-EXTRA_DIST = README.md bootstrap pyproject.toml \
+
+# A _DATA file isn't distributed by itself.
+# The headers of the binding code.
+
+# The golden archives the tests read (and "make golden-check" compares).
+EXTRA_DIST = README.md bootstrap LICENSE pyproject.toml \
 	cmake/skeletonConfig.cmake.in cmake/write_dist_info.cmake.in \
 	cmake/consumer_test/CMakeLists.txt cmake/consumer_test/main.cc \
 	cmake/consumer_test/run.cmake \
@@ -1020,8 +1028,18 @@ EXTRA_DIST = README.md bootstrap pyproject.toml \
 	@srcscript@/lsan.supp @srcscript@/ubsan.supp \
 	@srcscript@/check_all.sh @srcscript@/samples.py \
 	@srcscript@/check_engine_names.py \
-	@srcscript@/serialize_macros.py @cxxpythonrules@/README.md \
-	CMakeLists.txt @cxxpythonrules@/lib/generic_object.cc.sample \
+	@srcscript@/serialize_macros.py @srcpython@/pyproject.toml \
+	@srcpython@/Makefile @srcpython@/test.sh \
+	@srcpython@/README_developer.md $(wildcard \
+	$(srcdir)/@srcpython@/skeleton/*.py) $(wildcard \
+	$(srcdir)/@srcpython@/skeleton/data/*) $(wildcard \
+	$(srcdir)/@srcpython@/skeleton_swig/*.py) \
+	@srcpython@/tests/conftest.py @srcpython@/tests/pytest.ini \
+	$(wildcard $(srcdir)/@srcpython@/tests/fixtures/*.py) \
+	@srcpython@/tests/fixtures/README.md $(wildcard \
+	$(srcdir)/@srcpython@/tests/unit/*.py) @srcpython@/tests/data \
+	@cxxpythonrules@/README.md CMakeLists.txt \
+	@cxxpythonrules@/lib/generic_object.cc.sample \
 	@cxxpythonrules@/lib/generic_object.h.sample \
 	@cxxpythonrules@/lib/generic_object_map.cc.sample \
 	@cxxpythonrules@/lib/generic_object_map.h.sample \
@@ -1034,13 +1052,19 @@ EXTRA_DIST = README.md bootstrap pyproject.toml \
 	@cxxpythonrules@/python/cxx_shelve_test.py.sample \
 	@srclib@/test_all.sh @srclib@/skeleton_nb_opaque.h \
 	@srclib@/observer_nb.h @srclib@/unit_test_support.h \
-	@srclib@/global_fixture.h \
+	@srclib@/global_fixture.h @cxxpythonrules@/py.typed \
+	@cxxpythonrules@/nanobind/cxx_python_rules_nb.h \
+	@cxxpythonrules@/nanobind/blitz_array.h \
+	@cxxpythonrules@/nanobind/gc_shared_ptr.h \
+	@cxxpythonrules@/nanobind/iostream.h \
+	@cxxpythonrules@/nanobind/std_array.h \
+	@cxxpythonrules@/nanobind/type_registry.h \
 	@cxxpythonrules@/nanobind/i_to_nanobind.py \
 	@cxxpythonrules@/nanobind/check_binding_names.py \
 	@cxxpythonrules@/nanobind/stub_postprocess.py \
 	@cxxpythonrules@/nanobind/doxy2nanobind.py \
 	@cxxpythonrules@/nanobind/doxygen_nanobind.cfg \
-	@cxxpythonrules@/nanobind/README.md
+	@cxxpythonrules@/nanobind/README.md @unittestdata@/golden
 pkgconfig_DATA = 
 MOSTLYCLEANFILES = $(am__append_5)
 # To pick up the generated skeleton_config.h and skeleton_build_config.h
@@ -1082,7 +1106,7 @@ AM_TESTS_ENVIRONMENT = $(SANITIZER_CXX_ENV)
 # complain
 INSTALL_DATA_HOOK = 
 INSTALL_EXEC_HOOK = python-install
-UNINSTALL_HOOK = 
+UNINSTALL_HOOK = python-uninstall
 CLEAN_HOOK = $(am__append_2)
 INSTALLCHECK_HOOK = python-check
 CHECK_HOOK = $(am__append_1)
@@ -1255,6 +1279,27 @@ installskeleton_DATA = @srcscript@/setup_skeleton.csh @srcscript@/setup_skeleton
 # overridden for a single run with "make install PYTHON_EDITABLE_MODE=t"
 # (or "PYTHON_EDITABLE_MODE=" to force a normal install).
 PYTHON_EDITABLE_MODE = @python_editable_mode_default@
+
+# We uninstall any existing install in the prefix first. pip install
+# --force-reinstall doesn't do this reliably: it doesn't remove the files
+# of a normal install when switching to editable mode (the left over copy
+# in site-packages then shadows the editable install), and it uninstalls
+# "skeleton" from whatever python environment pip sees, not just from
+# the prefix (e.g. a configure --prefix=/tmp/x build removed the copy in
+# the conda environment). So uninstall explicitly from the prefix, then
+# install with --ignore-installed, which leaves everything else alone.
+# pip uninstall has no --prefix, so point PYTHONPATH at the prefix's
+# site-packages so it finds the install there first. Only do this if there is an install in the prefix: otherwise pip
+# would go on to find (and remove) one somewhere else on sys.path, e.g.
+# the python environment's own site-packages.
+# A normal install is made from a copy of the package's source in the build
+# directory (python_install_src): setuptools builds in the directory it is
+# given (build/, *.egg-info), which would write into the source tree (read
+# only in "make distcheck"), and it reuses build/, so a file deleted or
+# renamed in the source (swig_shelve.py) would stay in build/lib and be
+# installed again. With DESTDIR the install goes under it (pip's --root),
+# and nothing is uninstalled first (a staged install starts empty).
+PYTHON_INSTALL_ROOT = $(if $(DESTDIR),--root=$(DESTDIR))
 
 # Number of jobs to run at once. Default is to automatically determine this,
 # but you can specify a different number.
@@ -3679,32 +3724,30 @@ lint:
 	@echo "clang-tidy: no findings in $$(wc -l < lint_files.txt) files"
 
 .PHONY: format format-check lint
-
-# We uninstall any existing install in the prefix first. pip install
-# --force-reinstall doesn't do this reliably: it doesn't remove the files
-# of a normal install when switching to editable mode (the left over copy
-# in site-packages then shadows the editable install), and it uninstalls
-# "skeleton" from whatever python environment pip sees, not just from
-# the prefix (e.g. a configure --prefix=/tmp/x build removed the copy in
-# the conda environment). So uninstall explicitly from the prefix, then
-# install with --ignore-installed, which leaves everything else alone.
-# pip uninstall has no --prefix, so point PYTHONPATH at the prefix's
-# site-packages so it finds the install there first. Only do this if there is an install in the prefix: otherwise pip
-# would go on to find (and remove) one somewhere else on sys.path, e.g.
-# the python environment's own site-packages.
-# A normal install builds in python/build, which setuptools reuses: a file
-# deleted or renamed in the source (swig_shelve.py) would stay in build/lib
-# and be installed again, so remove it first.
 python-install:
-	if ls -d @prefix@/@pythondir@/skeleton-*.dist-info > /dev/null 2>&1; then \
+	if test -z "$(DESTDIR)" && ls -d @prefix@/@pythondir@/skeleton-*.dist-info > /dev/null 2>&1; then \
 	  PYTHONPATH=@prefix@/@pythondir@ $(PYTHON) -m pip uninstall -y -q skeleton; \
 	fi
 	if test -n "$(PYTHON_EDITABLE_MODE)"; then \
-	  $(PYTHON) -m pip install --prefix=@prefix@ --ignore-installed --no-deps -e $(abs_top_srcdir)/@srcpython@; \
+	  $(PYTHON) -m pip install --prefix=@prefix@ $(PYTHON_INSTALL_ROOT) --ignore-installed --no-deps -e $(abs_top_srcdir)/@srcpython@; \
 	else \
-	  rm -rf $(srcdir)/@srcpython@/build; \
-	  $(PYTHON) -m pip install --prefix=@prefix@ --ignore-installed --no-deps $(srcdir)/@srcpython@; \
+	  rm -rf python_install_src && $(MKDIR_P) python_install_src && \
+	  cp -r $(srcdir)/@srcpython@/pyproject.toml $(srcdir)/@srcpython@/skeleton \
+	    $(srcdir)/@srcpython@/skeleton_swig python_install_src/ && \
+	  chmod -R u+w python_install_src && \
+	  $(PYTHON) -m pip install --prefix=@prefix@ $(PYTHON_INSTALL_ROOT) --ignore-installed --no-deps ./python_install_src && \
+	  rm -rf python_install_src; \
 	fi
+
+# "make uninstall" removes the python package too: with pip where it can
+# (no DESTDIR; it also removes an editable install), else the files a
+# normal install puts there.
+python-uninstall:
+	if test -z "$(DESTDIR)" && ls -d @prefix@/@pythondir@/skeleton-*.dist-info > /dev/null 2>&1; then \
+	  PYTHONPATH=@prefix@/@pythondir@ $(PYTHON) -m pip uninstall -y -q skeleton; \
+	fi
+	rm -rf $(DESTDIR)@prefix@/@pythondir@/skeleton $(DESTDIR)@prefix@/@pythondir@/skeleton_swig \
+	  $(DESTDIR)@prefix@/@pythondir@/skeleton-*.dist-info
 
 # Backdoor rule to do a quick install when we are just varying python
 install-python-skeleton: python-install
@@ -3740,7 +3783,7 @@ python-check: script/setup_skeleton.sh
 @BUILD_PYTHON_BINDINGS_TRUE@	  $(PYTEST) $(PYTEST_FLAGS) -p no:cacheprovider --basetemp=$(abs_builddir)/pytest_tmp \
 @BUILD_PYTHON_BINDINGS_TRUE@	  $(PYTEST_EXTRAFLAGS) tests $(EXTRA_PYTHON_TEST)
 @BUILD_PYTHON_BINDINGS_TRUE@clean-nb-pkg:
-@BUILD_PYTHON_BINDINGS_TRUE@	rm -rf nb_pkg
+@BUILD_PYTHON_BINDINGS_TRUE@	rm -rf nb_pkg pytest_tmp python_install_src
 # CXX_PYTHON_RULES_NAMESPACE and CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION
 # come from the project's configuration header (configure.ac), not from
 # the command line, so installed headers work without extra flags.
@@ -3841,8 +3884,6 @@ vpath %.i $(srcdir)/@srclib@
 @BUILD_PYTHON_BINDINGS_TRUE@	  $(PYTHON) $(abs_srcdir)/@cxxpythonrules@/nanobind/stub_postprocess.py \
 @BUILD_PYTHON_BINDINGS_TRUE@	  $(notdir $(pkgpythoncxxdir))._bindings _bindings.pyi $(NB_STUB_PYTHON_MODULES)
 @BUILD_PYTHON_BINDINGS_TRUE@	rm -rf nb_pyi/$(notdir $(pkgpythoncxxdir))
-
-# Nothing here yet, but put in place as a placeholder
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.

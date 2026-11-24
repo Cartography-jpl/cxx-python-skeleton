@@ -89,6 +89,15 @@ nodist_pkgpythoncxx_DATA = nb_pyi/_bindings.pyi
 MOSTLYCLEANFILES += nb_pyi/_bindings.pyi
 endif
 
+# A _DATA file isn't distributed by itself.
+EXTRA_DIST+= @cxxpythonrules@/py.typed
+# The headers of the binding code.
+EXTRA_DIST+= @cxxpythonrules@/nanobind/cxx_python_rules_nb.h
+EXTRA_DIST+= @cxxpythonrules@/nanobind/blitz_array.h
+EXTRA_DIST+= @cxxpythonrules@/nanobind/gc_shared_ptr.h
+EXTRA_DIST+= @cxxpythonrules@/nanobind/iostream.h
+EXTRA_DIST+= @cxxpythonrules@/nanobind/std_array.h
+EXTRA_DIST+= @cxxpythonrules@/nanobind/type_registry.h
 EXTRA_DIST+= @cxxpythonrules@/nanobind/i_to_nanobind.py
 EXTRA_DIST+= @cxxpythonrules@/nanobind/check_binding_names.py
 EXTRA_DIST+= @cxxpythonrules@/nanobind/stub_postprocess.py

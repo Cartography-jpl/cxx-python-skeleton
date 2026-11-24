@@ -1,1 +1,2 @@
-# Nothing here yet, but put in place as a placeholder
+# The golden archives the tests read (and "make golden-check" compares).
+EXTRA_DIST+= @unittestdata@/golden

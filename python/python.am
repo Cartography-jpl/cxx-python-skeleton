@@ -18,21 +18,55 @@ PYTHON_EDITABLE_MODE = @python_editable_mode_default@
 # site-packages so it finds the install there first. Only do this if there is an install in the prefix: otherwise pip
 # would go on to find (and remove) one somewhere else on sys.path, e.g.
 # the python environment's own site-packages.
-# A normal install builds in python/build, which setuptools reuses: a file
-# deleted or renamed in the source (swig_shelve.py) would stay in build/lib
-# and be installed again, so remove it first.
+# A normal install is made from a copy of the package's source in the build
+# directory (python_install_src): setuptools builds in the directory it is
+# given (build/, *.egg-info), which would write into the source tree (read
+# only in "make distcheck"), and it reuses build/, so a file deleted or
+# renamed in the source (swig_shelve.py) would stay in build/lib and be
+# installed again. With DESTDIR the install goes under it (pip's --root),
+# and nothing is uninstalled first (a staged install starts empty).
+PYTHON_INSTALL_ROOT = $(if $(DESTDIR),--root=$(DESTDIR))
 python-install:
-	if ls -d @prefix@/@pythondir@/skeleton-*.dist-info > /dev/null 2>&1; then \
+	if test -z "$(DESTDIR)" && ls -d @prefix@/@pythondir@/skeleton-*.dist-info > /dev/null 2>&1; then \
 	  PYTHONPATH=@prefix@/@pythondir@ $(PYTHON) -m pip uninstall -y -q skeleton; \
 	fi
 	if test -n "$(PYTHON_EDITABLE_MODE)"; then \
-	  $(PYTHON) -m pip install --prefix=@prefix@ --ignore-installed --no-deps -e $(abs_top_srcdir)/@srcpython@; \
+	  $(PYTHON) -m pip install --prefix=@prefix@ $(PYTHON_INSTALL_ROOT) --ignore-installed --no-deps -e $(abs_top_srcdir)/@srcpython@; \
 	else \
-	  rm -rf $(srcdir)/@srcpython@/build; \
-	  $(PYTHON) -m pip install --prefix=@prefix@ --ignore-installed --no-deps $(srcdir)/@srcpython@; \
+	  rm -rf python_install_src && $(MKDIR_P) python_install_src && \
+	  cp -r $(srcdir)/@srcpython@/pyproject.toml $(srcdir)/@srcpython@/skeleton \
+	    $(srcdir)/@srcpython@/skeleton_swig python_install_src/ && \
+	  chmod -R u+w python_install_src && \
+	  $(PYTHON) -m pip install --prefix=@prefix@ $(PYTHON_INSTALL_ROOT) --ignore-installed --no-deps ./python_install_src && \
+	  rm -rf python_install_src; \
 	fi
 
 INSTALL_EXEC_HOOK+= python-install
+
+# "make uninstall" removes the python package too: with pip where it can
+# (no DESTDIR; it also removes an editable install), else the files a
+# normal install puts there.
+python-uninstall:
+	if test -z "$(DESTDIR)" && ls -d @prefix@/@pythondir@/skeleton-*.dist-info > /dev/null 2>&1; then \
+	  PYTHONPATH=@prefix@/@pythondir@ $(PYTHON) -m pip uninstall -y -q skeleton; \
+	fi
+	rm -rf $(DESTDIR)@prefix@/@pythondir@/skeleton $(DESTDIR)@prefix@/@pythondir@/skeleton_swig \
+	  $(DESTDIR)@prefix@/@pythondir@/skeleton-*.dist-info
+
+UNINSTALL_HOOK+= python-uninstall
+
+# The python package, its tests and their data in the distribution (the
+# package is installed by pip, so automake doesn't know its files).
+EXTRA_DIST+= @srcpython@/pyproject.toml @srcpython@/Makefile @srcpython@/test.sh
+EXTRA_DIST+= @srcpython@/README_developer.md
+EXTRA_DIST+= $(wildcard $(srcdir)/@srcpython@/skeleton/*.py)
+EXTRA_DIST+= $(wildcard $(srcdir)/@srcpython@/skeleton/data/*)
+EXTRA_DIST+= $(wildcard $(srcdir)/@srcpython@/skeleton_swig/*.py)
+EXTRA_DIST+= @srcpython@/tests/conftest.py @srcpython@/tests/pytest.ini
+EXTRA_DIST+= $(wildcard $(srcdir)/@srcpython@/tests/fixtures/*.py)
+EXTRA_DIST+= @srcpython@/tests/fixtures/README.md
+EXTRA_DIST+= $(wildcard $(srcdir)/@srcpython@/tests/unit/*.py)
+EXTRA_DIST+= @srcpython@/tests/data
 
 # Backdoor rule to do a quick install when we are just varying python
 install-python-skeleton: python-install
@@ -84,7 +118,7 @@ python-check-build: all
 	  $(PYTEST_EXTRAFLAGS) tests $(EXTRA_PYTHON_TEST)
 CHECK_HOOK+= python-check-build
 clean-nb-pkg:
-	rm -rf nb_pkg
+	rm -rf nb_pkg pytest_tmp python_install_src
 CLEAN_HOOK+= clean-nb-pkg
 endif
 
