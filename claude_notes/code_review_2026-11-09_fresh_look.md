@@ -313,6 +313,12 @@ of test framework (Boost.Test is already a dependency through Boost).
 Deducing `this` (C++23, gcc 14 has it) could turn `Printable<T>` into a non-template. It would change the base
 class of every printable class and the type registry's view of them, for no gain a user would see. No.
 
+(Confirmed 2026-11-30, reviewed again in geocal: deducing `this` deduces the static type, so it can't replace the
+virtual `print`, and the type registry uses `typeid` through `GenericObject`, not the template. If a non-template
+form is ever wanted, fold printing into `GenericObject` instead, bundled with another edit of the whole hierarchy.
+The one cost of the template, a class with two `Printable` bases, geocal fixes per class with `using` declarations
+and an `operator<<`; see `implementation_plan.md` §11.)
+
 ## 7. Suggested order, if any of this is taken up
 
 | # | Item | Size | Who decides |
