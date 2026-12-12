@@ -73,15 +73,15 @@ namespace nb_observer __attribute__((visibility("hidden"))) {
     using O = Observable<T>;
     const auto doc = cxx_python_rules_nb::docs(Doc_name);
     c.def("add_observer_and_keep_reference",
-          &O::add_observer_and_keep_reference, "Obs"_a,
+          &O::add_observer_and_keep_reference, "obs"_a,
           doc("add_observer_and_keep_reference"));
     c.def("add_cache_invalidated_observer", &O::add_cache_invalidated_observer,
-          "Obs"_a, doc("add_cache_invalidated_observer"));
+          "obs"_a, doc("add_cache_invalidated_observer"));
     c.def("remove_cache_invalidated_observer",
-          &O::remove_cache_invalidated_observer, "Obs"_a,
+          &O::remove_cache_invalidated_observer, "obs"_a,
           doc("remove_cache_invalidated_observer"));
-    c.def("add_observer", &O::add_observer, "Obs"_a, doc("add_observer"));
-    c.def("remove_observer", &O::remove_observer, "Obs"_a,
+    c.def("add_observer", &O::add_observer, "obs"_a, doc("add_observer"));
+    c.def("remove_observer", &O::remove_observer, "obs"_a,
           doc("remove_observer"));
     c.def("clear_observers", &O::clear_observers, doc("clear_observers"));
     c.def_prop_ro("number_observer", &O::number_observer,
@@ -128,7 +128,7 @@ namespace nb_observer __attribute__((visibility("hidden"))) {
             return self.O::notify_update(Observed_object);
           return self.notify_update(Observed_object);
         },
-        "Observed_object"_a, doc("notify_update"));
+        "observed_object"_a, doc("notify_update"));
     c.def(
         "notify_add",
         [](O& self, T& Observed_object) {
@@ -136,7 +136,7 @@ namespace nb_observer __attribute__((visibility("hidden"))) {
             return self.O::notify_add(Observed_object);
           return self.notify_add(Observed_object);
         },
-        "Observed_object"_a, doc("notify_add"));
+        "observed_object"_a, doc("notify_add"));
     c.def(
         "notify_remove",
         [](O& self, T& Observed_object) {
@@ -144,7 +144,7 @@ namespace nb_observer __attribute__((visibility("hidden"))) {
             return self.O::notify_remove(Observed_object);
           return self.notify_remove(Observed_object);
         },
-        "Observed_object"_a, doc("notify_remove"));
+        "observed_object"_a, doc("notify_remove"));
     cxx_python_rules_nb::register_type<O>();
     cxx_python_rules_nb::register_alias<Py, O>();
   }

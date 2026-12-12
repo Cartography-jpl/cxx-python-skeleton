@@ -25,17 +25,20 @@ Usage: python stub_postprocess.py MODULE STUB_FILE [PYTHON_MODULE ...]
    sequence) converts to one implicitly, so a parameter annotated with a
    vector class Vector_X becomes "Vector_X | Sequence[X]".
 
-4. Properties that dispatch through a _v_NAME method (so a python subclass
-   can override them) take and return nb::handle, which stubgen shows as
-   object. Their getter and setter get the types of _v_NAME's getter and
-   setter overloads.
+Each step checks what it found against the module (the classes with
+_cxx_bases, the classes python code adds members to, the bound vector
+classes) and raises if the stub doesn't match, so a change of stubgen's
+output format can't turn a step into a silent no-op.
 
 stubgen runs with -P (include private members), so the _v_ methods the
-python code calls are in the stub too.
+python code calls are in the stub too. (A property taking nb::handle, such
+as one that dispatches through _v_NAME, gives its types with nb::sig in the
+binding; there is no step for it here.)
 """
 
 from __future__ import annotations
 
+import enum
 import importlib
 import inspect
 import re
@@ -187,15 +190,21 @@ def _members_in(body: str) -> set[str]:
 
 
 def add_python_members(stub: str, mod: types.ModuleType, package: str) -> str:
-    """Add the python added members of each class in mod to the stub."""
+    """Add the python added members of each class in mod to the stub.
+    Raises if a class with such members has no class line in the stub (so
+    a change of stubgen's format can't make this a silent no-op)."""
+    not_found = []
     for name, cls in vars(mod).items():
-        if not isinstance(cls, type):
+        # nanobind's enums are python enum classes, with the enum module's
+        # functions in their dictionary; those aren't added by our python.
+        if not isinstance(cls, type) or issubclass(cls, enum.Enum):
             continue
         members = python_members(cls, package)
         if not members:
             continue
         m = re.search(rf"^class {name}\b.*:\n", stub, re.MULTILINE)
         if not m:
+            not_found.append(name)
             continue
         end = _class_body_end(stub, m.start())
         have = _members_in(stub[m.start() : end])
@@ -208,11 +217,16 @@ def add_python_members(stub: str, mod: types.ModuleType, package: str) -> str:
             + "\n\n"
         )
         stub = stub[:end].rstrip("\n") + "\n" + insert + stub[end:]
+    if not_found:
+        raise RuntimeError(
+            f"Classes with python added members not found in the stub: {not_found}"
+        )
     return stub
 
 
 def add_imports(stub: str) -> str:
-    """Put EXTRA_IMPORTS after the stub's own imports."""
+    """Put EXTRA_IMPORTS after the stub's own imports. Raises if the stub
+    has none (stubgen always writes some)."""
     lines = stub.splitlines(keepends=True)
     last = 0
     for i, ln in enumerate(lines):
@@ -220,6 +234,8 @@ def add_imports(stub: str) -> str:
             last = i + 1
         elif ln.startswith(("class ", "def ")):
             break
+    if last == 0:
+        raise RuntimeError("No import lines found in the stub")
     return "".join(lines[:last]) + EXTRA_IMPORTS + "".join(lines[last:])
 
 
@@ -239,10 +255,33 @@ def bound_vectors(stub: str) -> dict[str, str]:
     return res
 
 
-def widen_vector_arguments(stub: str) -> str:
+def module_vectors(mod: types.ModuleType) -> set[str]:
+    """The names of the bound vector classes (nb::bind_vector) of mod, from
+    the signature nanobind gives their append, "append(self, arg: X, /)"
+    (a class derived from one doesn't have its own append, and a class
+    that binds an append itself names the argument)."""
+    res = set()
+    for name, c in vars(mod).items():
+        if not isinstance(c, type) or "__len__" not in c.__dict__:
+            continue
+        doc = getattr(c.__dict__.get("append"), "__doc__", None) or ""
+        if re.match(r"append\(self, arg: [^,]+, /\) -> None", doc):
+            res.add(name)
+    return res
+
+
+def widen_vector_arguments(stub: str, expected: set[str] = frozenset()) -> str:
     """Let a parameter annotated with a bound vector class also take a
-    sequence of its elements (the implicit conversion)."""
+    sequence of its elements (the implicit conversion). Expected is the
+    module's bound vector classes: it raises if the stub's are found
+    differently (so a change of stubgen's format can't make this a silent
+    no-op)."""
     vectors = bound_vectors(stub)
+    if set(vectors) != set(expected):
+        raise RuntimeError(
+            "Bound vector classes found in the stub differ from the module's: "
+            f"{sorted(set(vectors) ^ set(expected))}"
+        )
     if not vectors:
         return stub
     pat = re.compile(r": (" + "|".join(map(re.escape, vectors)) + r")(?=[,)= ]|$)")
@@ -258,75 +297,17 @@ def widen_vector_arguments(stub: str) -> str:
     return "\n".join(out)
 
 
-def _v_types(body: str) -> dict[str, tuple[str | None, str | None]]:
-    """The getter return type and setter argument type of each _v_NAME
-    method in a class body (or in the whole stub)."""
-    res: dict[str, tuple[str | None, str | None]] = {}
-    for m in re.finditer(r"^    def _v_(\w+)\(self\) -> (.+?):", body, re.MULTILINE):
-        res.setdefault(m.group(1), (m.group(2), None))
-    for m in re.finditer(
-        r"^    def _v_(\w+)\(self, \w+: (.+?)\) -> None:", body, re.MULTILINE
-    ):
-        g, _ = res.get(m.group(1), (None, None))
-        res[m.group(1)] = (g, m.group(2))
-    return res
-
-
-def type_handle_properties(stub: str) -> str:
-    """Give a property typed object the types of its _v_NAME method (and a
-    numpy array property's setter numpy.typing.ArrayLike)."""
-    every = _v_types(stub)
-    out = []
-    pos = 0
-    for m in re.finditer(r"^class (\w+)\b.*:\n", stub, re.MULTILINE):
-        end = _class_body_end(stub, m.start())
-        body = stub[m.end() : end]
-        local = _v_types(body)
-
-        # local and array_props are bound as defaults: the functions are
-        # used in this iteration only, but that makes it plain.
-        def prop_types(
-            name: str, local: dict[str, tuple[str | None, str | None]] = local
-        ) -> tuple[str | None, str | None]:
-            return local.get(name) or every.get(name) or (None, None)
-
-        def getter(mm: re.Match[str]) -> str:
-            g, _ = prop_types(mm.group(2))
-            return f"{mm.group(1)}{g}:" if g else mm.group(0)
-
-        # A property whose getter returns a numpy array and whose setter
-        # takes a handle (to check the length itself) takes an array
-        array_props = set(
-            re.findall(
-                r"^    @property\n    def (\w+)\(self\) -> numpy\.typing\.NDArray",
-                body,
-                re.MULTILINE,
-            )
-        )
-
-        def setter(mm: re.Match[str], array_props: set[str] = array_props) -> str:
-            _, st = prop_types(mm.group(2))
-            if not st and mm.group(2) in array_props:
-                st = "numpy.typing.ArrayLike"
-            return f"{mm.group(1)}{st}, /) -> None:" if st else mm.group(0)
-
-        body = re.sub(
-            r"^(    @property\n    def (\w+)\(self\) -> )object:",
-            getter,
-            body,
-            flags=re.MULTILINE,
-        )
-        body = re.sub(
-            r"^(    @\w+\.setter\n    def (\w+)\(self, arg: )object, /\) -> None:",
-            setter,
-            body,
-            flags=re.MULTILINE,
-        )
-        out.append(stub[pos : m.end()])
-        out.append(body)
-        pos = end
-    out.append(stub[pos:])
-    return "".join(out)
+def drop_support_imports(stub: str) -> str:
+    """Remove the stub's import from <package>._nanobind_support: stubgen
+    imports what register_type set on the bound classes from there (the
+    __init_subclass__ classmethod of the _v_ check, mark_v_class), which
+    isn't API, and the stub names nothing from it."""
+    return re.sub(
+        r"^from \S+\._nanobind_support import (?:\([^)]*\)|[^\n]*)\n",
+        "",
+        stub,
+        flags=re.MULTILINE,
+    )
 
 
 def main() -> None:
@@ -335,8 +316,9 @@ def main() -> None:
     package = module_name.split(".")[0]
     with open(stub_file) as fh:
         stub = fh.read()
-    stub = type_handle_properties(
-        widen_vector_arguments(add_bases(stub, cxx_bases(mod, stub)))
+    stub = widen_vector_arguments(
+        add_bases(drop_support_imports(stub), cxx_bases(mod, stub)),
+        module_vectors(mod),
     )
     if python_modules:
         for p in python_modules:

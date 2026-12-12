@@ -18,7 +18,7 @@ void init_array_sample(nb::module_& m)
     c.def("position", &ArraySample::position, doc("position"));
     c.def("position_ref", &ArraySample::position_ref, doc("position_ref"));
     c.def("position_view", &ArraySample::position_view, doc("position_view"));
-    c.def_static("index_sum", &ArraySample::index_sum, "Index"_a,
+    c.def_static("index_sum", &ArraySample::index_sum, "index"_a,
                  doc("index_sum"));
     // A std::array member: the setter takes anything numpy converts to
     // 3 numbers (ValueError for the wrong size).
@@ -52,15 +52,15 @@ void init_array_sample(nb::module_& m)
     c.def(nb::new_([](int Rows, int Cols) {
             return std::make_shared<ColumnMajorSample>(Rows, Cols);
           }),
-          "Rows"_a = 2, "Cols"_a = 3);
+          "rows"_a = 2, "cols"_a = 3);
     c.def("strided_view", &ColumnMajorSample::strided_view,
           doc("strided_view"));
-    c.def_static("layout", &ColumnMajorSample::layout, "A"_a, doc("layout"));
-    c.def_static("data_address", &ColumnMajorSample::data_address, "A"_a,
+    c.def_static("layout", &ColumnMajorSample::layout, "a"_a, doc("layout"));
+    c.def_static("data_address", &ColumnMajorSample::data_address, "a"_a,
                  doc("data_address"));
-    c.def_static("sum", &ColumnMajorSample::sum, "A"_a, doc("sum"));
-    c.def_static("scale_in_place", &ColumnMajorSample::scale_in_place, "A"_a,
-                 "V"_a, doc("scale_in_place"));
+    c.def_static("sum", &ColumnMajorSample::sum, "a"_a, doc("sum"));
+    c.def_static("scale_in_place", &ColumnMajorSample::scale_in_place, "a"_a,
+                 "v"_a, doc("scale_in_place"));
     c.def_prop_rw("data",
                   nb::overload_cast<>(&ColumnMajorSample::data, nb::const_),
                   nb::overload_cast<const blitz::Array<double, 2>&>(

@@ -272,7 +272,7 @@ public:
     assert 'nb::enum_<Band>(m, "Band", nb::is_arithmetic())' in a
     # Types and defaults name the class.
     assert "VicarFile::access_type Access" in a
-    assert '"Access"_a = VicarFile::READ' in a
+    assert '"access"_a = VicarFile::READ' in a
     # The enum is bound before the constructor (its default needs it).
     assert a.index("nb::enum_<VicarFile::access_type>") < a.index("nb::new_")
 
@@ -331,12 +331,12 @@ public:
         },
     )
     a = squash(out["a_nb.cc"])
-    assert 'c.def("__lt__", &Ad::operator<, "V"_a, nb::is_operator()' in a
-    assert 'c.def("__eq__", &Ad::operator==, "V"_a, nb::is_operator()' in a
-    assert 'c.def("__call__", &Ad::operator(), "X"_a, doc(' in a
+    assert 'c.def("__lt__", &Ad::operator<, "v"_a, nb::is_operator()' in a
+    assert 'c.def("__eq__", &Ad::operator==, "v"_a, nb::is_operator()' in a
+    assert 'c.def("__call__", &Ad::operator(), "x"_a, doc(' in a
     assert 'c.def("__neg__", &Ad::operator-, doc(' in a
     assert (
-        'c.def("__iadd__", nb::overload_cast<double>(&Ad::operator+=), "V"_a, '
+        'c.def("__iadd__", nb::overload_cast<double>(&Ad::operator+=), "v"_a, '
         "nb::is_operator(), nb::rv_policy::reference_internal" in a
     )
     # An operator python has no method for, and no %rename.
@@ -470,9 +470,9 @@ public:
         },
     )
     a = out["a_nb.cc"]
-    assert '"R"_a.none() = std::shared_ptr<Refraction>()' in a
+    assert '"r"_a.none() = std::shared_ptr<Refraction>()' in a
     # Not null: no .none().
-    assert '"D"_a = std::shared_ptr<Datum>(new Geoid())' in a
+    assert '"d"_a = std::shared_ptr<Datum>(new Geoid())' in a
     assert "boost::" not in a
 
 
@@ -563,7 +563,7 @@ public:
     )
     a = squash(out["a_nb.cc"])
     assert "const std::vector<std::shared_ptr<B>> & Bv)" in a
-    assert '"Bv"_a' in a
+    assert '"bv"_a' in a
     assert "arg0" not in a
     assert "UNUSED" not in a
     assert "void v(double V) override" in a
@@ -584,8 +584,8 @@ public:
         },
     )
     a = out["a_nb.cc"]
-    assert '"Skip"_a = false' in a
-    assert '"Load"_a = true' in a
+    assert '"skip"_a = false' in a
+    assert '"load"_a = true' in a
 
 
 def test_setter_type_given_as_const_reference(tmp_path):
@@ -789,9 +789,9 @@ public:
         },
     )
     a = out["a_nb.cc"]
-    assert '"Dt"_a = static_cast<int>(GDT_Byte)' in a
-    assert '"X"_a = 1.5' in a
-    assert '"B"_a = true' in a
+    assert '"dt"_a = static_cast<int>(GDT_Byte)' in a
+    assert '"x"_a = 1.5' in a
+    assert '"b"_a = true' in a
 
 
 def test_implicit_default_constructor(tmp_path):

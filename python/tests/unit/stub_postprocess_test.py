@@ -96,8 +96,10 @@ def test_vector_argument_takes_sequence(stub):
 
 def test_virtual_property_typed(stub):
     """A property that dispatches through _v_NAME (so a python subclass can
-    override it) gets _v_NAME's types, not object."""
+    override it) gets _v_NAME's types, not object (since geocal's step 2
+    from nb::sig in the binding, as geocal does, not from
+    stub_postprocess.py)."""
     i = stub.index("class CxxPythonRulesSample")
     body = stub[i : stub.index("\nclass ", i + 1)]
-    m = re.search(r"def weight\(self\) -> (\w+)", body)
+    m = re.search(r"def weight\(self(?:, /)?\) -> (\w+)", body)
     assert m is not None and m.group(1) == "float", body

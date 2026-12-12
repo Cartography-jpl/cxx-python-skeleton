@@ -54,10 +54,42 @@ strided_mdspan<T, N> to_mdspan(const blitz::Array<T, N>& A)
 }
 
 //-----------------------------------------------------------------------
+/// True if A's values are in memory one row after another (C order,
+/// contiguous, ascending), so A.data() can go to code that wants a
+/// plain C array. This looks at the strides: blitz's own
+/// isStorageContiguous() is true for any contiguous order, and an
+/// array made by to_blitz (so every array from python) has the default
+/// (C) storage order whatever its strides, so ordering() doesn't
+/// describe its memory (a Fortran order or transposed numpy array).
+/// A rank of extent 1 can have any stride; an empty array is C order.
+//-----------------------------------------------------------------------
+
+template<class T, int N> bool is_c_contiguous(const blitz::Array<T, N>& A)
+{
+  if(A.size() == 0)
+    return true;
+  blitz::diffType expect = 1;
+  for(int i = N - 1; i >= 0; --i) {
+    if(A.extent(i) != 1 && A.stride(i) != expect)
+      return false;
+    expect *= A.extent(i);
+  }
+  return true;
+}
+
+//-----------------------------------------------------------------------
 /// blitz::Array using the memory of an mdspan. Owner (may be null) is
 /// kept alive as long as the blitz array or any copy of it, so the
 /// memory can belong to something else (e.g. a numpy array). With no
 /// owner, the caller has to keep the memory alive.
+///
+/// The result has M's strides and blitz's default (C) storage order,
+/// whatever M's layout: indexing, assignment and copy() are right for
+/// any strides (a copy() is C order), but ordering() and
+/// isStorageContiguous() don't say whether data() is in C order (a
+/// Fortran order or transposed numpy array is contiguous with C
+/// ordering() too). Test is_c_contiguous before handing data() to code
+/// that wants C order.
 //-----------------------------------------------------------------------
 
 namespace detail {

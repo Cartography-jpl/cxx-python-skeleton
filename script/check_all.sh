@@ -10,7 +10,8 @@
 # match their live files); and "script/check_engine_names.py" (class code
 # doesn't name Boost.Serialization); and
 # "cxx_python_rules/nanobind/check_binding_names.py" (no name bound twice
-# in one class of the bindings). Prints a summary table, and exits non-zero if anything
+# in one class of the bindings), "check_keyword_names.py" and
+# "check_trampolines.py". Prints a summary table, and exits non-zero if anything
 # failed. Logs are in each DIR, check_all_<step>.log. The warning check
 # only sees what is compiled in this run: for a full check, start from a
 # clean build ("make clean" first).
@@ -127,6 +128,31 @@ else
   status=1
 fi
 summary+=("$(printf '%-40s %-14s %s' "(source)" binding_names "$result")")
+
+# The keyword names follow the rule (lower snake case,
+# cxx_python_rules/nanobind/keyword_names.py; geocal's step 2).
+log="$dir/check_all_keyword_names.log"
+if python3 "$srcdir/cxx_python_rules/nanobind/check_keyword_names.py" \
+  --min-names 200 "$srcdir"/lib/*_nb.cc "$srcdir"/lib/*_nb.h \
+  "$srcdir"/cxx_python_rules/nanobind/*.cc > "$log" 2>&1; then
+  result=ok
+else
+  result="FAILED (see $log)"
+  status=1
+fi
+summary+=("$(printf '%-40s %-14s %s' "(source)" keyword_names "$result")")
+
+# A trampoline's by-value parameter of a class type is const, so
+# override_arg copies it (geocal's step 2, CR7).
+log="$dir/check_all_trampolines.log"
+if python3 "$srcdir/cxx_python_rules/nanobind/check_trampolines.py" \
+  "$srcdir"/lib/*_nb.cc "$srcdir"/lib/*_nb.h > "$log" 2>&1; then
+  result=ok
+else
+  result="FAILED (see $log)"
+  status=1
+fi
+summary+=("$(printf '%-40s %-14s %s' "(source)" trampolines "$result")")
 
 echo
 printf '%-40s %-14s %s\n' "build directory" "step" "result"

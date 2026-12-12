@@ -3,7 +3,9 @@ from __future__ import annotations
 import contextlib
 import os
 import pickle
+import runpy
 import sqlite3
+import threading
 import warnings
 from collections.abc import Iterator, KeysView
 
@@ -72,6 +74,26 @@ _SQLITE_DEPRECATED = (
 )
 
 
+# The extra_python_init.py files run in this process: (path, modification
+# time). A file runs once, with its own globals (runpy.run_path), not with
+# exec in the frame of read_shelve on every read, where a function it
+# defined couldn't see the file's other top-level names (geocal code
+# quality review PY23). Running it at all is this sample's default; a
+# project may make it opt-in (framework does, its DR36): the file is code
+# from beside the data.
+_extra_python_init_run: set[tuple[str, int]] = set()
+_extra_python_init_lock = threading.RLock()
+
+
+def _run_extra_python_init(init: Path) -> None:
+    key = (str(init.resolve()), init.stat().st_mtime_ns)
+    with _extra_python_init_lock:
+        if key in _extra_python_init_run:
+            return
+        runpy.run_path(str(init), run_name="extra_python_init")
+        _extra_python_init_run.add(key)
+
+
 def read_shelve(f: str | os.PathLike[str]) -> Any:
     """This handles reading a value from a shelve file. Shelves can hold
     pickles, and loading a pickle can run arbitrary code: read only
@@ -100,7 +122,8 @@ def read_shelve(f: str | os.PathLike[str]) -> Any:
     included in AFIDS. If the special key "_extra_python_init" is
     found, we execute the code found there. This can do things like
     import modules. For xml, bin and json files, we look for the file
-    "extra_python_init.py" found in the same directory.
+    "extra_python_init.py" found in the same directory, and run it (with
+    its own globals) once per file and modification time in a process.
 
     Because we often use relative names for files, relative file names in
     the objects read are relative to the directory of the database file:
@@ -123,15 +146,15 @@ def read_shelve(f: str | os.PathLike[str]) -> Any:
     with _shelve_directory(dirn):
         if os.path.splitext(f2)[1] == ".xml":
             if extra_init.exists():
-                exec(extra_init.read_text())  # noqa: S102
+                _run_extra_python_init(extra_init)
             return serialize_read_generic(fname)
         if os.path.splitext(f2)[1] == ".bin":
             if extra_init.exists():
-                exec(extra_init.read_text())  # noqa: S102
+                _run_extra_python_init(extra_init)
             return serialize_read_binary_generic(fname)
         if os.path.splitext(f)[1] == ".json":
             if extra_init.exists():
-                exec(extra_init.read_text())  # noqa: S102
+                _run_extra_python_init(extra_init)
             if have_jsonpickle:
                 return jsonpickle.decode(Path(fname).read_text(), keys=True)
             raise RuntimeError(
@@ -139,7 +162,8 @@ def read_shelve(f: str | os.PathLike[str]) -> Any:
             )
         t = SQLiteShelf(fname, "r", _stacklevel=3)
         if "_extra_python_init" in list(t.keys()):
-            exec(t["_extra_python_init"])  # noqa: S102
+            # Its own globals, as for extra_python_init.py
+            exec(t["_extra_python_init"], {"__name__": "extra_python_init"})  # noqa: S102
         key = str(f).split(":")[1]
         return t[key]
 

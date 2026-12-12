@@ -15,7 +15,7 @@ void init_iostream_sample(nb::module_& m)
   c.def(nb::new_([](const std::string& To_write, int Word_to_read) {
           return std::make_shared<IostreamSample>(To_write, Word_to_read);
         }),
-        "To_write"_a = "hi there", "Word_to_read"_a = 2);
+        "to_write"_a = "hi there", "word_to_read"_a = 2);
   c.def(
       "write",
       [](const IostreamSample& self, nb::object Os) {
@@ -23,14 +23,14 @@ void init_iostream_sample(nb::module_& m)
         self.write(os);
         os.flush(); // so an error in the last write comes out here
       },
-      "Os"_a, doc("write"));
+      "os"_a, doc("write"));
   c.def(
       "read",
       [](IostreamSample& self, nb::object In) {
         cxx_python_rules_nb::py_istream is(std::move(In));
         return self.read(is);
       },
-      "In"_a, doc("read"));
+      "in_"_a, doc("read"));
   cxx_python_rules_nb::printable(c);
   cxx_python_rules_nb::register_type<IostreamSample>();
 }

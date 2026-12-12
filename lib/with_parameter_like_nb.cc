@@ -21,7 +21,7 @@ void init_with_parameter_like(nb::module_& m)
   c.def("_v_parameter",
         nb::overload_cast<const blitz::Array<double, 1>&>(
             &WithParameterLike::parameter),
-        "Parm"_a);
+        "parm"_a);
   c.def_prop_rw(
       "parameter", [](nb::handle self) { return self.attr("_v_parameter")(); },
       [](nb::handle self, nb::handle v) { self.attr("_v_parameter")(v); },

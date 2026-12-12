@@ -668,6 +668,10 @@ HAVE_NANOBIND_TRUE
 NANOBIND_VERSION
 NANOBIND_SRCDIR
 NANOBIND_CPPFLAGS
+NB_STABLE_ABI_FALSE
+NB_STABLE_ABI_TRUE
+NB_STABLE_ABI_PYTAG
+NB_PYTHON_CPPFLAGS
 python_editable_mode_default
 unittestdata
 skeletonpkgpythondir
@@ -905,6 +909,7 @@ with_boost_iostreams
 with_boost_serialization
 with_blitz
 enable_python_editable_mode
+with_python_stable_abi
 with_documentation
 with_python_bindings
 '
@@ -1645,6 +1650,10 @@ Optional Packages:
   --with-blitz[=DIR]      use Blitz++ (default is yes if found) - it is
                           possible to specify the root directory for Blitz++
                           (optional).
+  --with-python-stable-abi=DIR
+                          compile the nanobind module for python's stable ABI
+                          (abi3), against the python headers in DIR (the
+                          oldest python to support)
   --without-boost-serialization
                           Do not include code to support doing boost
                           serialization with Skeleton objects
@@ -27196,6 +27205,56 @@ if test "$have_nanobind" != "yes" -a "optional" = "required"; then
   as_fn_error $? "nanobind is required (pip or conda install nanobind for $PYTHON)" "$LINENO" 5
 fi
 
+# Check whether --with-python-stable-abi was given.
+if test ${with_python_stable_abi+y}
+then :
+  withval=$with_python_stable_abi;
+else case e in #(
+  e) with_python_stable_abi=no ;;
+esac
+fi
+
+NB_PYTHON_CPPFLAGS='$(PYTHON_CPPFLAGS)'
+NB_STABLE_ABI_PYTAG=""
+if test "$with_python_stable_abi" != "no"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for the python headers of the stable ABI" >&5
+printf %s "checking for the python headers of the stable ABI... " >&6; }
+  nb_abi_inc=""
+  for d in "$with_python_stable_abi" "$with_python_stable_abi"/include/python3.* "$with_python_stable_abi"/.pixi/envs/default/include/python3.*; do
+    if test -f "$d/Python.h" -a -f "$d/patchlevel.h"; then
+      nb_abi_inc=$d
+      break
+    fi
+  done
+  if test -z "$nb_abi_inc"; then
+    as_fn_error $? "no Python.h found in $with_python_stable_abi (give a python prefix or its include/pythonX.Y)" "$LINENO" 5
+  fi
+  # (No literal "#" here: it starts an m4 comment, which m4 doesn't expand.)
+  nb_abi_major=`awk '$2 == "PY_MAJOR_VERSION" {print $3}' "$nb_abi_inc/patchlevel.h"`
+  nb_abi_minor=`awk '$2 == "PY_MINOR_VERSION" {print $3}' "$nb_abi_inc/patchlevel.h"`
+  if test -z "$nb_abi_major" -o -z "$nb_abi_minor"; then
+    as_fn_error $? "can't read the python version from $nb_abi_inc/patchlevel.h" "$LINENO" 5
+  fi
+  if test "$nb_abi_major" -ne 3 -o "$nb_abi_minor" -lt 12; then
+    as_fn_error $? "nanobind's stable ABI needs python 3.12 or later, $nb_abi_inc is $nb_abi_major.$nb_abi_minor" "$LINENO" 5
+  fi
+  nb_abi_hex=`printf '0x%02X%02X0000' "$nb_abi_major" "$nb_abi_minor"`
+  NB_PYTHON_CPPFLAGS="-I$nb_abi_inc -DPy_LIMITED_API=$nb_abi_hex"
+  NB_STABLE_ABI_PYTAG="cp$nb_abi_major$nb_abi_minor"
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $nb_abi_inc, python $nb_abi_major.$nb_abi_minor" >&5
+printf "%s\n" "$nb_abi_inc, python $nb_abi_major.$nb_abi_minor" >&6; }
+fi
+
+
+ if test -n "$NB_STABLE_ABI_PYTAG"; then
+  NB_STABLE_ABI_TRUE=
+  NB_STABLE_ABI_FALSE='#'
+else
+  NB_STABLE_ABI_TRUE='#'
+  NB_STABLE_ABI_FALSE=
+fi
+
+
 
 
  if test "$have_nanobind" = "yes"; then
@@ -27480,6 +27539,10 @@ Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 if test -z "${HAVE_BLITZ_TRUE}" && test -z "${HAVE_BLITZ_FALSE}"; then
   as_fn_error $? "conditional \"HAVE_BLITZ\" was never defined.
+Usually this means the macro was only invoked conditionally." "$LINENO" 5
+fi
+if test -z "${NB_STABLE_ABI_TRUE}" && test -z "${NB_STABLE_ABI_FALSE}"; then
+  as_fn_error $? "conditional \"NB_STABLE_ABI\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 if test -z "${HAVE_NANOBIND_TRUE}" && test -z "${HAVE_NANOBIND_FALSE}"; then

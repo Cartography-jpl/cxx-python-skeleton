@@ -15,9 +15,9 @@ void init_generic_object_map(nb::module_& m)
                                  nb::is_weak_referenceable());
   c.def(nb::new_([]() { return std::make_shared<GenericObjectMap>(); }));
   c.def("keys", &GenericObjectMap::keys, doc("keys"));
-  c.def("set_generic", &GenericObjectMap::set_generic, "Key"_a, "V"_a.none(),
+  c.def("set_generic", &GenericObjectMap::set_generic, "key"_a, "v"_a.none(),
         doc("set_generic"));
-  c.def("get_generic", &GenericObjectMap::get_generic, "Key"_a,
+  c.def("get_generic", &GenericObjectMap::get_generic, "key"_a,
         doc("get_generic"));
   cxx_python_rules_nb::printable(c);
   cxx_python_rules_nb::pickle_serialization(c);

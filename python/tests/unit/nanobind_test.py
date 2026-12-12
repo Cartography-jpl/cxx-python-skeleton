@@ -123,6 +123,10 @@ def test_every_class_registered():
         for name, cls in inspect.getmembers(mod, inspect.isclass):
             if name.startswith("Vector_") or name in _NOT_GENERIC_OBJECT:
                 continue
+            # The python exception classes (exception_class) aren't bound
+            # C++ classes
+            if issubclass(cls, BaseException):
+                continue
             if cls.__module__ != mod.__name__:
                 continue
             if not b._is_registered(cls):
@@ -131,8 +135,10 @@ def test_every_class_registered():
 
 
 def test_keyword_names():
-    """Keyword argument names are the C++ parameter names (code review fix
-    plan R6.3; some used to be generator leftovers like arg0)."""
+    """Keyword argument names are the C++ parameter names in lower snake
+    case (code review fix plan R6.3; some used to be generator leftovers like
+    arg0. Lower case since geocal's code quality follow-up step 2: the rule is
+    cxx_python_rules/nanobind/keyword_names.py)."""
     import numpy as np
 
     from skeleton import ArrayTypemapSample, DirectorExample, DirectorExampleWeakPtr
@@ -141,12 +147,15 @@ def test_keyword_names():
     assert d.func(v=1) == 3
     # (A weak_ptr to an object only python owns expires at once, see
     # DirectorNotes.md, so only the keywords are checked here.)
-    w = DirectorExampleWeakPtr(V=d)
-    w.a(V=None)
+    w = DirectorExampleWeakPtr(v=d)
+    w.a(v=None)
     assert w.expired()
     a = np.zeros((2, 2))
-    ArrayTypemapSample().set_value_copy(A=a, V=5.0)
+    ArrayTypemapSample().set_value_copy(a=a, v=5.0)
     assert a[0, 0] == 0
+    # The C++ spelling is not a keyword
+    with pytest.raises(TypeError):
+        ArrayTypemapSample().set_value_copy(A=a, V=5.0)
 
 
 def test_type_registry_key():
@@ -158,7 +167,9 @@ def test_type_registry_key():
     import skeleton_cxx._bindings  # noqa: F401
 
     keys = [k for k in vars(builtins) if k.startswith("__cxx_python_rules_nb_type")]
-    assert "__cxx_python_rules_nb_type_registry_v2_Skeleton__" in keys
+    # No version in the key since geocal's step 2: the versions are in
+    # the capsule's name (a module of another version fails to import).
+    assert "__cxx_python_rules_nb_type_registry_Skeleton__" in keys
 
 
 def test_serialization_names(tmp_path):

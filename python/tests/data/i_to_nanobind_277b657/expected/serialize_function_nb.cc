@@ -28,12 +28,12 @@ using namespace Skeleton;
 void init_serialize_function(nb::module_& m)
 {
     m.def("have_serialize_supported", &have_serialize_supported, cxx_python_rules_nb::doc("Skeleton::have_serialize_supported"));
-    m.def("serialize_write", &serialize_write, "Fname"_a, "Obj"_a, cxx_python_rules_nb::doc("Skeleton::serialize_write"));
-    m.def("serialize_write_string", &serialize_write_string, "Obj"_a, cxx_python_rules_nb::doc("Skeleton::serialize_write_string"));
-    m.def("serialize_read_generic", &serialize_read_generic, "Fname"_a, cxx_python_rules_nb::doc("Skeleton::serialize_read_generic"));
-    m.def("serialize_read_generic_string", &serialize_read_generic_string, "Data"_a, cxx_python_rules_nb::doc("Skeleton::serialize_read_generic_string"));
-    m.def("serialize_write_binary", nb::overload_cast<const std::string &, const std::shared_ptr<GenericObject> &>(&serialize_write_binary), "Fname"_a, "Obj"_a, cxx_python_rules_nb::doc("Skeleton::serialize_write_binary"));
-    m.def("serialize_read_binary_generic", &serialize_read_binary_generic, "Fname"_a, cxx_python_rules_nb::doc("Skeleton::serialize_read_binary_generic"));
-    m.def("serialize_write_binary", nb::overload_cast<const std::shared_ptr<GenericObject> &>(&serialize_write_binary), "Obj"_a, cxx_python_rules_nb::doc("Skeleton::serialize_write_binary"));
-    m.def("serialize_read_binary", &serialize_read_binary, "Data"_a, cxx_python_rules_nb::doc("Skeleton::serialize_read_binary"));
+    m.def("serialize_write", &serialize_write, "fname"_a, "obj"_a, cxx_python_rules_nb::doc("Skeleton::serialize_write"));
+    m.def("serialize_write_string", &serialize_write_string, "obj"_a, cxx_python_rules_nb::doc("Skeleton::serialize_write_string"));
+    m.def("serialize_read_generic", &serialize_read_generic, "fname"_a, cxx_python_rules_nb::doc("Skeleton::serialize_read_generic"));
+    m.def("serialize_read_generic_string", &serialize_read_generic_string, "data"_a, cxx_python_rules_nb::doc("Skeleton::serialize_read_generic_string"));
+    m.def("serialize_write_binary", nb::overload_cast<const std::string &, const std::shared_ptr<GenericObject> &>(&serialize_write_binary), "fname"_a, "obj"_a, cxx_python_rules_nb::doc("Skeleton::serialize_write_binary"));
+    m.def("serialize_read_binary_generic", &serialize_read_binary_generic, "fname"_a, cxx_python_rules_nb::doc("Skeleton::serialize_read_binary_generic"));
+    m.def("serialize_write_binary", nb::overload_cast<const std::shared_ptr<GenericObject> &>(&serialize_write_binary), "obj"_a, cxx_python_rules_nb::doc("Skeleton::serialize_write_binary"));
+    m.def("serialize_read_binary", &serialize_read_binary, "data"_a, cxx_python_rules_nb::doc("Skeleton::serialize_read_binary"));
 }

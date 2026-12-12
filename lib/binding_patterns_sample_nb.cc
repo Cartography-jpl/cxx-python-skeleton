@@ -18,7 +18,7 @@ template<class A, class B> void bind_pair(nb::module_& m, const char* Name)
                   nb::is_weak_referenceable());
   c.def(nb::new_(
             [](const A& X, const B& Y) { return std::make_shared<P>(X, Y); }),
-        "X"_a, "Y"_a);
+        "x"_a, "y"_a);
   c.def("first", &P::first, doc("first"));
   c.def("second", &P::second, doc("second"));
   cxx_python_rules_nb::printable(c);
@@ -47,32 +47,32 @@ void init_binding_patterns_sample(nb::module_& m)
     c.def(nb::new_([](double V, OperatorEnumSample::access_type Access) {
             return std::make_shared<OperatorEnumSample>(V, Access);
           }),
-          "V"_a = 0.0, "Access"_a = OperatorEnumSample::READ);
+          "v"_a = 0.0, "access"_a = OperatorEnumSample::READ);
     c.def("value", &OperatorEnumSample::value, doc("value"));
     c.def("access", &OperatorEnumSample::access, doc("access"));
     // The python name differs from the C++ one.
-    c.def("append", &OperatorEnumSample::push_back, "V"_a, doc("push_back"));
+    c.def("append", &OperatorEnumSample::push_back, "v"_a, doc("push_back"));
     // nb::is_operator(): another type gives NotImplemented (so python
     // tries the other operand, or == is False), not a TypeError.
-    c.def("__eq__", &OperatorEnumSample::operator==, "V"_a, nb::is_operator(),
+    c.def("__eq__", &OperatorEnumSample::operator==, "v"_a, nb::is_operator(),
           doc("operator=="));
     // == compares values and the object can change (append, +=), so
     // python's rule applies: no hash.
     cxx_python_rules_nb::unhashable(c);
-    c.def("__lt__", &OperatorEnumSample::operator<, "V"_a, nb::is_operator(),
+    c.def("__lt__", &OperatorEnumSample::operator<, "v"_a, nb::is_operator(),
           doc("operator<"));
     // An in-place operator returns the object itself, not a copy.
     c.def("__iadd__",
           nb::overload_cast<const OperatorEnumSample&>(
               &OperatorEnumSample::operator+=),
-          "V"_a, nb::is_operator(), nb::rv_policy::reference_internal,
+          "v"_a, nb::is_operator(), nb::rv_policy::reference_internal,
           doc("operator+="));
     c.def("__iadd__",
-          nb::overload_cast<double>(&OperatorEnumSample::operator+=), "V"_a,
+          nb::overload_cast<double>(&OperatorEnumSample::operator+=), "v"_a,
           nb::is_operator(), nb::rv_policy::reference_internal,
           doc("operator+="));
     c.def("__neg__", &OperatorEnumSample::operator-, doc("operator-"));
-    c.def("__call__", &OperatorEnumSample::operator(), "X"_a,
+    c.def("__call__", &OperatorEnumSample::operator(), "x"_a,
           doc("operator()"));
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::register_type<OperatorEnumSample>();
@@ -84,14 +84,14 @@ void init_binding_patterns_sample(nb::module_& m)
     nb::class_<ArrayOfObjectSample> c(m, "ArrayOfObjectSample", doc(),
                                       nb::dynamic_attr(),
                                       nb::is_weak_referenceable());
-    c.def_static("make3", &ArrayOfObjectSample::make3, "V"_a, doc("make3"));
-    c.def_static("sum3", &ArrayOfObjectSample::sum3, "A"_a, doc("sum3"));
-    c.def_static("make2d", &ArrayOfObjectSample::make2d, "Nrow"_a, "Ncol"_a,
+    c.def_static("make3", &ArrayOfObjectSample::make3, "v"_a, doc("make3"));
+    c.def_static("sum3", &ArrayOfObjectSample::sum3, "a"_a, doc("sum3"));
+    c.def_static("make2d", &ArrayOfObjectSample::make2d, "nrow"_a, "ncol"_a,
                  doc("make2d"));
-    c.def_static("sum2d", &ArrayOfObjectSample::sum2d, "A"_a, doc("sum2d"));
+    c.def_static("sum2d", &ArrayOfObjectSample::sum2d, "a"_a, doc("sum2d"));
     c.def_static("complex_array", &ArrayOfObjectSample::complex_array,
                  doc("complex_array"));
-    c.def_static("complex_sum", &ArrayOfObjectSample::complex_sum, "A"_a,
+    c.def_static("complex_sum", &ArrayOfObjectSample::complex_sum, "a"_a,
                  doc("complex_sum"));
   }
   {
@@ -101,7 +101,7 @@ void init_binding_patterns_sample(nb::module_& m)
         m, "TwoPrintableSample", doc());
     c.def(nb::new_(
               [](double V) { return std::make_shared<TwoPrintableSample>(V); }),
-          "V"_a);
+          "v"_a);
     cxx_python_rules_nb::printable_via<OperatorEnumSample>(c);
     // The C++ bases that aren't the nanobind base, for the stub
     // (stub_postprocess.py) and for python code adding methods to them.

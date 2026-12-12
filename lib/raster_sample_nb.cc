@@ -59,10 +59,10 @@ void init_raster_sample(nb::module_& m)
                                nb::is_weak_referenceable());
     c.def_prop_ro("number_line", &RasterSample::number_line);
     c.def_prop_ro("number_sample", &RasterSample::number_sample);
-    c.def("read", &RasterSample::read, "Lstart"_a, "Sstart"_a, "Number_line"_a,
-          "Number_sample"_a, doc("read"));
-    c.def("read_with_pad", &RasterSample::read_with_pad, "Lstart"_a, "Sstart"_a,
-          "Number_line"_a, "Number_sample"_a, "Fill_value"_a = 0,
+    c.def("read", &RasterSample::read, "lstart"_a, "sstart"_a, "number_line"_a,
+          "number_sample"_a, doc("read"));
+    c.def("read_with_pad", &RasterSample::read_with_pad, "lstart"_a, "sstart"_a,
+          "number_line"_a, "number_sample"_a, "fill_value"_a = 0,
           doc("read_with_pad"));
     // Reads into the caller's numpy array without a copy, so the argument
     // must be a writable int32 array (noconvert).
@@ -72,13 +72,13 @@ void init_raster_sample(nb::module_& m)
            const out_array& Res) {
           self.read_into_checked(Lstart, Sstart, to_view(Res));
         },
-        "Lstart"_a, "Sstart"_a, "Res"_a.noconvert(),
+        "lstart"_a, "sstart"_a, "res"_a.noconvert(),
         "Fill the writable int32 numpy array Res (any strides) with the\n"
         "data starting at Lstart, Sstart; the size read is Res.shape.");
     c.def("write",
           nb::overload_cast<int, int, const blitz::Array<int, 2>&>(
               &RasterSample::write),
-          "Lstart"_a, "Sstart"_a, "V"_a, doc("write"));
+          "lstart"_a, "sstart"_a, "v"_a, doc("write"));
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::register_type<RasterSample>();
   }
@@ -90,11 +90,11 @@ void init_raster_sample(nb::module_& m)
             return std::make_shared<MemoryRasterSample>(
                 Number_line, Number_sample, Fill_value);
           }),
-          "Number_line"_a, "Number_sample"_a, "Fill_value"_a = 0);
+          "number_line"_a, "number_sample"_a, "fill_value"_a = 0);
     c.def(nb::new_([](const blitz::Array<int, 2>& Data) {
             return std::make_shared<MemoryRasterSample>(Data);
           }),
-          "Data"_a);
+          "data"_a);
     c.def_prop_ro("data", &MemoryRasterSample::data, doc("data"));
     cxx_python_rules_nb::register_type<MemoryRasterSample>();
   }
@@ -106,7 +106,7 @@ void init_raster_sample(nb::module_& m)
             return std::make_shared<BufferRasterSample>(Number_line,
                                                         Number_sample);
           }),
-          "Number_line"_a, "Number_sample"_a);
+          "number_line"_a, "number_sample"_a);
     c.def_prop_ro("number_copy", &BufferRasterSample::number_copy);
     cxx_python_rules_nb::register_type<BufferRasterSample>();
   }
@@ -118,7 +118,7 @@ void init_raster_sample(nb::module_& m)
             return std::make_shared<SubRasterSample>(
                 Full, Lstart, Sstart, Number_line, Number_sample);
           }),
-          "Full"_a, "Lstart"_a, "Sstart"_a, "Number_line"_a, "Number_sample"_a);
+          "full"_a, "lstart"_a, "sstart"_a, "number_line"_a, "number_sample"_a);
     c.def_prop_ro("full", &SubRasterSample::full, doc("full"));
     cxx_python_rules_nb::register_type<SubRasterSample>();
   }
@@ -128,8 +128,8 @@ void init_raster_sample(nb::module_& m)
         m, "CalcRasterSample", doc());
     // Abstract: only a python subclass can be constructed (nb::init would
     // construct the trampoline for CalcRasterSample itself too).
-    cxx_python_rules_nb::abstract_init<int, int>(c, "Number_line"_a,
-                                                 "Number_sample"_a);
+    cxx_python_rules_nb::abstract_init<int, int>(c, "number_line"_a,
+                                                 "number_sample"_a);
     // The protected scratch array, as a writable numpy view (geocal's
     // %python_attribute2_nonconst(data, data_ptr, ...)). A view of the
     // current array: get it again after each resize (each calc).
@@ -142,7 +142,7 @@ void init_raster_sample(nb::module_& m)
     cxx_python_rules_nb::register_type<CalcRasterSample>();
     cxx_python_rules_nb::register_alias<PyCalcRasterSample, CalcRasterSample>();
   }
-  m.def("copy_raster", &copy_raster, "In"_a, "Out"_a, "Tile_line"_a = 100,
-        "Tile_sample"_a = 100,
+  m.def("copy_raster", &copy_raster, "in_"_a, "out"_a, "tile_line"_a = 100,
+        "tile_sample"_a = 100,
         cxx_python_rules_nb::doc("Skeleton::copy_raster"));
 }

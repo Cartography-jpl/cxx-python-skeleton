@@ -26,7 +26,8 @@ as ordinary nanobind code (cxx_python_rules/nanobind/README.md, "Rules for
 binding code"): member pointers, nb::overload_cast for overloads, "name"_a
 arguments, a cxx_python_rules_nb::docs helper per class, "using namespace"
 for the library's namespace, and lambdas only where they do something.
-Check the result: keyword names come from the .i parameter names, and
+Check the result: keyword names come from the .i parameter names (lower
+snake case, through the rule in keyword_names.py and --keyword-table), and
 .none() is only added with --allow-none.
 
 The .i files are the specification of the python API, so the output
@@ -115,6 +116,9 @@ import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from keyword_names import keyword_name, read_table
 
 # ---------------------------------------------------------------------------
 # Parsing helpers
@@ -694,8 +698,12 @@ class Converter:
         director_macro: str,
         prefix: str = "nb",
         allow_none: bool = False,
+        keyword_table: dict[str, str] | None = None,
     ):
         self.prefix = prefix
+        # Keyword names: the C++ parameter names through the rule of
+        # keyword_names.py, with this table of exceptions.
+        self.keyword_table = keyword_table or {}
         # Add .none() to every shared_ptr argument (what SWIG accepted). Off by
         # default: with .none() on a parameter C++ dereferences, python
         # crashes; add it by hand where C++ accepts a null pointer.
@@ -1673,13 +1681,21 @@ class Converter:
         name = m.group(2).replace(f"{self.ns}::", "")
         return name in self.classes or self.qualify(m.group(2)) in self.instances
 
+    @staticmethod
+    def keyword_context(f: Func) -> str:
+        """The context of a keyword table entry for f (keyword_names.py):
+        Class.__init__ for a constructor, else the python name."""
+        if f.owner and f.name == f.owner.split("::")[-1]:
+            return f"{f.name}.__init__"
+        return f.pyname or f.name
+
     def arg_names(self, f: Func) -> str:
         res = []
         for i, p in enumerate(f.params):
             if p.name.startswith("OUTPUT"):
                 continue
             n = (
-                p.name
+                keyword_name(p.name, self.keyword_table, self.keyword_context(f))
                 if not p.name.startswith(("SHARED_PTR_NO_OWN", "FORCE_COPY"))
                 else f"arg{i}"
             )
@@ -1831,7 +1847,7 @@ class Converter:
         if a.kind == "python_attribute_with_set_virtual":
             return [
                 f'    c.def("_v_{a.pyname}", {getter});',
-                f'    c.def("_v_{a.pyname}", {setter}, "V"_a);',
+                f'    c.def("_v_{a.pyname}", {setter}, "v"_a);',
                 (
                     f'    c.def_prop_rw("{a.pyname}", [](nb::handle self) {{ return self.attr("_v_{a.pyname}")(); }}, '
                     f'[](nb::handle self, nb::handle v) {{ self.attr("_v_{a.pyname}")(v); }}, {doc});'
@@ -2089,6 +2105,14 @@ class Converter:
             for f in ctors:
                 types = ", ".join(self.qualify(p.type) for p in f.params)
                 if ci.director:
+                    # nb::init passes the arguments on as they are, so a
+                    # FORCE_COPY argument isn't copied here: say so in the
+                    # output, for a hand edit.
+                    if any(p.name == "FORCE_COPY" for p in f.params):
+                        body.append(
+                            "    // FORCE_COPY argument not copied (director class): "
+                            "copy it by hand"
+                        )
                     body.append(f"    c.def(nb::init<{types}>(){self.arg_names(f)});")
                 else:
                     nm = [
@@ -2102,8 +2126,14 @@ class Converter:
                     # object to it), as for methods (ptype).
                     pts = [self.ptype(p.type) for p in f.params]
                     lp = ", ".join(f"{t} {n}" for t, n in zip(pts, nm))
+                    # FORCE_COPY: the argument (a blitz array) is a view of
+                    # the caller's numpy array, so copy it, as for methods
+                    # (call_args). This was missing, so constructors kept the
+                    # caller's array (geocal NB3).
                     an = ", ".join(
-                        f"*{n}"
+                        f"{n}.copy()"
+                        if p.name == "FORCE_COPY"
+                        else f"*{n}"
                         if t.startswith("const std::shared_ptr<")
                         and not self.qualify(p.type).startswith("const std::shared_ptr")
                         else n
@@ -2424,6 +2454,11 @@ def main(argv: list[str] | None = None) -> int:
         "by default add it by hand where C++ accepts a null pointer",
     )
     ap.add_argument(
+        "--keyword-table",
+        type=Path,
+        help="the project's table of keyword name exceptions (keyword_names.py)",
+    )
+    ap.add_argument(
         "--dry-run", action="store_true", help="write no files (use with --summary)"
     )
     ap.add_argument(
@@ -2442,6 +2477,7 @@ def main(argv: list[str] | None = None) -> int:
         args.director_serialization_macro,
         args.prefix,
         args.allow_none,
+        read_table(args.keyword_table),
     )
     # A file that can't be read is reported and left out; the run goes on.
     for f in args.files:

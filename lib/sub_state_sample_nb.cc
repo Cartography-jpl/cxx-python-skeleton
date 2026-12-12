@@ -99,7 +99,7 @@ void bind_sub_state_like(nb::module_& m, const char* Name, const char* Doc_name)
   // Abstract (Base's pure virtual function): only a python subclass can
   // be constructed.
   cxx_python_rules_nb::abstract_init<>(c);
-  cxx_python_rules_nb::abstract_init<std::vector<double>>(c, "Coeff"_a);
+  cxx_python_rules_nb::abstract_init<std::vector<double>>(c, "coeff"_a);
   using cxx_python_rules_nb::trampoline_tag;
   c.def(
       "sub_state_size",
@@ -116,7 +116,7 @@ void bind_sub_state_like(nb::module_& m, const char* Name, const char* Doc_name)
           return self.S::state_name(I);
         return self.state_name(I);
       },
-      "I"_a, doc("state_name"));
+      "i"_a, doc("state_name"));
   c.def(
       "update_sub_state",
       [](S& self, const std::vector<double>& Coeff) {
@@ -124,7 +124,7 @@ void bind_sub_state_like(nb::module_& m, const char* Name, const char* Doc_name)
           return self.S::update_sub_state(Coeff);
         return self.update_sub_state(Coeff);
       },
-      "Coeff"_a, doc("update_sub_state"));
+      "coeff"_a, doc("update_sub_state"));
   c.def_prop_ro("coefficient", &S::coefficient, doc("coefficient"));
   c.def("state_names", &S::state_names, doc("state_names"));
   cxx_python_rules_nb::pickle_serialization(c);
@@ -158,7 +158,7 @@ void init_sub_state_sample(nb::module_& m)
     const auto doc = cxx_python_rules_nb::docs("Skeleton::CorrectionLike");
     nb::class_<CorrectionLike> c(m, "CorrectionLike", doc(), nb::dynamic_attr(),
                                  nb::is_weak_referenceable());
-    c.def("apply_correction", &CorrectionLike::apply_correction, "V"_a,
+    c.def("apply_correction", &CorrectionLike::apply_correction, "v"_a,
           doc("apply_correction"));
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::register_type<CorrectionLike>();
@@ -175,7 +175,7 @@ void init_sub_state_sample(nb::module_& m)
                PyPressureImpBaseLike>
         c(m, "PressureImpBaseLike", doc());
     cxx_python_rules_nb::abstract_init<>(c);
-    cxx_python_rules_nb::abstract_init<std::vector<double>>(c, "Coeff"_a);
+    cxx_python_rules_nb::abstract_init<std::vector<double>>(c, "coeff"_a);
     using cxx_python_rules_nb::trampoline_tag;
     c.def(
         "surface_pressure",
@@ -192,12 +192,12 @@ void init_sub_state_sample(nb::module_& m)
     cxx_python_rules_nb::register_alias<PyPressureImpBaseLike,
                                         PressureImpBaseLike>();
   }
-  m.def("pressure_state_names", &pressure_state_names, "S"_a,
+  m.def("pressure_state_names", &pressure_state_names, "s"_a,
         cxx_python_rules_nb::doc("Skeleton::pressure_state_names"));
-  m.def("correction_state_names", &correction_state_names, "S"_a,
+  m.def("correction_state_names", &correction_state_names, "s"_a,
         cxx_python_rules_nb::doc("Skeleton::correction_state_names"));
-  m.def("surface_pressure_of", &surface_pressure_of, "P"_a,
+  m.def("surface_pressure_of", &surface_pressure_of, "p"_a,
         cxx_python_rules_nb::doc("Skeleton::surface_pressure_of"));
-  m.def("corrected", &corrected, "C"_a, "V"_a,
+  m.def("corrected", &corrected, "c"_a, "v"_a,
         cxx_python_rules_nb::doc("Skeleton::corrected"));
 }

@@ -43,66 +43,66 @@ void init_serialize_function(nb::module_& m)
       [](const std::filesystem::path& Fname, const Obj& O) {
         serialize_write(Fname, O);
       },
-      "Fname"_a, "Obj"_a.none(), doc("Skeleton::serialize_write"));
+      "fname"_a, "obj"_a.none(), doc("Skeleton::serialize_write"));
   // The XML archive is bytes: the pickle of a python subclass object in
   // it isn't valid UTF-8.
   m.def(
       "serialize_write_string",
       [](const Obj& O) { return to_bytes(serialize_write_string(O)); },
-      "Obj"_a.none(), doc("Skeleton::serialize_write_string"));
+      "obj"_a.none(), doc("Skeleton::serialize_write_string"));
   m.def(
       "serialize_read_generic",
       [](const std::filesystem::path& Fname) {
         return serialize_read_generic(Fname);
       },
-      "Fname"_a, doc("Skeleton::serialize_read_generic"));
+      "fname"_a, doc("Skeleton::serialize_read_generic"));
   m.def(
       "serialize_read_generic_string",
       [](const nb::bytes& Data) {
         return serialize_read_generic_string(to_view(Data));
       },
-      "Data"_a, doc("Skeleton::serialize_read_generic_string"));
+      "data"_a, doc("Skeleton::serialize_read_generic_string"));
   m.def(
       "serialize_read_generic_string",
       [](const nb::str& Data) {
         return serialize_read_generic_string(from_str(Data));
       },
-      "Data"_a, doc("Skeleton::serialize_read_generic_string"));
+      "data"_a, doc("Skeleton::serialize_read_generic_string"));
   m.def(
       "serialize_write_binary",
       [](const std::filesystem::path& Fname, const Obj& O) {
         serialize_write_binary(Fname, O);
       },
-      "Fname"_a, "Obj"_a.none(), doc("Skeleton::serialize_write_binary"));
+      "fname"_a, "obj"_a.none(), doc("Skeleton::serialize_write_binary"));
   m.def(
       "serialize_read_binary_generic",
       [](const std::filesystem::path& Fname) {
         return serialize_read_binary_generic(Fname);
       },
-      "Fname"_a, doc("Skeleton::serialize_read_binary_generic"));
+      "fname"_a, doc("Skeleton::serialize_read_binary_generic"));
   m.def(
       "serialize_write_binary_string",
       [](const Obj& O) { return to_bytes(serialize_write_binary_string(O)); },
-      "Obj"_a.none(), doc("Skeleton::serialize_write_binary_string"));
+      "obj"_a.none(), doc("Skeleton::serialize_write_binary_string"));
   m.def(
       "serialize_read_binary_generic_string",
       [](const nb::bytes& Data) {
         return serialize_read_binary_generic_string(to_view(Data));
       },
-      "Data"_a, doc("Skeleton::serialize_read_binary_generic_string"));
+      "data"_a, doc("Skeleton::serialize_read_binary_generic_string"));
   m.def(
       "serialize_read_binary_generic_string",
       [](const nb::bytes& Data, const std::filesystem::path& Base_dir) {
         return serialize_read_binary_generic_string(to_view(Data), Base_dir);
       },
-      "Data"_a, "Base_dir"_a,
+      "data"_a, "base_dir"_a,
       doc("Skeleton::serialize_read_binary_generic_string"));
   m.def(
       "set_archive_base_directory",
       [](const std::filesystem::path& Dir) {
         return set_archive_base_directory(Dir).string();
       },
-      "Dir"_a, doc("Skeleton::set_archive_base_directory"));
+      "dir"_a, doc("Skeleton::set_archive_base_directory"));
   m.def(
       "archive_base_directory",
       []() { return archive_base_directory().string(); },

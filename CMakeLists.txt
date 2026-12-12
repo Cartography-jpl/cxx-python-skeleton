@@ -264,6 +264,8 @@ file(GLOB LIB_HEADERS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lib/*.h)
 set(NB_DOC ${CMAKE_CURRENT_BINARY_DIR}/nb_docstrings.cc)
 set(NB_DOC_STAMP ${CMAKE_CURRENT_BINARY_DIR}/nb_docstrings.stamp)
 set(DOXY2NANOBIND ${CMAKE_CURRENT_SOURCE_DIR}/cxx_python_rules/nanobind/doxy2nanobind.py)
+# The keyword name exceptions (cxx_python_rules/nanobind/keyword_names.py)
+set(NB_KEYWORD_TABLE ${CMAKE_CURRENT_SOURCE_DIR}/lib/nb_keyword_table.txt)
 # nb_docstrings.cc is only replaced if its contents change (a byproduct of
 # the stamp, so Ninja doesn't recompile it otherwise), as in nanobind.am.
 if(DOXYGEN)
@@ -280,11 +282,12 @@ endif()
 add_custom_command(OUTPUT ${NB_DOC_STAMP} BYPRODUCTS ${NB_DOC}
   COMMAND ${CMAKE_COMMAND} -E rm -rf nb_doc
   ${NB_DOC_DOXYGEN}
-  COMMAND ${Python_EXECUTABLE} ${DOXY2NANOBIND} ${NB_DOC_XML} ${NB_DOC}.tmp
+  COMMAND ${Python_EXECUTABLE} ${DOXY2NANOBIND} ${NB_DOC_XML} ${NB_DOC}.tmp ${NB_KEYWORD_TABLE}
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${NB_DOC}.tmp ${NB_DOC}
   COMMAND ${CMAKE_COMMAND} -E rm -rf nb_doc ${NB_DOC}.tmp
   COMMAND ${CMAKE_COMMAND} -E touch ${NB_DOC_STAMP}
   DEPENDS ${LIB_HEADERS} ${RULES_HEADERS} ${LIB_SRC} ${DOXY2NANOBIND}
+    ${CMAKE_CURRENT_SOURCE_DIR}/cxx_python_rules/nanobind/keyword_names.py ${NB_KEYWORD_TABLE}
   WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} VERBATIM)
 add_custom_target(nb_docstrings DEPENDS ${NB_DOC_STAMP})
 

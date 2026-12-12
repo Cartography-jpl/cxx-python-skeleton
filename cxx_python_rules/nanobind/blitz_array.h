@@ -40,6 +40,11 @@
 //    method returning such an array, and only then, the view also keeps the
 //    object (self) alive. An array with its own memory (a copy, e.g. a
 //    raster read) doesn't, so dropping the object still closes its file.
+//  * A result returned by value whose memory is shared (a by-value copy
+//    of a member, which blitz shares rather than copies) or not blitz's
+//    own is copied first: python gets a value, not a live view of the
+//    member that changes when the object does (geocal review BA8). A fresh
+//    result isn't copied. A const& result stays a read only view.
 #include <nanobind/nanobind.h>
 #include <nanobind/ndarray.h>
 #include "blitz_mdspan.h"
@@ -439,11 +444,42 @@ template<class T, int N> struct type_caster<blitz::Array<T, N>> {
   {
     return convert(v, false, list);
   }
+  // A result returned by value. nanobind calls this overload only for a
+  // true temporary (a const& result takes the one above, a read only view).
+  // If its memory is shared (a by-value copy of a member, a cache or a
+  // python array: more than one reference to the block; or memory blitz
+  // doesn't own, no block at all), python gets a copy: a view would change
+  // when the C++ object does (MapInfo.transform after change_to_geodetic360,
+  // a saved parameter_mask after a fit_ setter; geocal code quality review
+  // BA8). A fresh result (one reference) isn't copied.
   static handle from_cpp(Value&& v, rv_policy, cleanup_list* list) noexcept
   {
+    if(shares_memory(v)) {
+      try {
+        Value c(v.copy());
+        return convert(c, false, list);
+      } catch(const std::exception& e) {
+        PyErr_SetString(PyExc_RuntimeError, e.what());
+        return handle();
+      }
+    }
     return convert(v, false, list);
   }
 private:
+  // blitz's numReferences() is protected; a pointer to it taken through a
+  // derived class can be applied to any array.
+  struct RefCount : blitz::MemoryBlockReference<T> {
+    static int count(const blitz::MemoryBlockReference<T>& R)
+    {
+      return (R.*&RefCount::numReferences)();
+    }
+  };
+  // True if v's memory is shared (more than one reference to its block)
+  // or not v's own (no block, -1).
+  static bool shares_memory(const Value& v)
+  {
+    return v.size() != 0 && RefCount::count(v) != 1;
+  }
   // True if value is a view of the python array itself, which is
   // writable.
   bool shares_writable = false;

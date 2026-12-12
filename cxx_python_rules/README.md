@@ -15,35 +15,22 @@ this. A more full example can be found at
 Getting the rules into a repository
 -----------------------------------
 
-Normally you use git subtree to put this cxx_python_rules. So assuming this has
-been added as a remote cxx-python-rules-repo you would do something like:
+The rules are copied as files, not merged with git subtree. The skeleton
+([cxx-python-skeleton](https://github.jpl.nasa.gov/Cartography/cxx-python-skeleton))
+has the canonical copy; a project copies `cxx_python_rules/` from it and
+commits the copy, naming the skeleton commit in the message (geocal:
+"Phase 6 step 1: copy cxx_python_rules/ from cxx-python-skeleton
+(modernize fe36707), unchanged", "Rules library copied back from
+cxx-python-skeleton (c4970bf, 156d817)", "rules library copied from
+skeleton 180f2fd"; `git log --oneline -- cxx_python_rules` lists them).
+A fix made in a project's copy is copied back to the skeleton by hand, and
+then from there to the other projects. To see how a copy differs from the
+skeleton, compare the directories:
 
-    git subtree pull --prefix cxx_python_rules cxx-python-rules-repo master
-	
-If you make local changes that should be shared with other repository, you
-can go the opposite direction with:
+    diff -r ../cxx-python-skeleton/cxx_python_rules cxx_python_rules
 
-    git subtree push --prefix cxx_python_rules cxx-python-rules-repo master
-	
-We can look at differences with upstream:
-
-    git fetch cxx-python-rules-repo
-	git diff HEAD:cxx_python_rules cxx-python-rules-repo/master
-
-The initial creation of the subtree in a new repository is by:
-
-    git subtree add --prefix cxx_python_rules cxx-python-rules-repo master
-
-Sometimes you will get errors saying "Updates were rejected because the
-tip of current branch is behind." First do a subtree pull if you haven't,
-this may be real. But you might get this even if a pull says everything
-is up to date. This appears to be a bug in subtree, see description at
-http://stackoverflow.com/questions/13756055/git-subtree-subtree-up-to-date-but-cant-push
-
-Can try 
-
-    git push cxx-python-rules-repo `git subtree split --prefix cxx_python_rules master`:master --force
-
+(The older `cxx-python-rules` repository, and the `git subtree` workflow
+that used it, are from the SWIG version of the rules.)
 
 Classes needed in code that uses this
 -------------------------------------
@@ -93,16 +80,18 @@ has are kept between `// sample only:` and `// end sample only`.
 Relative file names inside an archive (an object that opens a file in its
 `load()`) are relative to the archive's directory: reading an archive from
 a file sets a per-thread *archive base directory* (`serialize_function.h`),
-and such an object opens `resolve_archive_path(name)`. Python pickles made
-with `pickle_serialization_dir` load with the directory they were made in,
-and `archive_base_directory_scope(dir)` (python) or `ArchiveBaseDirectory`
-(C++) sets it for a block of code. This replaced changing the process's
-current directory during a load in the C++ readers, which broke relative
-file access on every other thread. `read_shelve` (`cxx_shelve.py`) still
-changes to the shelve's directory while it reads as well, so code that
-opens files by relative name without the resolver (a python class's
-`__setstate__`, a C++ class not converted yet) keeps working; don't read
-shelves while other threads use relative file names. `lib/DirectorNotes.md`
+and such an object opens `resolve_archive_path(name)`. Writing an archive
+to a file sets a per-thread *archive write directory*, and
+`archive_save_path(written, resolved)` gives the name to save: the written
+one if it still names the file from there, otherwise one relative to it
+(or absolute for a string written at the top level, e.g. a pickle).
+Python pickles made with `pickle_serialization_dir` load with the
+directory they were made in, and `archive_base_directory_scope(dir)` and
+`archive_write_directory_scope(dir)` (python) or `ArchiveBaseDirectory`
+and `ArchiveWriteDirectory` (C++) set them for a block of code (e.g.
+`read_shelve` and `write_shelve` for a jsonpickle `.json` file). Nothing
+changes the process's current directory during a load, which broke
+relative file access on every other thread. `lib/DirectorNotes.md`
 describes python subclasses of C++ classes (ownership, `weak_ptr`,
 serialization, threads).
 
@@ -333,5 +322,9 @@ Autotools: `cxx_python_rules.am` (C++ support code) and `nanobind/nanobind.am`
 the comment at the top of `nanobind.am` for the variables to set.
 
 `config/m4/ax_pkg_swig.m4`, `ax_swig_enable_cxx.m4` and `ax_swig_python.m4` are
-unused here. They come with the shared `config/m4` subtree, and geocal uses
-them until its bindings are converted.
+unused here. They come with the shared `config/m4` directory; projects
+whose bindings are still SWIG use them.
+
+`nanobind/i_to_nanobind.py`, the one-time converter from SWIG `.i` files, is
+kept for projects still converting (ECOSTRESS). geocal's bindings are
+converted, and geocal no longer uses it.

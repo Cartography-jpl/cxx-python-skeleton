@@ -19,6 +19,12 @@ import textwrap
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from keyword_names import keyword_name, read_table
+
+# The project's keyword table (main sets it from the third argument).
+KEYWORD_TABLE: dict[str, str] = {}
+
 
 def text_of(node) -> str:
     """Plain text of a doxygen description node, with paragraphs and lists."""
@@ -42,8 +48,12 @@ def text_of(node) -> str:
                     out.append("".join(buf).strip())
                     buf = []
                     for item in c.findall("parameteritem"):
+                        # The python keyword names (keyword_names.py), so
+                        # help() matches the signature; the descriptions
+                        # keep the C++ names.
                         names = ", ".join(
-                            "".join(x.itertext()) for x in item.iter("parametername")
+                            keyword_name("".join(x.itertext()), KEYWORD_TABLE)
+                            for x in item.iter("parametername")
                         )
                         desc = text_of(item.find("parameterdescription"))
                         out.append(f"{names}: {desc}")
@@ -89,12 +99,31 @@ def describe(node) -> str:
     return "\n\n".join(p for p in parts if p)
 
 
+def python_argsstring(md, context: str) -> str:
+    """The member's argsstring with the parameter names as python keyword
+    names (keyword_names.py)."""
+    args = md.findtext("argsstring") or ""
+    for p in md.findall("param"):
+        dn = p.findtext("declname")
+        if dn:
+            args = re.sub(
+                rf"\b{re.escape(dn)}\b", keyword_name(dn, KEYWORD_TABLE, context), args
+            )
+    return args
+
+
 def main() -> int:
     xmldir, outfile = Path(sys.argv[1]), Path(sys.argv[2])
+    # Optional: the project's table of keyword name exceptions
+    if len(sys.argv) > 3 and sys.argv[3]:
+        KEYWORD_TABLE.update(read_table(sys.argv[3]))
     table: dict[str, list[str]] = {}
     # Names doxygen knows that have no documentation: not in the table,
     # but known to exist (doc() reports a name in neither as missing).
     known: set[str] = set()
+    # A free function in a \ingroup group is written in the group's
+    # compound, not its namespace's (taken once if in more than one group).
+    seen: set[str] = set()
     if xmldir.is_dir():
         for f in sorted(xmldir.glob("*.xml")):
             if f.name == "index.xml":
@@ -102,27 +131,45 @@ def main() -> int:
             root = ET.parse(f).getroot()
             for cd in root.iter("compounddef"):
                 kind = cd.get("kind")
-                if kind not in ("class", "struct", "namespace"):
+                if kind not in ("class", "struct", "namespace", "group"):
                     continue
                 cname = cd.findtext("compoundname") or ""
                 if "anonymous_namespace" in cname or "@" in cname:
                     continue
-                if kind != "namespace":
+                if kind in ("class", "struct"):
                     d = describe(cd)
                     if d:
                         table.setdefault(cname, []).append(d)
                     else:
                         known.add(cname)
                 for md in cd.iter("memberdef"):
-                    if md.get("kind") not in ("function", "variable"):
+                    if md.get("kind") not in (
+                        "function",
+                        "variable",
+                        "typedef",
+                        "enum",
+                    ):
                         continue
                     name = md.findtext("name") or ""
+                    if kind == "group":
+                        # The C++ name (Ns::f), not the group's.
+                        qname = md.findtext("qualifiedname") or name
+                        if qname in seen:
+                            continue
+                        seen.add(qname)
+                    else:
+                        qname = f"{cname}::{name}"
                     d = describe(md)
                     if not d:
-                        known.add(f"{cname}::{name}")
+                        known.add(qname)
                         continue
-                    sig = name + (md.findtext("argsstring") or "")
-                    table.setdefault(f"{cname}::{name}", []).append(f"{sig}\n{d}")
+                    if md.get("kind") in ("typedef", "enum"):
+                        table.setdefault(qname, []).append(d)
+                        continue
+                    short = cname.split("::")[-1]
+                    context = f"{name}.__init__" if name == short else name
+                    sig = name + python_argsstring(md, context)
+                    table.setdefault(qname, []).append(f"{sig}\n{d}")
     # The table is plain constant data (an array of pointer pairs) that is
     # put into the map at run time. A std::map initializer list this long
     # takes the optimizer minutes to compile (geocal's 7000 entries: over

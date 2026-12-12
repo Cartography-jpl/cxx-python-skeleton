@@ -15,7 +15,7 @@ void init_thread_example(nb::module_& m)
   // Release the GIL while waiting for the worker threads, so a python
   // override called on a worker can take it (the trampoline does).
   // Without this it deadlocks.
-  c.def_static("run", &ThreadExample::run, "Obj"_a, "V"_a, "Number_thread"_a,
+  c.def_static("run", &ThreadExample::run, "obj"_a, "v"_a, "number_thread"_a,
                nb::call_guard<nb::gil_scoped_release>(), doc("run"));
   cxx_python_rules_nb::printable(c);
   cxx_python_rules_nb::register_type<ThreadExample>();

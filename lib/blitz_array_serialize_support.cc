@@ -1,6 +1,7 @@
 #include "blitz_array_serialize_support.h"
 #include "skeleton_serialize_support.h"
 #include "skeleton_exception.h"
+#include "blitz_mdspan.h"
 
 #ifdef SKELETON_HAVE_BOOST_SERIALIZATION
 #include <boost/serialization/array.hpp>
@@ -53,10 +54,10 @@ blitz::Array<T, N> row_major(const blitz::Array<T, N>& A)
           "Can't serialize a blitz::Array with a nonzero base (lbound({}) = "
           "{}): the archive format doesn't record the base",
           i, A.lbound(i));
-  bool direct = A.isStorageContiguous();
-  for(int i = 0; i < N && direct; ++i)
-    direct = A.isRankStoredAscending(i) && A.ordering(i) == N - 1 - i;
-  if(direct)
+  // Tested on the strides: an array from python (to_blitz) has blitz's
+  // C ordering() whatever its layout, so a Fortran order or transposed
+  // one was written transposed.
+  if(CXX_PYTHON_RULES_NAMESPACE::is_c_contiguous(A))
     return A;
   blitz::Array<T, N> res(A.shape());
   res = A;

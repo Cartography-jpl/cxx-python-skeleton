@@ -14,7 +14,7 @@ void init_with_parameter_like(nb::module_& m)
     nb::class_<WithParameterLike> c(m, "WithParameterLike", doc(), nb::dynamic_attr(), nb::is_weak_referenceable());
     c.def("parameter_sum", &WithParameterLike::parameter_sum, doc("parameter_sum"));
     c.def("_v_parameter", nb::overload_cast<>(&WithParameterLike::parameter, nb::const_));
-    c.def("_v_parameter", [](WithParameterLike& self, const blitz::Array<double, 1>& v) { self.parameter(v); }, "V"_a);
+    c.def("_v_parameter", [](WithParameterLike& self, const blitz::Array<double, 1>& v) { self.parameter(v); }, "v"_a);
     c.def_prop_rw("parameter", [](nb::handle self) { return self.attr("_v_parameter")(); }, [](nb::handle self, nb::handle v) { self.attr("_v_parameter")(v); }, doc("parameter"));
     cxx_python_rules_nb::register_type<WithParameterLike>();
   }

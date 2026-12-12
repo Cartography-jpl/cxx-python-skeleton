@@ -1,0 +1,9 @@
+# The skeleton's table of keyword name exceptions for the binding keyword
+# rule (cxx_python_rules/nanobind/keyword_names.py): a keyword is the C++
+# parameter name in lower snake case, except where this table says. Used by
+# rename_keywords.py, i_to_nanobind.py --keyword-table and the docstrings
+# (NB_KEYWORD_TABLE). "Old = new" applies everywhere; "context:Old = new"
+# only in the binding of context (the bound name, or Class.__init__).
+
+# Python keywords
+In = in_

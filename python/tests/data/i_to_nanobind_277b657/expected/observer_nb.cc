@@ -25,7 +25,7 @@ void init_observer(nb::module_& m)
     c.def(nb::init<>());
     c.def("invalidate_cache", [](CacheInvalidatedObserver& self) -> decltype(auto) {  if(dynamic_cast<PyCacheInvalidatedObserver*>(&self)) return self.CacheInvalidatedObserver::invalidate_cache(); return self.invalidate_cache(); }, doc("invalidate_cache"));
     c.def("_v_cache_valid_flag", [](const CacheInvalidatedObserver& self) -> decltype(auto) { if(dynamic_cast<const PyCacheInvalidatedObserver*>(&self)) return self.CacheInvalidatedObserver::cache_valid_flag(); return self.cache_valid_flag(); });
-    c.def("_v_cache_valid_flag", [](CacheInvalidatedObserver& self, const bool& v) { if(dynamic_cast<PyCacheInvalidatedObserver*>(&self)) self.CacheInvalidatedObserver::cache_valid_flag(v); else self.cache_valid_flag(v); }, "V"_a);
+    c.def("_v_cache_valid_flag", [](CacheInvalidatedObserver& self, const bool& v) { if(dynamic_cast<PyCacheInvalidatedObserver*>(&self)) self.CacheInvalidatedObserver::cache_valid_flag(v); else self.cache_valid_flag(v); }, "v"_a);
     c.def_prop_rw("cache_valid_flag", [](nb::handle self) { return self.attr("_v_cache_valid_flag")(); }, [](nb::handle self, nb::handle v) { self.attr("_v_cache_valid_flag")(v); }, doc("cache_valid_flag"));
     cxx_python_rules_nb::register_type<CacheInvalidatedObserver>();
     cxx_python_rules_nb::register_alias<PyCacheInvalidatedObserver, CacheInvalidatedObserver>();

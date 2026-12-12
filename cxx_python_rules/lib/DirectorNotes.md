@@ -92,8 +92,12 @@ through one):
 * A python subclass that defines `__getstate__` / `__setstate__` gets them used, as pickle does
   for a python class: `python_object` then holds what `__getstate__` returned, and reading calls
   `__setstate__` (before 2026-11-23 they were ignored and `__dict__` was written; such archives,
-  and SWIG's, still load: a dict goes to `__setstate__` or into `__dict__`). Tested in
-  `python/tests/unit/python_contracts_test.py`.
+  and SWIG's, still load). The archive says which form it holds (the third argument of the
+  pickled `copyreg._reconstructor`): `__setstate__` gets only a `__getstate__` form, and a
+  `__dict__` form updates `__dict__` even if the class has a `__setstate__` (which may be for the
+  state of its `__reduce__`, with other keys: geocal's `GdalImageGroundConnection`; before
+  2026-12-12 the reader handed it the `__dict__`). Tested in
+  `python/tests/unit/python_contracts_test.py` (and geocal's golden director archives).
 * Known limitation: C++ objects in a python subclass's `__dict__` are pickled as separate
   archives, so sharing between them and the C++ part is lost
   (`test_director_example_object_tracking`, a strict `xfail`; re-entrant pickling was set

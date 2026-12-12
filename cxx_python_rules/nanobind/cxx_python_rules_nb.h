@@ -8,6 +8,9 @@
 // nanobind.am passes on the command line.
 #include "generic_object.h"
 #include <nanobind/nanobind.h>
+#include <array>
+#include <type_traits>
+#include <utility>
 #include <initializer_list>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/string_view.h>
@@ -32,12 +35,13 @@
 #include <exception>
 #include <functional>
 #include <map>
+#include <ranges>
 #include <set>
 #include <string_view>
 #include <string>
-#include <vector>
 #include <tuple>
 #include <type_traits>
+#include <vector>
 #include <utility>
 
 #ifndef CXX_PYTHON_RULES_NB_PACKAGE
@@ -84,7 +88,26 @@ inline nb::module_& support()
 
 inline void init_statics()
 {
-  support();
+  // The python half must be of the rules version this module was compiled
+  // with (cxx_python_rules_version.h): a downstream module builds with its
+  // own complete copy of the rules library, and its headers and its
+  // _nanobind_support.py must be of one version.
+  nb::object v = nb::getattr(support(), "RULES_VERSION", nb::none());
+  if(v.is_none() || !nb::isinstance<nb::int_>(v) ||
+     nb::cast<long>(v) != CXX_PYTHON_RULES_VERSION) {
+    std::string have =
+        v.is_none() ? std::string("(none)") : nb::cast<std::string>(nb::str(v));
+    std::string msg = "This module was compiled with cxx_python_rules version ";
+    msg += BOOST_PP_STRINGIZE(CXX_PYTHON_RULES_VERSION);
+    msg +=
+        ", but " CXX_PYTHON_RULES_NB_PACKAGE "._nanobind_support is version ";
+    msg += have;
+    msg += ": build the module and its python package with the rules library "
+           "of one version.";
+    throw nb::import_error(msg.c_str());
+  }
+  // The type registry checks its version when it is first made or found.
+  CXX_PYTHON_RULES_NAMESPACE::nbreg::registry();
   CXX_PYTHON_RULES_NAMESPACE::nbblitz::numpy();
 }
 
@@ -118,10 +141,14 @@ inline const char* doc(std::string_view Name)
   if(i != t.end())
     return i->second;
   // A template instance, e.g. Ns::Observer<Ns::Foo>::notify_update is
-  // documented as Ns::Observer::notify_update.
+  // documented as Ns::Observer::notify_update. Only the class part: an
+  // operator's name (operator<, operator<=) keeps its '<'.
+  const auto op = Name.rfind("::operator");
+  const std::string_view cls_part =
+      op == std::string_view::npos ? Name : Name.substr(0, op);
   std::string s;
   int depth = 0;
-  for(char c : Name) {
+  for(char c : cls_part) {
     if(c == '<')
       ++depth;
     else if(c == '>')
@@ -129,6 +156,8 @@ inline const char* doc(std::string_view Name)
     else if(depth == 0)
       s += c;
   }
+  if(op != std::string_view::npos)
+    s.append(Name.substr(op));
   i = t.find(s);
   if(i != t.end())
     return i->second;
@@ -180,9 +209,12 @@ void bind_common_types(nb::module_& m);
 void init_module(nb::module_& m);
 
 //-----------------------------------------------------------------------
-/// Exception translation (the same as the SWIG bindings had):
+/// Exception translation:
 ///  * a python exception raised in an override (nb::python_error) comes
-///    back unchanged (nanobind does this);
+///    back unchanged (nanobind does this), unless it is an instance of a
+///    class registered with exception_class: then the override macros
+///    throw the C++ class to the C++ caller, and it comes back to python
+///    as that class (see exception_class);
 ///  * TypeErrorT (a library exception type, so the C++ library doesn't
 ///    depend on python) -> TypeError;
 ///  * nb::cast_error (e.g. a python override returned the wrong type) ->
@@ -190,10 +222,11 @@ void init_module(nb::module_& m);
 ///  * any other std::exception -> RuntimeError with what(). (nanobind's
 ///    default maps some std exceptions to ValueError/IndexError; we keep
 ///    RuntimeError.)
-///  * ExceptionT (the library's exception base, bound to python)
-///    additionally gets attributes cpp_exception (a copy of the C++
-///    exception, e.g. cpp_exception.stacktrace()) and cpp_source (where it
-///    was thrown) on the python exception.
+///  * ExceptionT (the library's exception base) -> the python class of
+///    the most derived class registered with exception_class (else
+///    RuntimeError), with attributes cpp_exception (a copy of the C++
+///    exception as ExceptionT, bound to python, e.g.
+///    cpp_exception.stacktrace()) and cpp_source (where it was thrown).
 ///  * anything else -> RuntimeError("unknown C++ exception").
 //-----------------------------------------------------------------------
 
@@ -222,6 +255,95 @@ template<class C> void exception_pickle(C& c)
   });
 }
 
+//-----------------------------------------------------------------------
+/// A python exception class for the C++ exception class T, named Name in
+/// module m, with the python bases given (a tuple of exception classes:
+/// RuntimeError for the library's base, the base's python class for a
+/// derived one, or several, e.g. {base, PyExc_IndexError}). Register a
+/// base before the classes derived from it. Returns the class.
+///
+/// register_exceptions' translator raises the python class of the most
+/// derived registered class a thrown ExceptionT is (a dynamic_cast), with
+/// its cpp_exception and cpp_source attributes, and Attributes(e, value)
+/// for any of the class's own. In the other direction, a python override
+/// that raises one of these classes (or a python subclass of it) is
+/// thrown to its C++ caller as a T made by Raise(message) (by default
+/// T(message), if T has that constructor; with a null Raise, the python
+/// exception goes through unchanged), so C++ code that catches T sees it.
+/// The python traceback is lost there; the message is kept.
+///
+/// The list is in the capsule the modules of a project share (Shared in
+/// type_registry.h), so a downstream module's classes are found by the
+/// main module's translator.
+//-----------------------------------------------------------------------
+
+template<class T> constexpr auto default_raise()
+{
+  if constexpr(std::is_constructible_v<T, std::string>)
+    return +[](const std::string& W) { throw T(W); };
+  else
+    return static_cast<void (*)(const std::string&)>(nullptr);
+}
+
+template<class T>
+nb::handle
+exception_class(nb::module_& m, const char* Name, const char* Doc,
+                std::initializer_list<nb::handle> Bases,
+                void (*Raise)(const std::string&) = default_raise<T>(),
+                void (*Attributes)(const std::exception&, nb::handle) = nullptr)
+{
+  nb::list b;
+  for(nb::handle h : Bases)
+    b.append(h);
+  std::string full = nb::cast<std::string>(m.attr("__name__")) + "." + Name;
+  PyObject* t = PyErr_NewExceptionWithDoc(
+      full.c_str(), (Doc && *Doc) ? Doc : nullptr, nb::tuple(b).ptr(), nullptr);
+  if(!t)
+    throw nb::python_error();
+  m.attr(Name) = nb::handle(t);
+  CXX_PYTHON_RULES_NAMESPACE::nbreg::exception_classes().push_back(
+      {[](const std::exception& E) {
+         return dynamic_cast<const T*>(&E) != nullptr;
+       },
+       t, Raise, Attributes});
+  return t;
+}
+
+//-----------------------------------------------------------------------
+/// A python exception raised in an override (e) that is an instance of
+/// a registered exception class with a Raise function: throw the C++
+/// exception (see exception_class). Otherwise returns, and the caller
+/// rethrows e.
+//-----------------------------------------------------------------------
+
+inline void python_error_to_cpp(nb::python_error& e)
+{
+  // Newest first: the list has a base before its derived classes.
+  for(const auto& c : std::views::reverse(
+          CXX_PYTHON_RULES_NAMESPACE::nbreg::exception_classes()))
+    if(e.matches(c.type)) {
+      if(!c.raise)
+        return;
+      std::string msg = nb::cast<std::string>(nb::str(e.value()));
+      c.raise(msg);
+    }
+}
+
+//-----------------------------------------------------------------------
+/// Call the python override F with Args, as python_error_to_cpp says.
+//-----------------------------------------------------------------------
+
+template<class... A>
+nanobind::object call_python(nanobind::handle F, A&&... Args)
+{
+  try {
+    return F(std::forward<A>(Args)...);
+  } catch(nb::python_error& e) {
+    python_error_to_cpp(e);
+    throw;
+  }
+}
+
 template<class ExceptionT, class TypeErrorT> void register_exceptions()
 {
   // Translators are tried newest first, so register the catch all first.
@@ -238,7 +360,18 @@ template<class ExceptionT, class TypeErrorT> void register_exceptions()
     } catch(const TypeErrorT& e) {
       set_error(PyExc_TypeError, e.what());
     } catch(const ExceptionT& e) {
-      set_error(PyExc_RuntimeError, e.what());
+      // The python class of the most derived registered class e is (the
+      // list has bases first), else RuntimeError.
+      const CXX_PYTHON_RULES_NAMESPACE::nbreg::ExceptionClass* cls = nullptr;
+      try {
+        auto& l = CXX_PYTHON_RULES_NAMESPACE::nbreg::exception_classes();
+        for(auto i = l.rbegin(); i != l.rend() && !cls; ++i)
+          if(i->is(e))
+            cls = &*i;
+      } catch(...) { // NOLINT(bugprone-empty-catch)
+        // Deliberate: without the list, a RuntimeError.
+      }
+      set_error(cls ? cls->type : PyExc_RuntimeError, e.what());
       // Take the exception just set (a new reference, already
       // normalized), add the attributes, and set it again (which steals
       // the reference). Python >= 3.12.
@@ -253,6 +386,8 @@ template<class ExceptionT, class TypeErrorT> void register_exceptions()
         v.attr("cpp_source") = std::string(l.file_name()) + ":" +
                                std::to_string(l.line()) + " " +
                                l.function_name();
+        if(cls && cls->attributes)
+          cls->attributes(e, v);
       } catch(...) { // NOLINT(bugprone-empty-catch)
         // Deliberate: if adding the attributes fails, keep the RuntimeError
         // without them rather than replace the error being reported.
@@ -291,15 +426,21 @@ template<class C> void pickle_serialization(C& cls)
 
 //-----------------------------------------------------------------------
 /// Like pickle_serialization, but also records the directory, and loads
-/// from there (for objects with relative file names).
+/// from there (for objects with relative file names). Inside a write
+/// with an archive write directory (e.g. a .json file holding pickles)
+/// no directory is recorded: names are saved relative to the write
+/// directory, and the reader sets the base directory to the file's.
 //-----------------------------------------------------------------------
 
 template<class C> void pickle_serialization_dir(C& cls)
 {
   cls.def("__reduce__", [](nb::handle self) {
-    nb::object cwd = nb::module_::import_("os").attr("getcwd")();
+    nb::object dir =
+        CXX_PYTHON_RULES_NAMESPACE::archive_write_directory().empty()
+            ? nb::object(nb::module_::import_("os").attr("getcwd")())
+            : nb::object(nb::str(""));
     return nb::make_tuple(support().attr("_new_from_serialization_dir"),
-                          nb::make_tuple(cwd, serialize_self(self)));
+                          nb::make_tuple(dir, serialize_self(self)));
   });
 }
 
@@ -327,7 +468,26 @@ void pickle_init(C& cls, int Version, std::vector<std::string> Attr)
 
 template<class C> void pickle_vector(C& cls)
 {
+  using T = C::Type;
+  using V = T::value_type;
   cls.def_static("pickle_format_version", []() { return 1; });
+  // Build the vector from the pickled list (support's _new_vector). A
+  // vector of shared_ptr can hold null pointers, pickled as None, which
+  // the bound append refuses (geocal review R19: such a vector pickled
+  // and couldn't be loaded).
+  cls.def_static("_from_list", [](const nb::list& L) {
+    T res;
+    for(nb::handle h : L) {
+      if constexpr(requires(V p) { p.reset(); }) {
+        if(h.is_none()) {
+          res.push_back(V());
+          continue;
+        }
+      }
+      res.push_back(nb::cast<V>(h));
+    }
+    return res;
+  });
   cls.def("__reduce__", [](nb::handle self) {
     return nb::make_tuple(support().attr("_new_vector"),
                           nb::make_tuple(self.type(), 1, nb::list(self)));
@@ -338,10 +498,15 @@ template<class C> void pickle_vector(C& cls)
 /// print_to_string as __str__.
 //-----------------------------------------------------------------------
 
+inline constexpr const char* print_to_string_doc =
+    "Print to a string, the text str() gives (C++ operator<<).";
+
 template<class C> void printable(C& cls)
 {
   using T = C::Type;
-  cls.def("print_to_string", [](const T& s) { return s.print_to_string(); });
+  cls.def(
+      "print_to_string", [](const T& s) { return s.print_to_string(); },
+      print_to_string_doc);
   cls.def("__str__", [](const T& s) { return s.print_to_string(); });
 }
 
@@ -420,8 +585,9 @@ void abstract_init(C& cls, const Extra&... extra)
 template<class Base, class C> void printable_via(C& cls)
 {
   using T = C::Type;
-  cls.def("print_to_string",
-          [](const T& s) { return s.Base::print_to_string(); });
+  cls.def(
+      "print_to_string", [](const T& s) { return s.Base::print_to_string(); },
+      print_to_string_doc);
   cls.def("__str__", [](const T& s) { return s.Base::print_to_string(); });
 }
 
@@ -431,8 +597,9 @@ template<class Base, class C> void printable_via(C& cls)
 /// the C++ base class, plus "python_object", a pickle of the python
 /// class and __dict__ (in the form the SWIG bindings wrote, so archives
 /// written by them still load), or of what the class's own __getstate__
-/// returns (then its __setstate__ restores it). Reading it makes the python object first, and
-/// the C++ object in place (the python object owns it); director_hook
+/// returns (then its __setstate__ restores it; the archive says which
+/// form it holds). Reading it makes the python object first, and the C++
+/// object in place (the python object owns it); director_hook
 /// then gives the archive's shared_ptr ownership of the python object.
 //-----------------------------------------------------------------------
 
@@ -496,10 +663,13 @@ inline std::size_t pending_director_count()
 /// default policy for calls into python, which *copies* the object: the
 /// python override got a copy (for an Observable, with a copy of its
 /// observer list), not the object, and a class that can't be copied
-/// aborts. This passes the object itself (rv_policy::reference, the
-/// existing python object if it has one). As with any
-/// reference, python must not keep it after the call returns unless the
-/// object is owned elsewhere.
+/// aborts. This passes the argument as override_arg does: a value class
+/// (copy_const_ref_v: ImageCoordinate, Time, ...) given as a const
+/// reference or by value as a copy, which python may keep; any other
+/// bound class (and a value class given as a non-const reference) as the
+/// object itself (rv_policy::reference, the existing python object if it
+/// has one), which python must not keep after the call returns unless
+/// the object is owned elsewhere.
 //-----------------------------------------------------------------------
 
 #define CXX_PYTHON_RULES_NB_OVERRIDE_REF(name, func, arg)                      \
@@ -508,33 +678,144 @@ inline std::size_t pending_director_count()
   nanobind::detail::ticket nb_ticket(nb_trampoline, name, nb_hash, false);     \
   if(nb_ticket.key.is_valid()) {                                               \
     return cxx_python_rules_nb::override_result<nb_ret_type>(                  \
-        nb_trampoline.base().attr(nb_ticket.key)(                              \
-            nanobind::cast(&(arg), nanobind::rv_policy::reference)),           \
+        cxx_python_rules_nb::call_python(                                      \
+            nb_trampoline.base().attr(nb_ticket.key),                          \
+            cxx_python_rules_nb::override_arg(arg)),                           \
         name);                                                                 \
   } else                                                                       \
     return NBBase::func(arg)
 
 namespace cxx_python_rules_nb {
 //-----------------------------------------------------------------------
-/// An argument passed to a python override: an object of a bound class
-/// by reference (the object itself, not a copy; see
-/// CXX_PYTHON_RULES_NB_OVERRIDE_REF), anything else (numbers, strings,
-/// arrays, shared_ptrs) converted as usual.
+/// A value class: a bound class derived from GenericObject that can be
+/// copied (not abstract, a copy constructor). A const reference to one,
+/// returned by a property getter (def_prop_ro, def_prop_rw, def_rw), goes
+/// to python as a copy, not as a view of the member (nanobind's default
+/// for a getter, rv_policy::reference_internal).
+///
+/// A view of a const member is wrong for python: nanobind objects are
+/// never const, so an in place operator on the value (f *= 2) wrote into
+/// the C++ object past its setter, and a value read before a set changed
+/// with it (t0 = orb.epoch; orb.epoch = t0 + 10 left t0 the new epoch;
+/// geocal Phase 10 finding 112). Methods (def) already copy a returned
+/// reference (rv_policy::automatic); this makes properties do the same.
+/// A non-const reference (T&) is still a view, for a getter meant to be
+/// written through. A getter that must give a view of a const member
+/// anyway can use rv_policy::reference with nb::keep_alive<0, 1>().
+/// (Arrays: a const reference to a blitz::Array is a read only view, see
+/// blitz_array.h.)
 //-----------------------------------------------------------------------
 
-template<class T> nanobind::object override_arg(const T& X)
+template<class T>
+inline constexpr bool copy_const_ref_v =
+    std::is_class_v<T> && std::is_base_of_v<GenericObject, T> &&
+    !std::is_abstract_v<T> && std::is_copy_constructible_v<T>;
+}
+
+NAMESPACE_BEGIN(NB_NAMESPACE)
+NAMESPACE_BEGIN(detail)
+template<class T>
+struct type_caster<
+    T, std::enable_if_t<cxx_python_rules_nb::copy_const_ref_v<T>, int>>
+  : type_caster_base<T> {
+  template<typename T_>
+  NB_INLINE static handle from_cpp(T_&& value, rv_policy policy,
+                                   cleanup_list* cleanup) noexcept
+  {
+    if constexpr(std::is_lvalue_reference_v<T_> &&
+                 std::is_const_v<std::remove_reference_t<T_>>) {
+      if(policy == rv_policy::reference_internal)
+        policy = rv_policy::copy;
+    }
+    return type_caster_base<T>::from_cpp(std::forward<T_>(value), policy,
+                                         cleanup);
+  }
+};
+NAMESPACE_END(detail)
+NAMESPACE_END(NB_NAMESPACE)
+
+namespace cxx_python_rules_nb {
+//-----------------------------------------------------------------------
+/// A hierarchy of value classes with an abstract base (geocal's
+/// GroundCoordinate, CartesianFixed, CartesianInertial): an argument of the
+/// base type goes to a python override as a copy of its dynamic type (an
+/// Ecr, a Geodetic), as a value class does (see override_arg), not as a
+/// reference to an object the C++ caller may change or free after the call
+/// (geocal code quality review CR7: image_coordinate_jac_cf_fd moves one
+/// point between calls). nanobind's rv_policy::copy can't do this (it
+/// aborts when the dynamic type isn't copyable); the type registry has a
+/// copy function for each bound copyable class. Not automatic: a project
+/// marks such a base, in a header every binding file includes, with
+///
+///   CXX_PYTHON_RULES_VALUE_HIERARCHY(Ns::GroundCoordinate)
+///
+/// at namespace scope. A Dem or Camera given to an override stays the
+/// object itself (identity, cost). An object whose dynamic type has no
+/// copy function (not bound, not copyable, or a python subclass) goes by
+/// reference.
+//-----------------------------------------------------------------------
+
+template<class T> inline constexpr bool value_hierarchy = false;
+
+#define CXX_PYTHON_RULES_VALUE_HIERARCHY(T)                                    \
+  template<>                                                                   \
+  inline constexpr bool cxx_python_rules_nb::value_hierarchy<T> = true;
+
+//-----------------------------------------------------------------------
+/// An argument passed to a python override:
+///
+/// - a value class (copy_const_ref_v: a copyable, not abstract class
+///   derived from GenericObject, e.g. ImageCoordinate, Time) given as a
+///   const reference or by value, as a copy. The C++ caller often passes
+///   a temporary (a computed Time, a shifted ImageCoordinate), so a
+///   reference that python kept (in a list, as a dict key) read freed
+///   memory later: wrong numbers, then a crash (geocal code quality
+///   review NB2). The copy is small.
+/// - a value class given as a non-const reference (an argument the
+///   override fills in place) by reference, so python's changes reach
+///   the caller. A trampoline whose parameter is by value should declare
+///   it const (const Time T: the same signature), so it is copied: a
+///   non-const local looks the same as such a reference here.
+/// - an object of a value hierarchy (value_hierarchy, e.g. a
+///   GroundCoordinate) given as a const reference or by value, as a copy
+///   of its dynamic type, if the registry can copy it.
+/// - any other object of a bound class (an Observer, a Dem, an ArrayAd,
+///   an abstract or non-copyable class) by reference: the object itself,
+///   not a copy, since its identity matters (see
+///   CXX_PYTHON_RULES_NB_OVERRIDE_REF).
+///
+/// Python must not keep an argument passed by reference after the call
+/// unless the object is owned elsewhere. Anything else (numbers,
+/// strings, arrays, shared_ptrs) is converted as usual, as a const
+/// reference.
+//-----------------------------------------------------------------------
+
+template<class T> nanobind::object override_arg(T&& X)
 {
-  if constexpr(nanobind::detail::is_base_caster_v<
-                   nanobind::detail::make_caster<T>>)
-    return nanobind::cast(const_cast<T*>(&X), nanobind::rv_policy::reference);
+  using U = std::remove_cvref_t<T>;
+  constexpr bool in_place = std::is_lvalue_reference_v<T> &&
+                            !std::is_const_v<std::remove_reference_t<T>>;
+  if constexpr(copy_const_ref_v<U> && !in_place)
+    return nanobind::cast(std::as_const(X), nanobind::rv_policy::copy);
+  else if constexpr(value_hierarchy<U> && !in_place) {
+    // A copy, as its dynamic type, if the registry can make one (see
+    // value_hierarchy); else by reference, as below.
+    const auto* e = CXX_PYTHON_RULES_NAMESPACE::nbreg::find(typeid(X));
+    if(e && e->copy)
+      return nanobind::cast(
+          e->copy(static_cast<const GenericObject&>(std::as_const(X))));
+    return nanobind::cast(const_cast<U*>(&X), nanobind::rv_policy::reference);
+  } else if constexpr(nanobind::detail::is_base_caster_v<
+                          nanobind::detail::make_caster<U>>)
+    return nanobind::cast(const_cast<U*>(&X), nanobind::rv_policy::reference);
   else
-    return nanobind::cast(X);
+    return nanobind::cast(std::as_const(X));
 }
 
 template<class... A>
-nanobind::object call_override(nanobind::handle F, const A&... Args)
+nanobind::object call_override(nanobind::handle F, A&&... Args)
 {
-  return F(override_arg(Args)...);
+  return call_python(F, override_arg(std::forward<A>(Args))...);
 }
 
 //-----------------------------------------------------------------------
@@ -606,7 +887,8 @@ template<class... A>
 nanobind::object call_override_inout(nanobind::handle F, A&... Args)
 {
   std::tuple<inout_arg<A>...> a{inout_arg<A>(Args)...};
-  nanobind::object r = std::apply([&](auto&... x) { return F(x.obj...); }, a);
+  nanobind::object r =
+      std::apply([&](auto&... x) { return call_python(F, x.obj...); }, a);
   std::apply([](auto&... x) { (x.back(), ...); }, a);
   return r;
 }
@@ -625,13 +907,118 @@ template<class C> C unhashable(C cls)
 }
 
 //-----------------------------------------------------------------------
+/// Bind a plain C++ struct of results (public members, no base class,
+/// not serialized: e.g. a function's several return values, with names)
+/// as a python class with read only fields that also behaves as the
+/// tuple of its fields, in field order: it unpacks (a, b = f()), has
+/// __len__, __getitem__ (an index or a slice) and __iter__, a __repr__
+/// naming the fields, a _fields class attribute (like a namedtuple), and
+/// it pickles (by value, through __init__). It is made from the fields
+/// (T(a, b), keywords are the field names) or from a tuple of them
+/// (T((a, b))), and a tuple of the right length converts to it
+/// implicitly, so a python override that returns a tuple instead
+/// converts with override_result. The struct needs aggregate
+/// initialization in field order (T{a, b}). Use:
+///
+///   nb::class_<MatchResult> c(m, "MatchResult", doc(), nb::dynamic_attr(),
+///                             nb::is_weak_referenceable());
+///   cxx_python_rules_nb::tuple_struct(
+///       c, {"location", "line_sigma", "sample_sigma", "success",
+///           "diagnostic"},
+///       &MatchResult::location, &MatchResult::line_sigma,
+///       &MatchResult::sample_sigma, &MatchResult::success,
+///       &MatchResult::diagnostic);
+///
+/// The stub gets the fields' real types; indexing and iteration are
+/// typing.Any (mypy then accepts any use of an unpacked value).
+//-----------------------------------------------------------------------
+
+namespace tuple_struct_detail {
+template<class T, class... F, std::size_t... I>
+void bind(nb::class_<T>& cls,
+          const std::array<const char*, sizeof...(F)>& Names,
+          std::tuple<F T::*...> Mem, std::index_sequence<I...>)
+{
+  constexpr std::size_t n = sizeof...(F);
+  cls.def(
+      "__init__", [](T* self, const F&... v) { new(self) T{v...}; },
+      nb::arg(Names[I])...);
+  cls.def(
+      "__init__",
+      [](T* self, const nb::tuple& t) {
+        if(nb::len(t) != n)
+          throw nb::type_error(("expected a tuple of " + std::to_string(n) +
+                                " values, got " + std::to_string(nb::len(t)))
+                                   .c_str());
+        new(self) T{nb::cast<F>(nb::object(t[I]))...};
+      },
+      nb::arg("values"));
+  nb::implicitly_convertible<nb::tuple, T>();
+  (cls.def_ro(Names[I], std::get<I>(Mem)), ...);
+  // Copies of the fields: a reference would make python views of the
+  // struct's members.
+  auto as_tuple = [Mem](nb::handle self) {
+    const T& t = nb::cast<const T&>(self);
+    return nb::make_tuple(F(t.*std::get<I>(Mem))...);
+  };
+  cls.attr("_fields") = nb::make_tuple(Names[I]...);
+  cls.def("__len__", [](nb::handle) { return n; });
+  cls.def(
+      "__getitem__",
+      [as_tuple](nb::handle self, nb::handle index) {
+        return as_tuple(self).attr("__getitem__")(index);
+      },
+      nb::sig("def __getitem__(self, index: typing.SupportsIndex | slice, /) "
+              "-> typing.Any"));
+  cls.def(
+      "__iter__",
+      [as_tuple](nb::handle self) { return nb::iter(as_tuple(self)); },
+      nb::sig("def __iter__(self, /) -> typing.Iterator[typing.Any]"));
+  cls.def("__repr__", [as_tuple, Names](nb::handle self) {
+    nb::tuple t = as_tuple(self);
+    std::string res = nb::cast<std::string>(self.type().attr("__name__"));
+    res += "(";
+    for(std::size_t i = 0; i < n; ++i) {
+      if(i > 0)
+        res += ", ";
+      res += Names[i];
+      res += "=";
+      res += nb::repr(nb::object(t[i])).c_str();
+    }
+    return res + ")";
+  });
+  cls.def("__reduce__", [as_tuple](nb::handle self) {
+    return nb::make_tuple(self.type(), as_tuple(self));
+  });
+}
+}
+
+template<class T, class... F>
+void tuple_struct(nb::class_<T>& cls,
+                  const std::array<const char*, sizeof...(F)>& Names,
+                  F T::*... Member)
+{
+  tuple_struct_detail::bind(cls, Names, std::make_tuple(Member...),
+                            std::index_sequence_for<F...>{});
+}
+
+//-----------------------------------------------------------------------
 /// The result of a python override as the C++ return type T. If it
 /// isn't one, a TypeError that names the override and what it returned
 /// (nanobind's cast gives only "std::bad_cast").
 //-----------------------------------------------------------------------
 
+template<class T> inline constexpr bool is_shared_ptr = false;
+template<class T>
+inline constexpr bool is_shared_ptr<std::shared_ptr<T>> = true;
+
 template<class T> T override_result(nanobind::handle R, const char* Name)
 {
+  // A python override may return None for a shared_ptr result: a null
+  // pointer (nb::cast refuses None, see gc_shared_ptr.h).
+  if constexpr(is_shared_ptr<T>)
+    if(R.is_none())
+      return T();
   try {
     return nanobind::cast<T>(R);
   } catch(const nanobind::cast_error&) {
@@ -720,7 +1107,9 @@ template<> inline void override_result<void>(nanobind::handle, const char*)
   nanobind::detail::ticket nb_ticket(nb_trampoline, name, nb_hash, false);     \
   if(nb_ticket.key.is_valid()) {                                               \
     return cxx_python_rules_nb::override_result<nb_ret_type>(                  \
-        nb_trampoline.base().attr(nb_ticket.key)(__VA_ARGS__), name);          \
+        cxx_python_rules_nb::call_python(nb_trampoline.base().attr(            \
+            nb_ticket.key) __VA_OPT__(, ) __VA_ARGS__),                        \
+        name);                                                                 \
   } else                                                                       \
     return NBBase::func(__VA_ARGS__)
 
@@ -730,7 +1119,9 @@ template<> inline void override_result<void>(nanobind::handle, const char*)
   constexpr uint64_t nb_hash = nanobind::detail::str_hash(name);               \
   nanobind::detail::ticket nb_ticket(nb_trampoline, name, nb_hash, true);      \
   return cxx_python_rules_nb::override_result<nb_ret_type>(                    \
-      nb_trampoline.base().attr(nb_ticket.key)(__VA_ARGS__), name)
+      cxx_python_rules_nb::call_python(nb_trampoline.base().attr(              \
+          nb_ticket.key) __VA_OPT__(, ) __VA_ARGS__),                          \
+      name)
 
 //-----------------------------------------------------------------------
 /// Boost serialization of the trampoline TRAMP for BASE (NAME is BASE

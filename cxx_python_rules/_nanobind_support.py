@@ -16,6 +16,11 @@ import types
 from collections.abc import Iterator
 from typing import Any
 
+# The rules library's version (cxx_python_rules/nanobind/
+# cxx_python_rules_version.h): an extension module compiled with another
+# fails to import (init_statics). Bump both together.
+RULES_VERSION = 2
+
 # _bindings is imported inside the functions that use it, not here: the
 # extension module imports this module while it is being initialized
 # (init_statics in cxx_python_rules_nb.h), before _bindings can be
@@ -54,6 +59,23 @@ def archive_base_directory_scope(
         _bindings.set_archive_base_directory(prev)
 
 
+@contextlib.contextmanager
+def archive_write_directory_scope(
+    directory: str | os.PathLike[str],
+) -> Iterator[None]:
+    """Set the archive write directory (serialize_function.h) for this
+    thread inside the with block: relative file names pickled there are
+    written relative to directory, as in a .xml or .bin archive written in
+    it (for a file that holds pickles, e.g. a jsonpickle .json file)."""
+    from . import _bindings
+
+    prev = _bindings.set_archive_write_directory(os.fspath(directory))
+    try:
+        yield
+    finally:
+        _bindings.set_archive_write_directory(prev)
+
+
 def _new_from_init(cls: type, version: int, *args: Any) -> Any:
     """For use with pickle, covers the common case where we just store the
     arguments needed to create an object."""
@@ -72,6 +94,9 @@ def _new_vector(cls: type, version: int, lst: list[Any]) -> Any:
             f"Class is expecting a pickled object with version number "
             f"{cls.pickle_format_version()}, but we found {version}"  # type: ignore[attr-defined]
         )
+    # pickle_vector's _from_list also takes None for a null pointer
+    if hasattr(cls, "_from_list"):
+        return cls._from_list(lst)
     inst = cls()
     for i in lst:
         inst.append(i)  # type: ignore[attr-defined]
@@ -79,33 +104,48 @@ def _new_vector(cls: type, version: int, lst: list[Any]) -> Any:
 
 
 # Python subclasses of C++ classes inside a boost archive. The archive has
-# the C++ part, plus a pickle of the python class and __dict__ (the
+# the C++ part, plus a pickle of the python class and its state (the
 # "python_object" field). The form is a pickle of the object with its
 # "this" set to None, i.e. copyreg._reconstructor(cls, object, None) plus
 # the __dict__ as state: what the earlier SWIG bindings wrote into
-# archives, so archives written by them can still be read.
+# archives, so archives written by them can still be read. A class with its
+# own __getstate__ has what that returns as the state instead, and the
+# third argument of _reconstructor says so (_GETSTATE_FORM; pickle's own
+# copyreg._reconstructor ignores it when the base is object). Reading calls
+# __setstate__ only for that form: an archive in the __dict__ form (every
+# archive written before 2026-12-12) updates the __dict__ even if the class
+# has a __setstate__, which may expect other keys (it may be the
+# __setstate__ for the state of the class's __reduce__, not its __dict__).
+
+_GETSTATE_FORM = "cxx_python_rules.getstate"
 
 
 class _DirectorState:
-    def __init__(self, cls: type, state: dict[str, Any]) -> None:
+    def __init__(self, cls: type, state: Any, getstate_form: bool = False) -> None:
         self.cls = cls
         self.state = state
+        self.getstate_form = getstate_form
 
     def __reduce__(self) -> Any:
-        return (copyreg._reconstructor, (self.cls, object, None), self.state)  # type: ignore[attr-defined]
+        return (
+            copyreg._reconstructor,  # type: ignore[attr-defined]
+            (self.cls, object, _GETSTATE_FORM if self.getstate_form else None),
+            self.state,
+        )
 
 
 class _Placeholder:
-    def __init__(self, cls: type) -> None:
+    def __init__(self, cls: type, form: Any) -> None:
         self.cls = cls
-        self.state: dict[str, Any] = {}
+        self.getstate_form = form == _GETSTATE_FORM
+        self.state: Any = {}
 
-    def __setstate__(self, state: dict[str, Any]) -> None:
+    def __setstate__(self, state: Any) -> None:
         self.state = state
 
 
-def _reconstructor(cls: type, base: type, state: Any) -> _Placeholder:
-    return _Placeholder(cls)
+def _reconstructor(cls: type, base: type, form: Any) -> _Placeholder:
+    return _Placeholder(cls, form)
 
 
 class _Unpickler(pickle.Unpickler):
@@ -115,36 +155,102 @@ class _Unpickler(pickle.Unpickler):
         return super().find_class(module, name)
 
 
+class _GetState:
+    """The state of a python subclass object in the __getstate__ form, as
+    director_loads returns it (for director_set_state)."""
+
+    def __init__(self, state: Any) -> None:
+        self.state = state
+
+
 def director_dumps(obj: Any) -> bytes:
     # The class's own __getstate__ if it has one (as pickle would use it),
     # else the __dict__ (the form the SWIG bindings wrote).
     getstate = getattr(type(obj), "__getstate__", None)
     if getstate is not None and getstate is not object.__getstate__:
-        state = obj.__getstate__()
-    else:
-        state = dict(getattr(obj, "__dict__", {}))
+        return pickle.dumps(_DirectorState(type(obj), obj.__getstate__(), True))
+    state = dict(getattr(obj, "__dict__", {}))
     return pickle.dumps(_DirectorState(type(obj), state))
 
 
 def director_loads(data: bytes) -> tuple[type, Any]:
+    """The class and state of a python subclass object in an archive. The
+    state is a dict (the __dict__ form) or a _GetState."""
     p = _Unpickler(io.BytesIO(data)).load()
-    state = p.state
-    if state is None or isinstance(state, dict):
-        state = dict(state or {})
-        # Archives written by the SWIG bindings have this entry, always None
-        state.pop("this", None)
+    if p.getstate_form:
+        return p.cls, _GetState(p.state)
+    state = dict(p.state or {})
+    # Archives written by the SWIG bindings have this entry, always None
+    state.pop("this", None)
     return p.cls, state
 
 
 def director_set_state(inst: Any, state: Any) -> None:
     """Restore the python state of a python subclass object read from an
-    archive: the class's own __setstate__ if it has one, else update
-    __dict__."""
-    setstate = getattr(type(inst), "__setstate__", None)
-    if setstate is not None:
-        inst.__setstate__(state)
+    archive: a __getstate__ form goes to the class's __setstate__ (or, as
+    pickle does without one, into __dict__ if it is a dict); a __dict__ form
+    updates __dict__."""
+    if isinstance(state, _GetState):
+        setstate = getattr(inst, "__setstate__", None)
+        if setstate is not None:
+            setstate(state.state)
+        elif isinstance(state.state, dict):
+            inst.__dict__.update(state.state)
+        elif state.state is not None:
+            raise TypeError(
+                f"{type(inst).__name__} has no __setstate__ for the state its "
+                "__getstate__ wrote"
+            )
     else:
         inst.__dict__.update(state)
+
+
+# A virtual property of a bound class that a python subclass can override is
+# dispatched through a _v_NAME method (the trampoline overrides _v_NAME, and
+# the property NAME calls self._v_NAME()). A subclass that defines NAME
+# instead is never called by C++, silently. register_type sets this as the
+# __init_subclass__ of every bound class with a _v_ attribute, so that is a
+# TypeError when the class is made (geocal code quality review DR33,
+# framework's). A class that defines both, or whose python base already
+# defines _v_NAME, is fine.
+
+
+def _v_init_subclass_check(cls: type) -> None:
+    for name in cls.__dict__:
+        if name.startswith(("_v_", "__")):
+            continue
+        vname = "_v_" + name
+        if vname in cls.__dict__:
+            continue
+        for b in cls.__mro__[1:]:
+            if vname in b.__dict__:
+                # A bound class (register_type marks it) dispatches it; a
+                # python class in between already overrides _v_NAME.
+                if "_cxx_generic_object" in b.__dict__:
+                    raise TypeError(
+                        f"{cls.__name__} defines {name}, but {b.__name__} "
+                        f"calls {vname} from C++: define {vname}, not {name} "
+                        "(the property calls it)"
+                    )
+                break
+
+
+def _v_init_subclass(cls: type, **kwargs: Any) -> None:
+    _v_init_subclass_check(cls)
+    # The next __init_subclass__ in the MRO that isn't this one.
+    for b in cls.__mro__[1:]:
+        f = b.__dict__.get("__init_subclass__")
+        if f is None or getattr(f, "__func__", None) is _v_init_subclass:
+            continue
+        f.__get__(None, cls)(**kwargs)
+        return
+
+
+def mark_v_class(cls: type) -> None:
+    """Called by register_type: give a bound class with a _v_ attribute
+    the __init_subclass__ check (its subclasses inherit it)."""
+    if any(n.startswith("_v_") for n in dir(cls)):
+        cls.__init_subclass__ = classmethod(_v_init_subclass)  # type: ignore[assignment]
 
 
 # Pickles written with the SWIG bindings, including .json and .db shelves of

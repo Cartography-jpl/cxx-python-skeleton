@@ -18,6 +18,28 @@ Related documents:
 
 ## 0. Handoff: where to pick up (read this first)
 
+**Progress (2026-12-12, frenchpeas; geocal's code quality follow-up step 2, its S1; the maintainer decided:
+commit here, never push):** `cxx_python_rules/` and `config/m4/ac_nanobind.m4` are geocal's after its step 2
+(design: `../geocal-repo/claude_notes/rules_library_step2_design.md`; geocal commits `bfe5eee06` to `bd6c7c084`),
+the project files excepted (`cxx_python_rules.am`, whose install target follows `nanobind.am`'s
+`dist_pkgpythoncxx_DATA`, and `__init__.py`). New in the rules library: python exception classes
+(`exception_class`, the translator raising the most derived registered class, an override's python exception
+thrown to C++ as the C++ class); keyword names in lower snake case (`keyword_names.py`, used by
+`i_to_nanobind.py --keyword-table`, `doxy2nanobind.py`, `check_keyword_names.py` and `rename_keywords.py`; the
+skeleton's bindings and the converter's frozen fixtures renamed with it; `lib/nb_keyword_table.txt`);
+`None` in a list only where the argument is `.none()` (BA6); a by-value array sharing its memory is a copy
+(BA8; so `ColumnMajorSample.strided_view()` and `ArraySample.position_view()` are copies now); a value
+hierarchy given to an override as a copy of its dynamic type (`CXX_PYTHON_RULES_VALUE_HIERARCHY`, the
+registry's `copy`, not for a trampoline alias; CR7, W3); `check_trampolines.py`; the `_v_` check
+(`mark_v_class`, DR33); the version check (`cxx_python_rules_version.h`, `RULES_VERSION`, the registry
+capsule's name; DP6); director archives that say which form they hold (W1); `override_arg` copies a value
+class given by `const&` (geocal's NB2; `director_example_test.py`'s two override tests changed accordingly);
+the converter keeps `FORCE_COPY` in constructors (NB3); `extra_python_init.py` runs once with its own globals
+(PY23, `python/skeleton/cxx_shelve.py`). Tests: `rules_step2_test.py` (one or more per item) with the samples
+`lib/rules_step2_sample.{h,_nb.cc}` and `IndexException` (two python bases); the bound C++ exception is
+`CppException`, the python base `SkeletonException`. `script/check_all.sh` runs the keyword and trampoline
+checks. The `_v_` properties give their stub types with `nb::sig` (geocal's stub_postprocess no longer does it).
+
 **Progress (2026-11-23, rifle; maintainer: the "geocal first" hold was only about frenchpeas's load, do
 `framework_prototype_plan.md` in its order, committing as it goes):** that plan is done except P9 (waits for
 framework's F6): P4, P5, P2, P0, P1, P3, P6, P7, the 300-file measurement, P8 and P10, in `88e8789` to

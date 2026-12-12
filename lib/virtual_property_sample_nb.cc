@@ -65,6 +65,7 @@ void init_virtual_property_sample(nb::module_& m)
     c.def_prop_ro(
         "num_channels",
         [](nb::handle self) { return self.attr("_v_num_channels")(); },
+        nb::for_getter(nb::sig("def num_channels(self, /) -> int")),
         doc("num_channels"));
     c.def("twice_channels", &ShapeLike::twice_channels, doc("twice_channels"));
     cxx_python_rules_nb::printable(c);
@@ -98,7 +99,7 @@ void init_virtual_property_sample(nb::module_& m)
     });
     c.def_prop_ro(
         "size", [](nb::handle self) { return self.attr("_v_size")(); },
-        doc("size"));
+        nb::for_getter(nb::sig("def size(self, /) -> float")), doc("size"));
     c.def("twice_size", &SizedLike::twice_size, doc("twice_size"));
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::pickle_serialization(c);

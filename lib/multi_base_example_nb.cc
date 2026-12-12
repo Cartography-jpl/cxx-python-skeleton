@@ -38,7 +38,7 @@ void init_multi_base_example(nb::module_& m)
     c.def("_v_parameter",
           nb::overload_cast<const blitz::Array<double, 1>&>(
               &CameraLike::parameter),
-          "Parm"_a);
+          "parm"_a);
     c.def_prop_rw(
         "parameter",
         [](nb::handle self) { return self.attr("_v_parameter")(); },
@@ -58,7 +58,7 @@ void init_multi_base_example(nb::module_& m)
             return std::make_shared<SimpleCameraLike>(Focal_length,
                                                       Number_band);
           }),
-          "Focal_length"_a, "Number_band"_a);
+          "focal_length"_a, "number_band"_a);
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::pickle_serialization(c);
     cxx_python_rules_nb::register_type<SimpleCameraLike>();
@@ -71,7 +71,7 @@ void init_multi_base_example(nb::module_& m)
     c.def(nb::new_([](const std::shared_ptr<CameraLike>& Cam) {
             return std::make_shared<MultiBaseExample>(Cam);
           }),
-          "Cam"_a.none());
+          "cam"_a.none());
     c.def("camera_as_with_parameter",
           &MultiBaseExample::camera_as_with_parameter,
           doc("camera_as_with_parameter"));
@@ -79,9 +79,9 @@ void init_multi_base_example(nb::module_& m)
           doc("camera_as_generic"));
     c.def("camera_as_observable", &MultiBaseExample::camera_as_observable,
           doc("camera_as_observable"));
-    c.def_static("number_band", &MultiBaseExample::number_band, "Cam"_a,
+    c.def_static("number_band", &MultiBaseExample::number_band, "cam"_a,
                  doc("number_band"));
-    c.def_static("parameter_sum", &MultiBaseExample::parameter_sum, "P"_a,
+    c.def_static("parameter_sum", &MultiBaseExample::parameter_sum, "p"_a,
                  doc("parameter_sum"));
     // A reference to a secondary base: taken as a shared_ptr, which the
     // type registry converts for any class derived from it.
@@ -90,8 +90,8 @@ void init_multi_base_example(nb::module_& m)
         [](const std::shared_ptr<WithParameterLike>& P) {
           return MultiBaseExample::parameter_sum_ref(*P);
         },
-        "P"_a, doc("parameter_sum_ref"));
-    c.def_static("type_name", &MultiBaseExample::type_name, "G"_a.none(),
+        "p"_a, doc("parameter_sum_ref"));
+    c.def_static("type_name", &MultiBaseExample::type_name, "g"_a.none(),
                  doc("type_name"));
     c.def_prop_ro("camera", &MultiBaseExample::camera, doc("camera"));
     cxx_python_rules_nb::printable(c);

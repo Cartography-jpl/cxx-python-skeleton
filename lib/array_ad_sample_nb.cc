@@ -23,14 +23,14 @@ template<int D> void bind_array_ad_like(nb::module_& m)
   c.def(nb::new_([](const blitz::Array<double, D>& Val, int Nvar) {
           return std::make_shared<A>(Val, Nvar);
         }),
-        "Val"_a, "Nvar"_a);
+        "val"_a, "nvar"_a);
   c.def_prop_ro("value", &A::value, doc("value"));
   c.def_prop_ro("jacobian", &A::jacobian, doc("jacobian"));
   c.def_prop_ro("number_variable", &A::number_variable, doc("number_variable"));
   c.def_prop_ro("rows", &A::rows, doc("rows"));
   if constexpr(D == 1) {
-    c.def("__getitem__", &A::element, "I"_a, doc("element"));
-    c.def("set_derivative", &A::set_derivative, "I"_a, "J"_a, "V"_a,
+    c.def("__getitem__", &A::element, "i"_a, doc("element"));
+    c.def("set_derivative", &A::set_derivative, "i"_a, "j"_a, "v"_a,
           doc("set_derivative"));
   }
   cxx_python_rules_nb::printable(c);
@@ -50,7 +50,7 @@ void init_array_ad_sample(nb::module_& m)
     c.def(nb::new_([](double Value, const blitz::Array<double, 1>& Gradient) {
             return std::make_shared<AD>(Value, Gradient);
           }),
-          "Value"_a = 0.0, "Gradient"_a = blitz::Array<double, 1>());
+          "value"_a = 0.0, "gradient"_a = blitz::Array<double, 1>());
     c.def_prop_ro("value", &AD::value, doc("value"));
     c.def_prop_ro("gradient", &AD::gradient, doc("gradient"));
     c.def_prop_ro("number_variable", &AD::number_variable,
@@ -138,11 +138,11 @@ void init_array_ad_sample(nb::module_& m)
     const auto doc = cxx_python_rules_nb::docs("Skeleton::ArrayAdUser");
     nb::class_<ArrayAdUser> c(m, "ArrayAdUser", doc(), nb::dynamic_attr(),
                               nb::is_weak_referenceable());
-    c.def_static("ramp", &ArrayAdUser::ramp, "N"_a, "Nvar"_a, doc("ramp"));
-    c.def_static("grid", &ArrayAdUser::grid, "Rows"_a, "Cols"_a, "Nvar"_a,
+    c.def_static("ramp", &ArrayAdUser::ramp, "n"_a, "nvar"_a, doc("ramp"));
+    c.def_static("grid", &ArrayAdUser::grid, "rows"_a, "cols"_a, "nvar"_a,
                  doc("grid"));
-    c.def_static("sum", &ArrayAdUser::sum, "A"_a, doc("sum"));
-    c.def_static("make", &ArrayAdUser::make, "N"_a, doc("make"));
+    c.def_static("sum", &ArrayAdUser::sum, "a"_a, doc("sum"));
+    c.def_static("make", &ArrayAdUser::make, "n"_a, doc("make"));
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::register_type<ArrayAdUser>();
   }

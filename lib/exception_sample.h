@@ -34,6 +34,29 @@ public:
   //-----------------------------------------------------------------------
   void throw_type_error(const std::string& Msg) const { throw TypeError(Msg); }
   //-----------------------------------------------------------------------
+  /// Throw a Skeleton::IndexException (python IndexException, also an
+  /// IndexError).
+  //-----------------------------------------------------------------------
+  void throw_index_exception(const std::string& Msg) const
+  {
+    throw IndexException(Msg);
+  }
+  //-----------------------------------------------------------------------
+  /// Call value(), and return true if it throws an IndexException (a
+  /// python override raising the python class throws it to C++).
+  //-----------------------------------------------------------------------
+  bool value_throws_index_exception() const
+  {
+    try {
+      value();
+    } catch(const IndexException&) {
+      return true;
+    } catch(...) { // NOLINT(bugprone-empty-catch)
+      // Anything else isn't the case tested
+    }
+    return false;
+  }
+  //-----------------------------------------------------------------------
   /// Throw something not derived from std::exception at all.
   //-----------------------------------------------------------------------
   void throw_unknown() const { throw 1; }

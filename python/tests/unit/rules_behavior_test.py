@@ -152,19 +152,19 @@ def test_pure_override_with_reference_wrong_type_names_it():
 
 
 def test_returned_view_keeps_object_alive():
-    """A view of memory blitz doesn't own (here a std::array member) keeps
-    the object alive, so it can't be read after the object is freed."""
+    """An array over memory blitz doesn't own (here a std::array member)
+    must not outlive the object. Returned by value, it is a copy since
+    geocal's step 2 (BA8: a by-value result whose memory isn't its own is
+    copied; it was a view that kept the object alive), so it neither refers
+    to the object nor keeps it, and its values stay right."""
     a = ArraySample()
     a.position_ = [4, 5, 6]
     v = a.position_view()
     r = weakref.ref(a)
     del a
     gc.collect()
-    assert r() is not None
-    assert v.tolist() == [4, 5, 6]
-    del v
-    gc.collect()
     assert r() is None
+    assert v.tolist() == [4, 5, 6]
 
 
 def test_returned_copy_does_not_keep_object_alive():
@@ -197,7 +197,9 @@ def test_library_error_pickles():
     e = library_error()
     assert hasattr(e, "cpp_exception")
     e2 = pickle.loads(pickle.dumps(e))
-    assert type(e2) is RuntimeError
+    # SkeletonException (a RuntimeError) since geocal's step 2
+    assert type(e2) is type(e)
+    assert isinstance(e2, RuntimeError)
     assert str(e2) == str(e)
     assert e2.cpp_exception.what() == e.cpp_exception.what()
 

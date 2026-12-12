@@ -60,7 +60,7 @@ void init_observer(nb::module_& m)
         else
           self.cache_valid_flag(V);
       },
-      "V"_a);
+      "v"_a);
   c.def_prop_rw(
       "cache_valid_flag",
       [](nb::handle self) { return self.attr("_v_cache_valid_flag")(); },

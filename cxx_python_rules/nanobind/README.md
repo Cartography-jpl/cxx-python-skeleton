@@ -12,7 +12,7 @@ The nanobind replacement for the SWIG rules.
 | `iostream.h` | A python file object as `std::istream` / `std::ostream`. |
 | `nanobind.am`, `nb_combined.cc` | Automake rules: nanobind's source compiled once, the extension module, docstrings, `.pyi` stubs. |
 | `doxy2nanobind.py`, `doxygen_nanobind.cfg` | Docstrings from the doxygen comments. |
-| `i_to_nanobind.py` | One-time converter from SWIG `.i` files (written with the old `swig_rules` macros) to `*_nb.cc` binding code. Run it on all the `.i` files of a project together; see its docstring for what it converts and what it leaves for hand conversion (marked `HAND CONVERT`). It writes the style below (member pointers, `docs`, `"name"_a`); check the keyword names (taken from the `.i`) and add `.none()` where C++ accepts null. |
+| `i_to_nanobind.py` | One-time converter from SWIG `.i` files (written with the old `swig_rules` macros) to `*_nb.cc` binding code. Run it on all the `.i` files of a project together; see its docstring for what it converts and what it leaves for hand conversion (marked `HAND CONVERT`). It writes the style below (member pointers, `docs`, `"name"_a`); check the keyword names (taken from the `.i`) and add `.none()` where C++ accepts null. geocal's bindings are converted and no longer use it (ECOSTRESS still does, for its `.i` files). |
 
 ## Writing bindings
 
@@ -46,8 +46,15 @@ void init_foo(nb::module_& m)
 * **Member pointers**, with `nb::overload_cast<Args...>(&C::f[, nb::const_])` for an overloaded
   name. This works for methods declared in a base that isn't the nanobind base (a secondary or
   virtual base) too: `class_<T>::def` calls the member pointer through a `T*`.
-* **Keyword names are the C++ parameter names** in the header (`"Count"_a`), with the same
-  defaults. They are part of the python API. `tests/unit/nanobind_test.py` pins a few.
+* **Keyword names are the C++ parameter names in lower snake case** (`Count` in the header is
+  `"count"_a`; `NAIF_CODE` `naif_code`, `LsmMatcher` `lsm_matcher`; a python keyword gets a trailing
+  `_`, `in_`), with the same defaults. The rule is `keyword_names.py`, used by the converter, the
+  docstrings (so `help()` shows the keyword names; the descriptions keep the C++ names),
+  `check_keyword_names.py` (run by `script/check_all.sh` on hand-written bindings) and
+  `rename_keywords.py` (renames existing bindings, the `*_nb.cc` files and the binding headers). A
+  keyword that isn't its C++ name lowercased goes in the project's table (`NB_KEYWORD_TABLE`,
+  `--keyword-table`; geocal's `lib/nb_keyword_table.txt`). They are part of the python API.
+  `tests/unit/nanobind_test.py` pins a few.
 * **Docstrings** come from the doxygen comments: `doc()` for the class, `doc("f")` for a member
   of it. A member documented under another class (its base) uses
   `cxx_python_rules_nb::doc("Ns::Base::f")`. `NB_DOXYGEN_INPUT` lists the library's `.cc` files
@@ -73,11 +80,19 @@ void init_foo(nb::module_& m)
   * conversions the python API needs (e.g. `std::filesystem::path` results as `str`, archives
     as `bytes`).
 * A **virtual property** (one a python subclass overrides) goes through `_v_<name>` methods and
-  a `def_prop_rw` that calls them (the SWIG `%python_attribute_virtual` pattern).
+  a `def_prop_rw` that calls them (the SWIG `%python_attribute_virtual` pattern). Its getter
+  and setter take `nb::handle`, so give their python types with
+  `nb::for_getter(nb::sig("def name(self) -> T"))` and
+  `nb::for_setter(nb::sig("def name(self, arg: T, /) -> None"))` (stubgen would write
+  `object`). So does any other setter taking `nb::handle` (e.g. one that checks a
+  `std::array`'s length itself, `to_std_array`).
 * Bind a template instance, or a pattern used by several classes, with a function template
-  rather than copies (`lib/observer_nb.h` for `Observer<T>`/`Observable<T>`).
-* **Module init** is plain code: `skeleton_nb_module.cc` declares the `init_<name>` functions
-  and calls them, base classes first.
+  rather than copies (`lib/observer_nb.h` for `Observer<T>`/`Observable<T>`; geocal's
+  `with_parameter_nb.h` and `image_ground_connection_nb.h` bind an interface whose base
+  python can't inherit, each class calling the template).
+* **Module init** is plain code: one file (the skeleton's `skeleton_nb_module.cc`, geocal's
+  `lib/geocal_nb_init.cc`) declares the `init_<name>` functions and calls them, base classes
+  first.
 
 ## Rules for binding code
 
@@ -95,6 +110,33 @@ void init_foo(nb::module_& m)
   apply). So is every `nb::bind_vector` (a list is unhashable).
 * **The library's exception class** calls `cxx_python_rules_nb::exception_pickle(c)`, so a
   library error raised in a `multiprocessing` worker reaches the parent.
+* **The library's exceptions are python exception classes**, made with
+  `cxx_python_rules_nb::exception_class<T>(m, "Name", doc, {bases...})`, a base before the classes
+  derived from it (the base's bases `{PyExc_RuntimeError}`, a derived class's `{base}`, or several,
+  `{base, PyExc_IndexError}`). The translator raises the class of the most derived registered class
+  a thrown exception is (still with `cpp_exception`, the bound C++ base, and `cpp_source`). A python
+  override that raises one is thrown to its C++ caller as `T(message)` (or the `Raise` function
+  given; with a null one it goes through unchanged): only exactly the registered classes, so a
+  python subclass of one becomes its registered class. The python traceback is lost there. Keep
+  the names of the python classes off the bound C++ classes (geocal binds its base as
+  `CppException`).
+* **`None` is a null `shared_ptr` only where C++ accepts a null**: an argument declared
+  `"name"_a.none()`, and the elements of a list, vector, map or optional given for such an
+  argument (nanobind passes the argument's flags down to the element caster). Anywhere else
+  `None` is a `TypeError`: `IgcArray([None])`, `Vector_X([None])`, `.extend([None])`, and
+  `nb::cast` of `None` (bind_vector converts with it). To allow null elements, declare the list
+  argument `.none()`. A python override returning `None` for a `shared_ptr` result still gives
+  a null (`override_result`), and a pickled vector holding one still loads (`pickle_vector`).
+* **A trampoline's by-value parameter of a class type is `const`** (`position_cf(const Time T)`):
+  `override_arg` copies a value argument for python, but a non-const lvalue looks the same as an
+  in/out reference (`Time& T`), which goes by reference. `check_trampolines.py` checks it
+  (`script/check_all.sh` runs it).
+* **An abstract base whose objects are values** (geocal's `GroundCoordinate`, `CartesianFixed`,
+  `CartesianInertial`) is marked `CXX_PYTHON_RULES_VALUE_HIERARCHY(Ns::Base)` in a header every
+  binding file includes: an override then gets a copy of the argument's dynamic type (the type
+  registry's `copy`), not a reference the C++ caller may move or free. Not for objects whose
+  identity matters (a `Dem`, a `Camera`), and a python subclass object (a trampoline alias) still
+  goes by reference.
 * **One name, one kind of binding, in a class.** A later `.def`/`.def_prop_*`/`.def_static` of a
   name replaces the earlier one without an error (nanobind sets an attribute), so a method and a
   property of the same name leave only the property. Overloads (several `.def` of one name) are
@@ -138,6 +180,9 @@ void init_foo(nb::module_& m)
   overrides with the name `_v_NAME` (`NB_OVERRIDE_PURE_NAME` where it is pure), and each class that
   implements it binds `_v_NAME` with the dispatch above, so a subclass of an implementing class
   that doesn't override gets the C++ function (`lib/virtual_property_sample_nb.cc`).
+  `register_type` gives every class with a `_v_` attribute an `__init_subclass__` that makes a
+  python subclass defining `NAME` (and not `_v_NAME`) a `TypeError` at the class statement: C++
+  would never call it. A class that also defines `_v_NAME`, or whose python base does, is fine.
 * For a `std::shared_ptr` argument (an `Observer<std::shared_ptr<X>>`), `NB_OVERRIDE_NAME`:
   python gets the object it points to (`observer_nb.h`).
 * Python methods added to a bound class go in a module of the package that attaches them after
@@ -146,6 +191,23 @@ void init_foo(nb::module_& m)
   source keeps it.
 * Run the binding tests under AddressSanitizer at each change: a wrong pointer adjustment can
   give the right answer by luck.
+
+## The rules library's version, and downstream modules
+
+`cxx_python_rules_version.h` has one number, `CXX_PYTHON_RULES_VERSION`, and `_nanobind_support.py` the
+same as `RULES_VERSION`. Bump both for any change to state shared between modules (the type registry's
+`Entry` or `Map`, the exception list, the capsules) or to the type casters. An extension module checks at
+import (`init_statics`) that its python half has its version, and the type registry's capsule (one per
+project namespace, in `builtins`) has the layout and rules version in its name: a module of another version
+fails to import with an `ImportError` naming both, instead of silently making a second registry. A module
+built before the check (registry key `..._v2_...`) is refused the same way.
+
+A downstream module (a second module of the project, or a project built against an installed one, such as
+ECOSTRESS against geocal) builds with **its own complete copy** of the rules library at the version of the
+library it builds against: the headers (`nanobind.am` puts its own copy ahead of the installed ones), and the
+parts that aren't headers (`_nanobind_support.py`, `cxx_python_rules_nb.cc`, the docstring generator,
+`nanobind.am`), which only come from that copy. geocal's `geocal.pc` has the version as
+`cxx_python_rules_version`, for a downstream configure to compare with its own.
 
 ## Python versions
 

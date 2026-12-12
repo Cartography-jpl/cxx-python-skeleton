@@ -16,14 +16,14 @@ void init_overload_example(nb::module_& m)
   c.def_static("which",
                nb::overload_cast<const blitz::Array<double, 2>&>(
                    &OverloadExample::which),
-               "A"_a, doc("which"));
+               "a"_a, doc("which"));
   c.def_static("which",
                nb::overload_cast<const std::shared_ptr<NumpySample>&>(
                    &OverloadExample::which),
-               "S"_a.none(), doc("which"));
+               "s"_a.none(), doc("which"));
   c.def_static("which",
                nb::overload_cast<const std::string&>(&OverloadExample::which),
-               "S"_a, doc("which"));
+               "s"_a, doc("which"));
   cxx_python_rules_nb::printable(c);
   cxx_python_rules_nb::register_type<OverloadExample>();
 }

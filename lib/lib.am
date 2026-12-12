@@ -63,6 +63,7 @@ libskeleton_la_SOURCES+= @srclib@/spectrum_observer_sample.cc
 skeletoninc_HEADERS+= @srclib@/virtual_property_sample.h
 libskeleton_la_SOURCES+= @srclib@/virtual_property_sample.cc
 skeletoninc_HEADERS+= @srclib@/in_place_sample.h
+skeletoninc_HEADERS+= @srclib@/rules_step2_sample.h
 libskeleton_la_SOURCES+= @srclib@/in_place_sample.cc
 skeletoninc_HEADERS+= @srclib@/array_ad_sample.h
 libskeleton_la_SOURCES+= @srclib@/array_ad_sample.cc
@@ -113,6 +114,7 @@ NB_SRC += @srclib@/sub_state_sample_nb.cc
 NB_SRC += @srclib@/spectrum_observer_sample_nb.cc
 NB_SRC += @srclib@/virtual_property_sample_nb.cc
 NB_SRC += @srclib@/in_place_sample_nb.cc
+NB_SRC += @srclib@/rules_step2_sample_nb.cc
 NB_SRC += @srclib@/array_ad_sample_nb.cc
 NB_SRC += @srclib@/with_parameter_like_nb.cc
 NB_SRC += @srclib@/skeleton_nb_module.cc
@@ -139,6 +141,10 @@ endif
 # The headers, and the library's .cc files: a /// comment at a definition in
 # a .cc file is a docstring too (geocal Phase 10 finding 30).
 NB_NAMESPACE = Skeleton
+# The keyword names that aren't the C++ parameter names lowercased
+# (cxx_python_rules/nanobind/keyword_names.py)
+NB_KEYWORD_TABLE = $(srcdir)/@srclib@/nb_keyword_table.txt
+EXTRA_DIST += @srclib@/nb_keyword_table.txt
 NB_DOXYGEN_INPUT = $(addprefix $(srcdir)/, $(filter %.h, $(skeletoninc_HEADERS)))
 NB_DOXYGEN_INPUT += $(wildcard $(addprefix $(srcdir)/, $(filter %.cc, $(libskeleton_la_SOURCES))))
 

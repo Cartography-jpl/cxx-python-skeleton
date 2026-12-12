@@ -263,6 +263,17 @@ public:
   using Exception::Exception;
 };
 
+/****************************************************************/ /**
+  An Exception for an index out of range. In python a class with two
+  bases, SkeletonException and IndexError (exception_class, in
+  skeleton_exception_nb.cc).
+*******************************************************************/
+
+class IndexException : public Exception {
+public:
+  using Exception::Exception;
+};
+
 /** \defgroup Error Error checking routines */
 /*@{*/
 //-----------------------------------------------------------------------

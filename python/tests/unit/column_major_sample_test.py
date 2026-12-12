@@ -31,9 +31,9 @@ def test_strided_view():
     s = ColumnMajorSample(2, 4)
     v = s.strided_view()
     np.testing.assert_array_equal(v, expected(2, 4)[:, ::2])
-    assert not v.flags.f_contiguous
-    assert not v.flags.c_contiguous
-    assert np.shares_memory(v, s.data)
+    # Returned by value, a view of the member is a copy in python since
+    # geocal's step 2 (BA8), so it doesn't change with the object.
+    assert not np.shares_memory(v, s.data)
 
 
 @pytest.mark.parametrize(

@@ -19,17 +19,25 @@
 // extension module of the project that uses these types (e.g. a
 // downstream module) shares it. The key has the project's namespace in
 // it: each project (geocal, framework) has its own registry, of its own
-// Map type, even when they are loaded into one python process. Bump the
-// version in the key if Entry or Map changes.
+// Map type, even when they are loaded into one python process. The
+// capsule's name has the layout of Entry and Map and the rules library's
+// version (cxx_python_rules_version.h): a module whose name differs fails
+// to import, naming both, instead of using a registry of another layout
+// or making a second one. Bump registry_layout if Entry or Map changes
+// (and CXX_PYTHON_RULES_VERSION with it).
 #include <nanobind/nanobind.h>
+#include "cxx_python_rules_version.h"
 #include "generic_object.h"
 #include <boost/preprocessor/stringize.hpp>
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <typeinfo>
 #include <unordered_map>
+#include <vector>
 
 namespace CXX_PYTHON_RULES_NAMESPACE {
 namespace nbreg {
@@ -42,6 +50,11 @@ struct Entry {
   void* (*from_generic)(GenericObject*);
   // python object of type B (or a python subclass) -> shared_ptr.
   std::shared_ptr<GenericObject> (*to_generic)(nb::handle);
+  // A copy of an object whose dynamic type is B, or null if B can't be
+  // copied (abstract, no copy constructor) or is a trampoline alias (a
+  // copy as B would lose the python part). Used by override_arg for a
+  // value hierarchy (CXX_PYTHON_RULES_VALUE_HIERARCHY).
+  std::shared_ptr<GenericObject> (*copy)(const GenericObject&);
 };
 
 // Hash for heterogeneous lookup: find() looks up the type name as a
@@ -58,28 +71,99 @@ struct NameHash {
 // duplicated across shared libraries.
 using Map = std::unordered_map<std::string, Entry, NameHash, std::equal_to<>>;
 
+// A python exception class for a C++ exception class T
+// (cxx_python_rules_nb::exception_class).
+struct ExceptionClass {
+  // True if the C++ exception is a T (a dynamic_cast).
+  bool (*is)(const std::exception&);
+  // The python class (a strong reference, never released).
+  PyObject* type;
+  // Throws a T with the message, for a python exception of this class
+  // raised in an override; null if T can't be made from a message.
+  void (*raise)(const std::string&);
+  // Sets extra attributes of the python exception from the C++ one, or
+  // null.
+  void (*attributes)(const std::exception&, nb::handle);
+};
+
+// What the capsule holds, shared by the modules of a project: the type
+// registry and the exception classes (in the order registered, a base
+// before its derived classes).
+struct Shared {
+  Map types;
+  std::vector<ExceptionClass> exceptions;
+};
+
+#define CXX_PYTHON_RULES_REGISTRY_LAYOUT 3
+
 inline constexpr const char* registry_key =
+    "__cxx_python_rules_nb_type_registry_" BOOST_PP_STRINGIZE(
+        CXX_PYTHON_RULES_NAMESPACE) "__";
+
+// The key before the version check (rules library version 1).
+inline constexpr const char* old_registry_key =
     "__cxx_python_rules_nb_type_registry_v2_" BOOST_PP_STRINGIZE(
         CXX_PYTHON_RULES_NAMESPACE) "__";
 
-inline Map& registry()
+inline constexpr const char* registry_capsule_name =
+    "cxx_python_rules_registry_layout_" BOOST_PP_STRINGIZE(
+        CXX_PYTHON_RULES_REGISTRY_LAYOUT) "_rules_" BOOST_PP_STRINGIZE(CXX_PYTHON_RULES_VERSION);
+
+inline Shared& shared()
 {
   // A function-local static is initialized exactly once, even with
   // several threads. (With gcc, m and its guard variable are both one
   // symbol for all modules (STB_GNU_UNIQUE), which agrees with the shared
   // registry; the capsule shares it where they aren't. Compare support()
-  // in cxx_python_rules_nb.h, where only the guard was shared.)
-  static Map* m = [] {
+  // in cxx_python_rules_nb.h, where only the guard was shared.) If the
+  // check below throws, m stays uninitialized and the next call checks
+  // again.
+  static Shared* m = [] {
     nb::dict b = nb::borrow<nb::dict>(PyEval_GetBuiltins());
-    if(b.contains(registry_key))
-      return static_cast<Map*>(nb::cast<nb::capsule>(b[registry_key]).data());
+    if(b.contains(old_registry_key)) {
+      std::string msg =
+          "A module built with an older cxx_python_rules (registry key "
+          "__cxx_python_rules_nb_type_registry_v2_..., before the version "
+          "check) is loaded in this process; this module has rules version ";
+      msg += BOOST_PP_STRINGIZE(CXX_PYTHON_RULES_VERSION);
+      msg += ". Rebuild it with the rules library of the version it is used "
+             "with.";
+      throw nb::import_error(msg.c_str());
+    }
+    if(b.contains(registry_key)) {
+      nb::handle cap = b[registry_key];
+      const char* name = PyCapsule_CheckExact(cap.ptr())
+                             ? PyCapsule_GetName(cap.ptr())
+                             : nullptr;
+      if(!name || std::strcmp(name, registry_capsule_name) != 0) {
+        PyErr_Clear();
+        std::string msg =
+            std::string("The type registry ") + registry_key +
+            " was made by a module with " + (name ? name : "(not a capsule)") +
+            ", but this module has " + registry_capsule_name +
+            ": the modules of a project must be built with the same version "
+            "of the rules library (cxx_python_rules).";
+        throw nb::import_error(msg.c_str());
+      }
+      return static_cast<Shared*>(PyCapsule_GetPointer(cap.ptr(), name));
+    }
     // Never freed: modules can't be unloaded, and the entries hold
     // function pointers into them.
-    auto* r = new Map;
-    b[registry_key] = nb::capsule(r);
+    auto* r = new Shared;
+    b[registry_key] = nb::capsule(r, registry_capsule_name);
     return r;
   }();
   return *m;
+}
+
+inline Map& registry()
+{
+  return shared().types;
+}
+
+inline std::vector<ExceptionClass>& exception_classes()
+{
+  return shared().exceptions;
 }
 
 inline const Entry* find(const std::type_info& T)
@@ -96,18 +180,32 @@ inline const Entry* find(const std::type_info& T)
 template<class B> void register_type()
 {
   static_assert(std::is_base_of_v<GenericObject, B>);
+  std::shared_ptr<GenericObject> (*copy)(const GenericObject&) = nullptr;
+  if constexpr(std::is_copy_constructible_v<B> && !std::is_abstract_v<B>)
+    copy = [](const GenericObject& g) -> std::shared_ptr<GenericObject> {
+      return std::make_shared<B>(dynamic_cast<const B&>(g));
+    };
   registry()[typeid(B).name()] = Entry{
       &typeid(B), [](GenericObject* g) -> void* { return dynamic_cast<B*>(g); },
       [](nb::handle h) -> std::shared_ptr<GenericObject> {
         return nb::cast<std::shared_ptr<B>>(h);
-      }};
+      },
+      copy};
   // Mark the python class as a GenericObject in C++, for the stubs
   // (stub_postprocess.py): GenericObject isn't a nanobind base, so
   // isinstance(x, GenericObject) is False, but functions taking one (e.g.
   // serialize_write) take any of these.
   nb::handle t = nb::type<B>();
-  if(t.is_valid())
+  if(t.is_valid()) {
     nb::setattr(t, "_cxx_generic_object", nb::bool_(true));
+    // A class whose trampoline dispatches virtual properties through
+    // _v_NAME methods: a python subclass that defines NAME (and no _v_NAME)
+    // would never be called by C++. Its __init_subclass__ makes that a
+    // TypeError at the class statement (geocal code quality review DR33;
+    // _nanobind_support.py, mark_v_class). Subclasses inherit it.
+    nb::module_::import_(CXX_PYTHON_RULES_NB_PACKAGE "._nanobind_support")
+        .attr("mark_v_class")(t);
+  }
 }
 
 //-----------------------------------------------------------------------
@@ -117,7 +215,11 @@ template<class B> void register_type()
 
 template<class Alias, class B> void register_alias()
 {
-  registry()[typeid(Alias).name()] = registry().at(typeid(B).name());
+  Entry e = registry().at(typeid(B).name());
+  // An Alias object is a python subclass object: copying it as a B would
+  // drop its python part, so override_arg passes it by reference.
+  e.copy = nullptr;
+  registry()[typeid(Alias).name()] = e;
 }
 
 //-----------------------------------------------------------------------

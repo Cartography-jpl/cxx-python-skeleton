@@ -32,7 +32,7 @@ void init_cxx_python_rules_sample(nb::module_& m)
     nb::class_<ValueSample> c(m, "ValueSample", doc(), nb::dynamic_attr(),
                               nb::is_weak_referenceable());
     c.def(nb::new_([](double V) { return std::make_shared<ValueSample>(V); }),
-          "V"_a = 0);
+          "v"_a = 0);
     c.def_prop_ro("v", &ValueSample::v, doc("v"));
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::pickle_init(c, 1, {"v"});
@@ -45,31 +45,31 @@ void init_cxx_python_rules_sample(nb::module_& m)
     nb::class_<S, PyCxxPythonRulesSample> c(m, "CxxPythonRulesSample", doc(),
                                             nb::dynamic_attr(),
                                             nb::is_weak_referenceable());
-    c.def(nb::init<int, std::string>(), "Count"_a = 0, "Name"_a = "");
+    c.def(nb::init<int, std::string>(), "count"_a = 0, "name"_a = "");
     c.def("optional_double",
           nb::overload_cast<>(&S::optional_double, nb::const_),
           doc("optional_double"));
     c.def("optional_double",
-          nb::overload_cast<std::optional<double>>(&S::optional_double), "V"_a,
+          nb::overload_cast<std::optional<double>>(&S::optional_double), "v"_a,
           doc("optional_double"));
     c.def("optional_double_ref", &S::optional_double_ref,
           doc("optional_double_ref"));
     c.def("optional_range_ref", &S::optional_range_ref,
           doc("optional_range_ref"));
-    c.def("optional_range", &S::optional_range, "R"_a, doc("optional_range"));
-    c.def("optional_range_size", &S::optional_range_size, "R"_a,
+    c.def("optional_range", &S::optional_range, "r"_a, doc("optional_range"));
+    c.def("optional_range_size", &S::optional_range_size, "r"_a,
           doc("optional_range_size"));
-    c.def("rational_value", &S::rational_value, "R"_a, doc("rational_value"));
+    c.def("rational_value", &S::rational_value, "r"_a, doc("rational_value"));
     c.def("half", &S::half, doc("half"));
-    c.def("sum_array", &S::sum_array, "A"_a, doc("sum_array"));
-    c.def("first_element", &S::first_element, "A"_a, doc("first_element"));
-    c.def("data_value", &S::data_value, "I"_a, "J"_a, doc("data_value"));
+    c.def("sum_array", &S::sum_array, "a"_a, doc("sum_array"));
+    c.def("first_element", &S::first_element, "a"_a, doc("first_element"));
+    c.def("data_value", &S::data_value, "i"_a, "j"_a, doc("data_value"));
     c.def("weight_set", &S::weight_set, doc("weight_set"));
     c.def("weight_from_cpp", &S::weight_from_cpp, doc("weight_from_cpp"));
     c.def("values", &S::values, doc("values"));
-    c.def("sum_values", &S::sum_values, "V"_a, doc("sum_values"));
+    c.def("sum_values", &S::sum_values, "v"_a, doc("sum_values"));
     c.def("int_vector", &S::int_vector, doc("int_vector"));
-    c.def("sum_int_vector", &S::sum_int_vector, "V"_a, doc("sum_int_vector"));
+    c.def("sum_int_vector", &S::sum_int_vector, "v"_a, doc("sum_int_vector"));
     c.def_prop_ro("count", &S::count, doc("count"));
     c.def_prop_ro("name", &S::name, doc("name"));
     c.def_prop_rw(
@@ -109,10 +109,14 @@ void init_cxx_python_rules_sample(nb::module_& m)
           else
             self.weight(V);
         },
-        "V"_a);
+        "v"_a);
+    // (The getter and setter take nb::handle, so nb::sig gives the stub
+    // their types.)
     c.def_prop_rw(
         "weight", [](nb::handle self) { return self.attr("_v_weight")(); },
         [](nb::handle self, nb::handle v) { self.attr("_v_weight")(v); },
+        nb::for_getter(nb::sig("def weight(self, /) -> float")),
+        nb::for_setter(nb::sig("def weight(self, arg: float, /) -> None")),
         doc("weight"));
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::pickle_init(c, 1, {"count", "name"});

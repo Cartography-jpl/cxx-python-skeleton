@@ -16,7 +16,7 @@ void init_file_reference_sample(nb::module_& m)
     c.def(nb::new_([](const std::string& Fname) {
             return std::make_shared<FileReferenceSample>(Fname);
           }),
-          "Fname"_a);
+          "fname"_a);
     c.def_prop_ro("file_name", &FileReferenceSample::file_name,
                   doc("file_name"));
     c.def_prop_ro("contents", &FileReferenceSample::contents, doc("contents"));

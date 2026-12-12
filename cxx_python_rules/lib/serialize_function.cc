@@ -11,12 +11,16 @@
 #include <locale>
 #include <memory>
 #include <new>
+#include <optional>
 #include <spanstream>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <iterator>
+#include <type_traits>
 #include <utility>
 #ifdef CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION
 #include <boost/archive/polymorphic_binary_iarchive.hpp>
@@ -35,6 +39,7 @@ using namespace CXX_PYTHON_RULES_NAMESPACE;
 
 namespace {
 thread_local std::filesystem::path archive_base_dir;
+thread_local std::filesystem::path archive_write_dir;
 }
 
 const std::filesystem::path&
@@ -46,6 +51,10 @@ CXX_PYTHON_RULES_NAMESPACE::archive_base_directory()
 std::filesystem::path CXX_PYTHON_RULES_NAMESPACE::set_archive_base_directory(
     std::filesystem::path Dir)
 {
+  // Absolute, so names resolved against it don't follow the current
+  // directory. An empty Dir (no archive being read) stays empty.
+  if(!Dir.empty())
+    Dir = std::filesystem::absolute(Dir);
   std::swap(Dir, archive_base_dir);
   return Dir;
 }
@@ -56,6 +65,55 @@ CXX_PYTHON_RULES_NAMESPACE::resolve_archive_path(const std::filesystem::path& P)
   if(P.is_absolute() || archive_base_dir.empty())
     return P;
   return archive_base_dir / P;
+}
+
+const std::filesystem::path&
+CXX_PYTHON_RULES_NAMESPACE::archive_write_directory()
+{
+  return archive_write_dir;
+}
+
+std::filesystem::path CXX_PYTHON_RULES_NAMESPACE::set_archive_write_directory(
+    std::filesystem::path Dir)
+{
+  std::swap(Dir, archive_write_dir);
+  return Dir;
+}
+
+std::filesystem::path CXX_PYTHON_RULES_NAMESPACE::archive_save_path(
+    const std::filesystem::path& Written, const std::filesystem::path& Resolved)
+{
+  if(Written.empty() || Written.is_absolute())
+    return Written;
+  if(archive_write_dir.empty())
+    return Resolved;
+  std::error_code ec;
+  // If the name as written still finds the same file from the write
+  // directory (e.g. an object loaded and saved in place), keep it, so
+  // the archive gets the same name back.
+  if(std::filesystem::equivalent(archive_write_dir / Written, Resolved, ec))
+    return Written;
+  // Compare physical paths: with a symlink in either, a lexical
+  // comparison gives a name that climbs out of the tree and back in,
+  // which doesn't move with the archive.
+  std::filesystem::path dir =
+      std::filesystem::weakly_canonical(archive_write_dir, ec);
+  if(ec)
+    return Resolved;
+  std::filesystem::path res = std::filesystem::weakly_canonical(Resolved, ec);
+  if(ec)
+    return Resolved;
+  // With only the root in common (another tree or mount), a relative
+  // name keeps no useful relation: save the absolute one, which at
+  // least still loads if the archive moves alone.
+  int ncommon = 0;
+  for(auto d = dir.begin(), r = res.begin();
+      d != dir.end() && r != res.end() && *d == *r; ++d, ++r)
+    ++ncommon;
+  if(ncommon <= 1)
+    return Resolved;
+  std::filesystem::path rel = res.lexically_relative(dir);
+  return rel.empty() ? Resolved : rel;
 }
 
 namespace {
@@ -346,6 +404,8 @@ void write_file(const std::filesystem::path& Fname,
                 const std::shared_ptr<GenericObject>& Obj)
 {
   OutputFile out(Fname);
+  ArchiveWriteDirectory write_dir(
+      std::filesystem::absolute(Fname).parent_path());
   try {
     write<OArchive>(out.stream(), Obj);
   } catch(...) {
@@ -366,6 +426,45 @@ template<class IArchive> std::shared_ptr<GenericObject> read(std::istream& Is)
   std::shared_ptr<GenericObject> obj;
   ia >> make_nvp(top_name, obj);
   return obj;
+}
+
+//-----------------------------------------------------------------------
+// boost's xml_iarchive doesn't check the end tag of the top object (it
+// doesn't check the tag names "at highest level"). An archive that has
+// lost that tag is read, the object taking the archive's own end tag, and
+// the archive's destructor then finds the stream at its end and throws:
+// an exception leaving a destructor ends the process (bug hunt finding
+// 76). So the end of an XML archive is checked before the archive is
+// made: the top object's end tag, then boost's, with only white space
+// between and after them.
+//-----------------------------------------------------------------------
+
+bool xml_archive_end_ok(std::string_view Data)
+{
+  constexpr std::string_view space = " \t\r\n";
+  // After the archive also NUL and Ctrl-Z, which some tools pad a file
+  // with (geocal review R33: such an archive read before finding 76's
+  // check)
+  constexpr std::string_view space_after{" \t\r\n\0\x1a", 6};
+  constexpr std::string_view archive_end = "</boost_serialization>";
+  const std::string top_end = std::string("</") + top_name + ">";
+  auto trim = [&](std::string_view& S, std::string_view Space) {
+    std::size_t i = S.find_last_not_of(Space);
+    S = S.substr(0, i == std::string_view::npos ? 0 : i + 1);
+  };
+  std::string_view t = Data;
+  trim(t, space_after);
+  if(!t.ends_with(archive_end))
+    return false;
+  t.remove_suffix(archive_end.size());
+  trim(t, space);
+  return t.ends_with(top_end);
+}
+
+std::string xml_archive_end_message()
+{
+  return std::string("the XML archive doesn't end with </") + top_name +
+         "> and </boost_serialization>";
 }
 
 //-----------------------------------------------------------------------
@@ -395,7 +494,18 @@ std::shared_ptr<GenericObject> read_file(const std::filesystem::path& Fname)
         "damaged or incomplete)");
   };
   try {
-    return read<IArchive>(in.stream());
+    if constexpr(std::is_same_v<IArchive,
+                                boost::archive::polymorphic_xml_iarchive>) {
+      // The whole archive, so its end can be checked first (see
+      // xml_archive_end_ok)
+      std::string data{std::istreambuf_iterator<char>(in.stream().rdbuf()),
+                       std::istreambuf_iterator<char>()};
+      if(!xml_archive_end_ok(data))
+        throw fail(xml_archive_end_message());
+      std::ispanstream is(data);
+      return read<IArchive>(is);
+    } else
+      return read<IArchive>(in.stream());
   } catch(const boost::archive::archive_exception& e) {
     throw fail(e.what());
   } catch(const std::ios_base::failure& e) {
@@ -453,6 +563,10 @@ CXX_PYTHON_RULES_NAMESPACE::serialize_read_binary_generic(
 std::shared_ptr<GenericObject>
 CXX_PYTHON_RULES_NAMESPACE::serialize_read_generic_string(std::string_view Data)
 {
+  if(!xml_archive_end_ok(Data))
+    throw std::runtime_error(
+        "Trouble reading an archive string: " + xml_archive_end_message() +
+        " (it is damaged or incomplete)");
   // A stream over the caller's data, without copying it.
   std::ispanstream is(Data);
   return read<boost::archive::polymorphic_xml_iarchive>(is);
@@ -470,7 +584,9 @@ std::shared_ptr<GenericObject>
 CXX_PYTHON_RULES_NAMESPACE::serialize_read_binary_generic_string(
     std::string_view Data, const std::filesystem::path& Base_dir)
 {
-  ArchiveBaseDirectory base(Base_dir);
+  std::optional<ArchiveBaseDirectory> base;
+  if(!Base_dir.empty())
+    base.emplace(Base_dir);
   return serialize_read_binary_generic_string(Data);
 }
 

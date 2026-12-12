@@ -91,8 +91,8 @@ void init_director_example(nb::module_& m)
             return self.DirectorExample::combine(v, Other);
           return self.combine(v, Other);
         },
-        "v"_a, "Other"_a, doc("combine"));
-    c.def("call_combine", &DirectorExample::call_combine, "v"_a, "Other"_a,
+        "v"_a, "other"_a, doc("combine"));
+    c.def("call_combine", &DirectorExample::call_combine, "v"_a, "other"_a,
           doc("call_combine"));
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::pickle_serialization(c);
@@ -107,9 +107,9 @@ void init_director_example(nb::module_& m)
     // Abstract (combine is pure virtual): only a python subclass can be
     // constructed.
     cxx_python_rules_nb::abstract_init<>(c);
-    c.def("combine", &DirectorPureExample::combine, "v"_a, "Other"_a,
+    c.def("combine", &DirectorPureExample::combine, "v"_a, "other"_a,
           doc("combine"));
-    c.def("call_combine", &DirectorPureExample::call_combine, "v"_a, "Other"_a,
+    c.def("call_combine", &DirectorPureExample::call_combine, "v"_a, "other"_a,
           doc("call_combine"));
   }
   {
@@ -122,7 +122,7 @@ void init_director_example(nb::module_& m)
             return std::make_shared<DirectorExampleNested>(value_to_add, name,
                                                            Obj);
           }),
-          "value_to_add"_a, "name"_a, "Obj"_a.none());
+          "value_to_add"_a, "name"_a, "obj"_a.none());
     c.def_prop_ro("obj", &DirectorExampleNested::obj, doc("obj"));
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::pickle_serialization(c);
@@ -137,13 +137,13 @@ void init_director_example(nb::module_& m)
     c.def(nb::new_([](const std::shared_ptr<DirectorExample>& V) {
             return std::make_shared<DirectorExampleWeakPtr>(V);
           }),
-          "V"_a.none());
+          "v"_a.none());
     c.def("a", nb::overload_cast<>(&DirectorExampleWeakPtr::a, nb::const_),
           doc("a"));
     c.def("a",
           nb::overload_cast<const std::shared_ptr<DirectorExample>&>(
               &DirectorExampleWeakPtr::a),
-          "V"_a.none(), doc("a"));
+          "v"_a.none(), doc("a"));
     c.def("expired", &DirectorExampleWeakPtr::expired, doc("expired"));
     c.def("use_count", &DirectorExampleWeakPtr::use_count, doc("use_count"));
     cxx_python_rules_nb::printable(c);
@@ -157,21 +157,21 @@ void init_director_example(nb::module_& m)
                                       nb::is_weak_referenceable());
     c.def(nb::new_([]() { return std::make_shared<DirectorExampleUser>(); }));
     c.def("value_vec", &DirectorExampleUser::value_vec, doc("value_vec"));
-    c.def("set_vec", &DirectorExampleUser::set_vec, "V"_a, doc("set_vec"));
+    c.def("set_vec", &DirectorExampleUser::set_vec, "v"_a, doc("set_vec"));
     c.def("value_vec_vec", &DirectorExampleUser::value_vec_vec,
           doc("value_vec_vec"));
-    c.def("set_vec_vec", &DirectorExampleUser::set_vec_vec, "V"_a,
+    c.def("set_vec_vec", &DirectorExampleUser::set_vec_vec, "v"_a,
           doc("set_vec_vec"));
     c.def("value", &DirectorExampleUser::value, doc("value"));
     c.def("value_vec_int", &DirectorExampleUser::value_vec_int,
           doc("value_vec_int"));
-    c.def("set_vec_int", &DirectorExampleUser::set_vec_int, "V"_a,
+    c.def("set_vec_int", &DirectorExampleUser::set_vec_int, "v"_a,
           doc("set_vec_int"));
     c.def("value_vec_vec_int", &DirectorExampleUser::value_vec_vec_int,
           doc("value_vec_vec_int"));
-    c.def("set_vec_vec_int", &DirectorExampleUser::set_vec_vec_int, "V"_a,
+    c.def("set_vec_vec_int", &DirectorExampleUser::set_vec_vec_int, "v"_a,
           doc("set_vec_vec_int"));
-    c.def("set_value", &DirectorExampleUser::set_value, "V"_a.none(),
+    c.def("set_value", &DirectorExampleUser::set_value, "v"_a.none(),
           doc("set_value"));
     c.def("apply_func",
           nb::overload_cast<int>(&DirectorExampleUser::apply_func, nb::const_),

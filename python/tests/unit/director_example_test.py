@@ -526,25 +526,32 @@ class PureCombineExample(DirectorPureExample):
 
 def test_override_reference_argument():
     """A python override of a virtual function with several arguments,
-    one a reference to a bound class (CXX_PYTHON_RULES_NB_OVERRIDE_REFS):
-    called from C++, it gets the object itself, not a copy."""
+    one a const reference to a bound class (CXX_PYTHON_RULES_NB_OVERRIDE_REFS).
+    DirectorExample is copyable and not abstract, so override_arg gives the
+    override a copy (geocal's NB2, taken in its step 2: a reference the C++
+    caller passed could be a temporary the override kept); a change the
+    override makes doesn't reach the caller's const object. An abstract or
+    non-copyable class (an Observer) is the object itself
+    (observer_example_test.py)."""
     other = DirectorExample(5, "other")
     d = CombineExample()
     assert d.call_combine(2, other) == 200
-    assert d.seen[0] is other
-    assert other.value_to_add() == 6
-    # Without an override, the C++ function.
-    assert DirectorExample(1, "a").call_combine(2, other) == 8
+    assert d.seen[0] is not other
+    assert d.seen[0].value_to_add() == 6
+    assert other.value_to_add() == 5
+    # Without an override, the C++ function (2 + 5).
+    assert DirectorExample(1, "a").call_combine(2, other) == 7
     # super() reaches the C++ function, not the override again.
-    assert DirectorExample.combine(d, 2, other) == 8
+    assert DirectorExample.combine(d, 2, other) == 7
 
 
 def test_override_reference_argument_pure():
     other = DirectorExample(5, "other")
     d = PureCombineExample()
     assert d.call_combine(2, other) == 2000
-    assert d.seen[0] is other
-    assert other.value_to_add() == 6
+    # A copy, as above
+    assert d.seen[0] is not other
+    assert other.value_to_add() == 5
     # Abstract: only a python subclass can be constructed
     with pytest.raises(TypeError, match="abstract"):
         DirectorPureExample()

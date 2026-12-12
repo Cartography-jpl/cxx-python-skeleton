@@ -32,7 +32,8 @@ director_hook_func(const std::shared_ptr<GenericObject>& V)
 namespace {
 // blitz::Range's own checks are assertions (BZPRECHECK: an abort in a
 // BZ_DEBUG build, nothing otherwise, and then a division by zero for a
-// stride of 0). Found by script/bug_hunt's probe.
+// stride of 0). Found by geocal's bug hunt probe (script/bug_hunt, last
+// in geocal commit 68f92b5db).
 void check_range(int First, int Last, int Stride)
 {
   if(First == blitz::fromStart || Last == blitz::toEnd)
@@ -111,9 +112,6 @@ void init_module(nb::module_& m)
   CXX_PYTHON_RULES_NAMESPACE::director_hook() = director_hook_func;
   CXX_PYTHON_RULES_NAMESPACE::director_read_end_hook() = director_read_end_func;
   init_statics();
-  // For tests: is the class registered with register_type (or
-  // register_alias)? A bound GenericObject class that isn't would come
-  // back from C++ as the wrong python type.
   // For tests: python subclass objects read but not claimed (0 after
   // every read, also a failed one).
   m.def("_pending_director_count", &pending_director_count);
@@ -129,6 +127,9 @@ void init_module(nb::module_& m)
       res.append(n);
     return res;
   });
+  // For tests: is the class registered with register_type (or
+  // register_alias)? A bound GenericObject class that isn't would come
+  // back from C++ as the wrong python type.
   m.def("_is_registered", [](nb::handle T) {
     return nb::type_check(T) &&
            CXX_PYTHON_RULES_NAMESPACE::nbreg::find(nb::type_info(T)) != nullptr;

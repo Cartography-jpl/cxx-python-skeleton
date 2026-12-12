@@ -53,7 +53,7 @@ void init_in_place_sample(nb::module_& m)
     c.def(nb::new_([](OperatorEnumSample::access_type Access) {
             return std::make_shared<AccessHolder>(Access);
           }),
-          "Access"_a);
+          "access"_a);
     c.def_prop_ro("access", &AccessHolder::access, doc("access"));
     c.def("is_write", &AccessHolder::is_write, doc("is_write"));
     cxx_python_rules_nb::printable(c);
@@ -65,7 +65,7 @@ void init_in_place_sample(nb::module_& m)
     nb::class_<SpectrumValue> c(m, "SpectrumValue", doc(), nb::dynamic_attr(),
                                 nb::is_weak_referenceable());
     c.def(nb::new_([](double V) { return std::make_shared<SpectrumValue>(V); }),
-          "V"_a);
+          "v"_a);
     c.def_prop_rw("value",
                   nb::overload_cast<>(&SpectrumValue::value, nb::const_),
                   nb::overload_cast<double>(&SpectrumValue::value));
@@ -76,7 +76,7 @@ void init_in_place_sample(nb::module_& m)
     const auto doc = cxx_python_rules_nb::docs("Skeleton::GridLike");
     nb::class_<GridLike> c(m, "GridLike", doc(), nb::dynamic_attr(),
                            nb::is_weak_referenceable());
-    c.def(nb::new_([](int N) { return std::make_shared<GridLike>(N); }), "N"_a);
+    c.def(nb::new_([](int N) { return std::make_shared<GridLike>(N); }), "n"_a);
     c.def_prop_ro("n", &GridLike::n);
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::register_type<GridLike>();
@@ -87,7 +87,7 @@ void init_in_place_sample(nb::module_& m)
                                            nb::dynamic_attr(),
                                            nb::is_weak_referenceable());
     cxx_python_rules_nb::abstract_init<>(c);
-    c.def("apply_effect", &EffectLike::apply_effect, "Spec"_a, "G"_a,
+    c.def("apply_effect", &EffectLike::apply_effect, "spec"_a, "g"_a,
           doc("apply_effect"));
     c.def(
         "extend",
@@ -96,7 +96,7 @@ void init_in_place_sample(nb::module_& m)
             return self.EffectLike::extend(N, Spec);
           return self.extend(N, Spec);
         },
-        "N"_a, "Spec"_a, doc("extend"));
+        "n"_a, "spec"_a, doc("extend"));
     // fill, add_names and state_vector_name change their argument. Python
     // can't rely on seeing that: a list is a converted copy (a float64
     // numpy array given to fill is the exception, it is passed without a
@@ -111,7 +111,7 @@ void init_in_place_sample(nb::module_& m)
             self.fill(A);
           return A;
         },
-        "A"_a, doc("fill"));
+        "a"_a, doc("fill"));
     c.def(
         "add_names",
         [](const EffectLike& self, std::vector<std::string> Names) {
@@ -121,7 +121,7 @@ void init_in_place_sample(nb::module_& m)
             self.add_names(Names);
           return Names;
         },
-        "Names"_a, doc("add_names"));
+        "names"_a, doc("add_names"));
     c.def(
         "state_vector_name",
         [](const EffectLike& self, blitz::Array<std::string, 1> Names) {
@@ -131,14 +131,14 @@ void init_in_place_sample(nb::module_& m)
             self.state_vector_name(Names);
           return Names;
         },
-        "Names"_a, doc("state_vector_name"));
-    c.def("state_names", &EffectLike::state_names, "N"_a, doc("state_names"));
-    c.def_static("name_grid", &EffectLike::name_grid, "Rows"_a, "Cols"_a,
+        "names"_a, doc("state_vector_name"));
+    c.def("state_names", &EffectLike::state_names, "n"_a, doc("state_names"));
+    c.def_static("name_grid", &EffectLike::name_grid, "rows"_a, "cols"_a,
                  doc("name_grid"));
-    c.def_static("joined", &EffectLike::joined, "Names"_a, doc("joined"));
-    c.def("applied", &EffectLike::applied, "V"_a, "N"_a, doc("applied"));
-    c.def("extended", &EffectLike::extended, "N"_a, "V"_a, doc("extended"));
-    c.def("filled", &EffectLike::filled, "N"_a, doc("filled"));
+    c.def_static("joined", &EffectLike::joined, "names"_a, doc("joined"));
+    c.def("applied", &EffectLike::applied, "v"_a, "n"_a, doc("applied"));
+    c.def("extended", &EffectLike::extended, "n"_a, "v"_a, doc("extended"));
+    c.def("filled", &EffectLike::filled, "n"_a, doc("filled"));
     c.def("names", &EffectLike::names, doc("names"));
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::register_type<EffectLike>();

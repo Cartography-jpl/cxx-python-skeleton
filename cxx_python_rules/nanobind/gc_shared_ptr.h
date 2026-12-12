@@ -100,8 +100,21 @@ template <typename T> struct type_caster<std::shared_ptr<T>> {
 
     bool from_python(handle src, uint32_t flags,
                      cleanup_list *cleanup) noexcept {
-        // CXX_PYTHON_RULES FORK: None is an empty pointer.
+        // CXX_PYTHON_RULES FORK: None is an empty pointer, only where it
+        // is allowed: an argument declared .none() (accepts_none; the
+        // dispatcher refuses None for any other top level argument), and an
+        // element of a list, vector, map or optional given for such an
+        // argument (their casters pass the argument's flags down). So
+        // IgcArray([None]) is a TypeError, not a null pointer that crashes
+        // later (geocal code quality review BA6, framework DR32: None only
+        // where C++ accepts a null). nb::cast (cast_flags::manual) refuses
+        // it too: bind_vector's constructor and extend convert each element
+        // with nb::cast. The rules library's own nb::cast uses that need a
+        // null (a python override returning None, override_result; a
+        // pickled vector holding one, pickle_vector) check for None first.
         if (src.is_none()) {
+            if (!(flags & (uint32_t) cast_flags::accepts_none))
+                return false;
             value = nullptr;
             return true;
         }

@@ -18,7 +18,7 @@ void init_spectrum_observer_sample(nb::module_& m)
     c.def(nb::new_([](const std::string& Name) {
             return std::make_shared<SpectrumLike>(Name);
           }),
-          "Name"_a);
+          "name"_a);
     c.def_prop_ro("name", &SpectrumLike::name, doc("name"));
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::pickle_serialization(c);
@@ -44,7 +44,7 @@ void init_spectrum_observer_sample(nb::module_& m)
     c.def(nb::new_([]() { return std::make_shared<SpectrumSource>(); }));
     nb_observer::bind_observable_methods<SpectrumLikePtr>(
         c, "Skeleton::Observable");
-    c.def("produce", &SpectrumSource::produce, "Name"_a, doc("produce"));
+    c.def("produce", &SpectrumSource::produce, "name"_a, doc("produce"));
     c.def_prop_ro("last", &SpectrumSource::last, doc("last"));
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::pickle_serialization(c);
@@ -59,7 +59,7 @@ void init_spectrum_observer_sample(nb::module_& m)
     nb_observer::bind_observable_methods<SpectrumLikeVector>(
         c, "Skeleton::Observable");
     // The vector the observers were given (it is the source's own).
-    c.def("produce", &SpectrumListSource::produce, "Names"_a,
+    c.def("produce", &SpectrumListSource::produce, "names"_a,
           nb::rv_policy::reference_internal, doc("produce"));
     c.def_prop_ro("last", &SpectrumListSource::last,
                   nb::rv_policy::reference_internal, doc("last"));

@@ -45,7 +45,7 @@ template<class C> void bind_parameter(nb::class_<C>& c, const char* Doc)
   c.def("_v_parameter", nb::overload_cast<>(&C::parameter, nb::const_));
   c.def("_v_parameter",
         nb::overload_cast<const blitz::Array<double, 1>&>(&C::parameter),
-        "Parm"_a);
+        "parm"_a);
   c.def_prop_rw(
       "parameter", [](nb::handle self) { return self.attr("_v_parameter")(); },
       [](nb::handle self, nb::handle v) { self.attr("_v_parameter")(v); }, Doc);
@@ -83,7 +83,7 @@ void init_virtual_diamond_example(nb::module_& m)
     c.def(nb::new_([](const std::string& Name, double P0, double P1) {
             return std::make_shared<Diamond>(Name, P0, P1);
           }),
-          "Name"_a, "P0"_a, "P1"_a);
+          "name"_a, "p0"_a, "p1"_a);
     c.def("root_name", &Diamond::root_name, doc("root_name"));
     c.def("nested_name", &Diamond::nested_name, doc("nested_name"));
     c.def("parameter_sum", &Diamond::parameter_sum, doc("parameter_sum"));
@@ -101,7 +101,7 @@ void init_virtual_diamond_example(nb::module_& m)
     nb::class_<DiamondDirector, Diamond, PyDiamondDirector> c(
         m, "DiamondDirector", doc());
     cxx_python_rules_nb::abstract_init<std::string, double, double>(
-        c, "Name"_a, "P0"_a, "P1"_a);
+        c, "name"_a, "p0"_a, "p1"_a);
     using cxx_python_rules_nb::trampoline_tag;
     // Diamond's bindings call the virtual functions directly; a python
     // subclass's super() needs these (else the override runs again).
@@ -133,7 +133,7 @@ void init_virtual_diamond_example(nb::module_& m)
             return self.Diamond::parameter(Parm);
           return self.parameter(Parm);
         },
-        "Parm"_a);
+        "parm"_a);
     c.def("weight", &DiamondDirector::weight, doc("weight"));
     c.def("weighted_sum", &DiamondDirector::weighted_sum, doc("weighted_sum"));
     cxx_python_rules_nb::pickle_serialization(c);
@@ -149,17 +149,17 @@ void init_virtual_diamond_example(nb::module_& m)
     c.def(nb::new_([](const std::shared_ptr<Diamond>& D) {
             return std::make_shared<VirtualDiamondExample>(D);
           }),
-          "D"_a.none());
+          "d"_a.none());
     c.def("as_root", &VirtualDiamondExample::as_root, doc("as_root"));
     c.def("as_nested", &VirtualDiamondExample::as_nested, doc("as_nested"));
     c.def("as_with_parameter", &VirtualDiamondExample::as_with_parameter,
           doc("as_with_parameter"));
     c.def("as_generic", &VirtualDiamondExample::as_generic, doc("as_generic"));
-    c.def_static("root_name", &VirtualDiamondExample::root_name, "R"_a,
+    c.def_static("root_name", &VirtualDiamondExample::root_name, "r"_a,
                  doc("root_name"));
-    c.def_static("nested_name", &VirtualDiamondExample::nested_name, "N"_a,
+    c.def_static("nested_name", &VirtualDiamondExample::nested_name, "n"_a,
                  doc("nested_name"));
-    c.def_static("parameter_sum", &VirtualDiamondExample::parameter_sum, "P"_a,
+    c.def_static("parameter_sum", &VirtualDiamondExample::parameter_sum, "p"_a,
                  doc("parameter_sum"));
     c.def_prop_ro("diamond", &VirtualDiamondExample::diamond, doc("diamond"));
     cxx_python_rules_nb::printable(c);

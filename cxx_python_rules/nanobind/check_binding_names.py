@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Find a name bound twice in one class of hand-written nanobind code.
 
-Usage: check_binding_names.py FILE...
+Usage: check_binding_names.py [--min-classes N] FILE...
 
 nanobind binds by setting an attribute on the python class, so a later
 binding of a name replaces an earlier one without an error: a
@@ -17,7 +17,9 @@ Each nb::class_ (or nb::bind_vector) statement starts a class; the
 bindings after it, up to the next one, are its own, by receiver variable
 (c.def...); a binding chained on another (c.def(...).def(...), or on the
 nb::class_ expression itself) has the receiver of its chain. Prints one
-line per name and exits 1 if there is any.
+line per name and exits 1 if there is any. It also exits 1 if the files
+have fewer than N classes (--min-classes, default 1): no files, or files
+the class pattern no longer matches, are nothing checked, not a pass.
 
 Not seen: names bound in a helper function (bind_observable_methods(c,
 ...)), and a name in a derived class hiding a base class name of another
@@ -75,13 +77,28 @@ def duplicate_names(text: str) -> list[str]:
 
 
 def main() -> int:
+    args = sys.argv[1:]
+    min_classes = 1
+    if args[:1] == ["--min-classes"] and len(args) >= 2:
+        min_classes = int(args[1])
+        args = args[2:]
     found = False
-    for f in sys.argv[1:]:
-        for d in duplicate_names(Path(f).read_text()):
+    nclass = 0
+    for f in args:
+        text = Path(f).read_text()
+        nclass += len(_CLASS.findall(re.sub(r"//[^\n]*", "", text)))
+        for d in duplicate_names(text):
             print(
                 f"{f}: name bound twice in one class (the later one replaces the earlier): {d}"
             )
             found = True
+    if nclass < min_classes:
+        print(
+            f"check_binding_names: only {nclass} classes in {len(args)} files "
+            f"(expected at least {min_classes}): nothing to check?"
+        )
+        return 1
+    print(f"check_binding_names: {nclass} classes in {len(args)} files")
     return 1 if found else 0
 
 

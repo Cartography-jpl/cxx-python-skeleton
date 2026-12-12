@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 import pytest
-from skeleton_cxx import Exception as SkeletonException
+from skeleton_cxx import CppException
 
 from skeleton import (
     ArrayTypemapSample,
@@ -69,7 +69,7 @@ def test_str_desc_override():
 
 
 def test_exception_str():
-    e = SkeletonException("x")
+    e = CppException("x")
     assert e.what() == "x"
     assert str(e) == (
         "Skeleton Exception:\n=========================\nx\n=========================\n"

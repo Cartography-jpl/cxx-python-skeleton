@@ -22,10 +22,10 @@ void init_observer_example(nb::module_& m)
         m, "ObservableExample", doc());
     c.def(nb::new_(
               [](double V) { return std::make_shared<ObservableExample>(V); }),
-          "V"_a = 0);
-    c.def("add_observer", &ObservableExample::add_observer, "Obs"_a,
+          "v"_a = 0);
+    c.def("add_observer", &ObservableExample::add_observer, "obs"_a,
           doc("add_observer"));
-    c.def("remove_observer", &ObservableExample::remove_observer, "Obs"_a,
+    c.def("remove_observer", &ObservableExample::remove_observer, "obs"_a,
           doc("remove_observer"));
     c.def_prop_rw(
         "value", nb::overload_cast<>(&ObservableExample::value, nb::const_),
@@ -41,13 +41,13 @@ void init_observer_example(nb::module_& m)
     c.def(nb::new_([](const std::string& Name) {
             return std::make_shared<ObserverExample>(Name);
           }),
-          "Name"_a = "");
+          "name"_a = "");
     c.def(nb::new_([](const std::string& Name,
                       const std::shared_ptr<ObservableExample>& Obj) {
             return std::make_shared<ObserverExample>(Name, Obj);
           }),
-          "Name"_a, "Obj"_a.none());
-    c.def("notify_update", &ObserverExample::notify_update, "Obj"_a,
+          "name"_a, "obj"_a.none());
+    c.def("notify_update", &ObserverExample::notify_update, "obj"_a,
           doc("notify_update"));
     c.def_prop_ro("name", &ObserverExample::name, doc("name"));
     c.def_prop_ro("notify_count", &ObserverExample::notify_count,
@@ -69,7 +69,7 @@ void init_observer_example(nb::module_& m)
     c.def(nb::new_([](const std::shared_ptr<ObservableExample>& Obj) {
             return std::make_shared<CacheExample>(Obj);
           }),
-          "Obj"_a);
+          "obj"_a);
     c.def_prop_ro("value", &CacheExample::value, doc("value"));
     c.def_prop_ro("recompute_count", &CacheExample::recompute_count,
                   doc("recompute_count"));

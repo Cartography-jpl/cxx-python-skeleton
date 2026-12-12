@@ -37,7 +37,7 @@ libskeleton_la_SOURCES+= @cxxpythonrules@/lib/blitz_mdspan.cc
 # the command line, so installed headers work without extra flags.
 
 # Shortcut for building and installing just the library and python
-install-python-2: install-libLTLIBRARIES install-python-skeleton install-pkgpythoncxxLTLIBRARIES install-pkgpythoncxxPYTHON install-pkgpythoncxxDATA install-nodist_pkgpythoncxxDATA
+install-python-2: install-libLTLIBRARIES install-python-skeleton install-pkgpythoncxxLTLIBRARIES install-pkgpythoncxxPYTHON install-dist_pkgpythoncxxDATA install-nodist_pkgpythoncxxDATA
 	$(noop)
 
 install-python: all
