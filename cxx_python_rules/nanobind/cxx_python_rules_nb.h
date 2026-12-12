@@ -106,7 +106,9 @@ inline void init_statics()
            "of one version.";
     throw nb::import_error(msg.c_str());
   }
-  // The type registry checks its version when it is first made or found.
+  // The type registry of this process, if a module made one, must be of
+  // this module's version (checked in every module), then found or made.
+  CXX_PYTHON_RULES_NAMESPACE::nbreg::check_registry_version();
   CXX_PYTHON_RULES_NAMESPACE::nbreg::registry();
   CXX_PYTHON_RULES_NAMESPACE::nbblitz::numpy();
 }
@@ -125,7 +127,9 @@ std::set<std::string, std::less<>>& docstring_undocumented();
 /// The names doc() was asked for that doxygen doesn't know (the module's
 /// _docstring_missing() returns them, for a test that every name a
 /// binding uses is documented; a name that doesn't exist is usually a
-/// typo or a renamed member).
+/// typo or a renamed member). The set is one for the whole process (with
+/// gcc the static is a unique symbol): a second module's missing names,
+/// a downstream's or another project's, appear in it too.
 //-----------------------------------------------------------------------
 
 inline std::set<std::string, std::less<>>& docstring_missing()
@@ -267,9 +271,11 @@ template<class C> void exception_pickle(C& c)
 /// its cpp_exception and cpp_source attributes, and Attributes(e, value)
 /// for any of the class's own. In the other direction, a python override
 /// that raises one of these classes (or a python subclass of it) is
-/// thrown to its C++ caller as a T made by Raise(message) (by default
-/// T(message), if T has that constructor; with a null Raise, the python
-/// exception goes through unchanged), so C++ code that catches T sees it.
+/// thrown to its C++ caller as a T made by Raise(message, exception) (the
+/// python exception, so Raise can read attributes Attributes set, e.g. a
+/// status; by default T(message), if T has that constructor; with a null
+/// Raise, the python exception goes through unchanged), so C++ code that
+/// catches T sees it.
 /// The python traceback is lost there; the message is kept.
 ///
 /// The list is in the capsule the modules of a project share (Shared in
@@ -280,17 +286,18 @@ template<class C> void exception_pickle(C& c)
 template<class T> constexpr auto default_raise()
 {
   if constexpr(std::is_constructible_v<T, std::string>)
-    return +[](const std::string& W) { throw T(W); };
+    return +[](const std::string& W, nb::handle) { throw T(W); };
   else
-    return static_cast<void (*)(const std::string&)>(nullptr);
+    return static_cast<void (*)(const std::string&, nb::handle)>(nullptr);
 }
 
 template<class T>
-nb::handle
-exception_class(nb::module_& m, const char* Name, const char* Doc,
-                std::initializer_list<nb::handle> Bases,
-                void (*Raise)(const std::string&) = default_raise<T>(),
-                void (*Attributes)(const std::exception&, nb::handle) = nullptr)
+nb::handle exception_class(nb::module_& m, const char* Name, const char* Doc,
+                           std::initializer_list<nb::handle> Bases,
+                           void (*Raise)(const std::string&,
+                                         nb::handle) = default_raise<T>(),
+                           void (*Attributes)(const std::exception&,
+                                              nb::handle) = nullptr)
 {
   nb::list b;
   for(nb::handle h : Bases)
@@ -325,7 +332,7 @@ inline void python_error_to_cpp(nb::python_error& e)
       if(!c.raise)
         return;
       std::string msg = nb::cast<std::string>(nb::str(e.value()));
-      c.raise(msg);
+      c.raise(msg, e.value());
     }
 }
 

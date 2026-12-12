@@ -15,7 +15,9 @@ it is copied, as a value should be.
 This reads each NB_TRAMPOLINE class in the files given and prints each
 override's parameter of a class type that is by value and not const (a
 class type: not a number, bool, char, enum spelled in lower case, and not in
-the std or blitz namespaces). Exits 1 if there is any, or if no trampoline
+the std or blitz namespaces), and each python override called directly
+(nb_trampoline.base().attr(...)(...)) instead of through the rules
+library's macros or cxx_python_rules_nb::call_python. Exits 1 if there is any, or if no trampoline
 was found (nothing checked is not a pass).
 """
 
@@ -111,10 +113,20 @@ def trampoline_bodies(text: str) -> list[str]:
     return res
 
 
+# A python override called directly, not through the rules library's macros
+# or cxx_python_rules_nb::call_python (a registered exception class raised in
+# it wouldn't reach C++ as the C++ class).
+_DIRECT_CALL = re.compile(r"nb_trampoline\.base\(\)\.attr\([^()]*\)\s*\(")
+
+
 def check_file(fname: Path) -> tuple[int, list[str]]:
     text = _strip_comments(fname.read_text())
     bodies = trampoline_bodies(text)
-    res = []
+    res = [
+        f"{fname}: a python override called directly; use "
+        "cxx_python_rules_nb::call_python"
+        for _ in _DIRECT_CALL.finditer(text)
+    ]
     for body in bodies:
         for m in _METHOD.finditer(body):
             for p in _split_params(m.group(3)):

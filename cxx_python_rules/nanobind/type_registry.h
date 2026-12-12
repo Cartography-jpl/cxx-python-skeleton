@@ -78,9 +78,10 @@ struct ExceptionClass {
   bool (*is)(const std::exception&);
   // The python class (a strong reference, never released).
   PyObject* type;
-  // Throws a T with the message, for a python exception of this class
-  // raised in an override; null if T can't be made from a message.
-  void (*raise)(const std::string&);
+  // Throws a T made from the message and the python exception, for a
+  // python exception of this class raised in an override; null if T can't
+  // be made from them.
+  void (*raise)(const std::string&, nb::handle);
   // Sets extra attributes of the python exception from the C++ one, or
   // null.
   void (*attributes)(const std::exception&, nb::handle);
@@ -109,43 +110,61 @@ inline constexpr const char* registry_capsule_name =
     "cxx_python_rules_registry_layout_" BOOST_PP_STRINGIZE(
         CXX_PYTHON_RULES_REGISTRY_LAYOUT) "_rules_" BOOST_PP_STRINGIZE(CXX_PYTHON_RULES_VERSION);
 
+//-----------------------------------------------------------------------
+/// Check that the registry in this process (if a module made one) is of
+/// this module's layout and rules version, and that no module of the
+/// rules library before the version check is loaded; else ImportError
+/// naming both. A plain function, called by init_statics in every module:
+/// shared()'s static below is one symbol for all modules of the process
+/// with gcc (STB_GNU_UNIQUE), so a check in its initializer would run in
+/// the first module only (step 2 review F1).
+//-----------------------------------------------------------------------
+
+inline void check_registry_version()
+{
+  nb::dict b = nb::borrow<nb::dict>(PyEval_GetBuiltins());
+  if(b.contains(old_registry_key)) {
+    std::string msg =
+        "A module built with an older cxx_python_rules (registry key "
+        "__cxx_python_rules_nb_type_registry_v2_..., before the version "
+        "check) is loaded in this process; this module has rules version ";
+    msg += BOOST_PP_STRINGIZE(CXX_PYTHON_RULES_VERSION);
+    msg += ". Rebuild it with the rules library of the version it is used "
+           "with.";
+    throw nb::import_error(msg.c_str());
+  }
+  if(!b.contains(registry_key))
+    return;
+  nb::handle cap = b[registry_key];
+  const char* name =
+      PyCapsule_CheckExact(cap.ptr()) ? PyCapsule_GetName(cap.ptr()) : nullptr;
+  if(!name || std::strcmp(name, registry_capsule_name) != 0) {
+    PyErr_Clear();
+    std::string msg =
+        std::string("The type registry ") + registry_key +
+        " was made by a module with " + (name ? name : "(not a capsule)") +
+        ", but this module has " + registry_capsule_name +
+        ": the modules of a project must be built with the same version "
+        "of the rules library (cxx_python_rules).";
+    throw nb::import_error(msg.c_str());
+  }
+}
+
 inline Shared& shared()
 {
   // A function-local static is initialized exactly once, even with
   // several threads. (With gcc, m and its guard variable are both one
   // symbol for all modules (STB_GNU_UNIQUE), which agrees with the shared
   // registry; the capsule shares it where they aren't. Compare support()
-  // in cxx_python_rules_nb.h, where only the guard was shared.) If the
-  // check below throws, m stays uninitialized and the next call checks
-  // again.
+  // in cxx_python_rules_nb.h, where only the guard was shared.) The
+  // version check is check_registry_version, which init_statics calls in
+  // every module before this.
   static Shared* m = [] {
     nb::dict b = nb::borrow<nb::dict>(PyEval_GetBuiltins());
-    if(b.contains(old_registry_key)) {
-      std::string msg =
-          "A module built with an older cxx_python_rules (registry key "
-          "__cxx_python_rules_nb_type_registry_v2_..., before the version "
-          "check) is loaded in this process; this module has rules version ";
-      msg += BOOST_PP_STRINGIZE(CXX_PYTHON_RULES_VERSION);
-      msg += ". Rebuild it with the rules library of the version it is used "
-             "with.";
-      throw nb::import_error(msg.c_str());
-    }
     if(b.contains(registry_key)) {
       nb::handle cap = b[registry_key];
-      const char* name = PyCapsule_CheckExact(cap.ptr())
-                             ? PyCapsule_GetName(cap.ptr())
-                             : nullptr;
-      if(!name || std::strcmp(name, registry_capsule_name) != 0) {
-        PyErr_Clear();
-        std::string msg =
-            std::string("The type registry ") + registry_key +
-            " was made by a module with " + (name ? name : "(not a capsule)") +
-            ", but this module has " + registry_capsule_name +
-            ": the modules of a project must be built with the same version "
-            "of the rules library (cxx_python_rules).";
-        throw nb::import_error(msg.c_str());
-      }
-      return static_cast<Shared*>(PyCapsule_GetPointer(cap.ptr(), name));
+      return static_cast<Shared*>(
+          PyCapsule_GetPointer(cap.ptr(), PyCapsule_GetName(cap.ptr())));
     }
     // Never freed: modules can't be unloaded, and the entries hold
     // function pointers into them.

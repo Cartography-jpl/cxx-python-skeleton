@@ -208,9 +208,9 @@ def director_set_state(inst: Any, state: Any) -> None:
 # A virtual property of a bound class that a python subclass can override is
 # dispatched through a _v_NAME method (the trampoline overrides _v_NAME, and
 # the property NAME calls self._v_NAME()). A subclass that defines NAME
-# instead is never called by C++, silently. register_type sets this as the
-# __init_subclass__ of every bound class with a _v_ attribute, so that is a
-# TypeError when the class is made (geocal code quality review DR33,
+# instead is never called by C++, silently. register_type gives the first
+# bound class with a _v_ attribute in a hierarchy an __init_subclass__
+# (mark_v_class) that makes that a TypeError when the class is made (geocal code quality review DR33,
 # framework's). A class that defines both, or whose python base already
 # defines _v_NAME, is fine.
 
@@ -235,22 +235,25 @@ def _v_init_subclass_check(cls: type) -> None:
                 break
 
 
-def _v_init_subclass(cls: type, **kwargs: Any) -> None:
-    _v_init_subclass_check(cls)
-    # The next __init_subclass__ in the MRO that isn't this one.
-    for b in cls.__mro__[1:]:
-        f = b.__dict__.get("__init_subclass__")
-        if f is None or getattr(f, "__func__", None) is _v_init_subclass:
-            continue
-        f.__get__(None, cls)(**kwargs)
-        return
-
-
 def mark_v_class(cls: type) -> None:
     """Called by register_type: give a bound class with a _v_ attribute
-    the __init_subclass__ check (its subclasses inherit it)."""
-    if any(n.startswith("_v_") for n in dir(cls)):
-        cls.__init_subclass__ = classmethod(_v_init_subclass)  # type: ignore[assignment]
+    the __init_subclass__ check. Only the first such class in a hierarchy
+    gets it (its bound and python subclasses inherit it). The hook is a
+    closure over that class, so it continues with super(cls, sub): looking
+    up "the next hook" from the new class's MRO instead recursed forever
+    when a python class in between has its own __init_subclass__ (step 2
+    review F2)."""
+    if not any(n.startswith("_v_") for n in dir(cls)):
+        return
+    if any("_cxx_v_check" in b.__dict__ for b in cls.__mro__[1:]):
+        return
+
+    def init_subclass(sub: type, **kwargs: Any) -> None:
+        _v_init_subclass_check(sub)
+        super(cls, sub).__init_subclass__(**kwargs)  # type: ignore[misc]
+
+    cls._cxx_v_check = True  # type: ignore[attr-defined]
+    cls.__init_subclass__ = classmethod(init_subclass)  # type: ignore[assignment]
 
 
 # Pickles written with the SWIG bindings, including .json and .db shelves of

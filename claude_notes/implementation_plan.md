@@ -39,6 +39,12 @@ the converter keeps `FORCE_COPY` in constructors (NB3); `extra_python_init.py` r
 `lib/rules_step2_sample.{h,_nb.cc}` and `IndexException` (two python bases); the bound C++ exception is
 `CppException`, the python base `SkeletonException`. `script/check_all.sh` runs the keyword and trampoline
 checks. The `_v_` properties give their stub types with `nb::sig` (geocal's stub_postprocess no longer does it).
+Then the review of geocal's step 2 (`../geocal-repo/claude_notes/step2_rules_library_review_2026_12_12.md`):
+F1, the registry's version check now runs in every module (`check_registry_version`, called by `init_statics`;
+it sat in the initializer of a process-wide static), tested with the second module
+(`rules_step2_test.py::test_second_module_checks_registry_version`, failed first on `a65cc4a`'s build); F2, the
+`_v_` hook continues with `super(cls, sub)` (it recursed with a python `__init_subclass__` in between); M3, `Raise`
+gets the python exception too; `check_trampolines.py` fails on a python override called directly.
 
 **Progress (2026-11-23, rifle; maintainer: the "geocal first" hold was only about frenchpeas's load, do
 `framework_prototype_plan.md` in its order, committing as it goes):** that plan is done except P9 (waits for

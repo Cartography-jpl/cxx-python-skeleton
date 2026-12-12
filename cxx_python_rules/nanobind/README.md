@@ -115,9 +115,12 @@ void init_foo(nb::module_& m)
   derived from it (the base's bases `{PyExc_RuntimeError}`, a derived class's `{base}`, or several,
   `{base, PyExc_IndexError}`). The translator raises the class of the most derived registered class
   a thrown exception is (still with `cpp_exception`, the bound C++ base, and `cpp_source`). A python
-  override that raises one is thrown to its C++ caller as `T(message)` (or the `Raise` function
-  given; with a null one it goes through unchanged): only exactly the registered classes, so a
-  python subclass of one becomes its registered class. The python traceback is lost there. Keep
+  override that raises one is thrown to its C++ caller as `T(message)` (or what the `Raise`
+  function given makes from the message and the python exception, e.g. geocal's `VicarException`
+  reads its `status`; with a null one it goes through unchanged): only exactly the registered
+  classes, so a python subclass of one becomes its registered class. The python traceback is lost
+  there. Every override call goes through the macros or `cxx_python_rules_nb::call_python`;
+  `check_trampolines.py` fails on a python override called directly. Keep
   the names of the python classes off the bound C++ classes (geocal binds its base as
   `CppException`).
 * **`None` is a null `shared_ptr` only where C++ accepts a null**: an argument declared
@@ -135,8 +138,10 @@ void init_foo(nb::module_& m)
   `CartesianInertial`) is marked `CXX_PYTHON_RULES_VALUE_HIERARCHY(Ns::Base)` in a header every
   binding file includes: an override then gets a copy of the argument's dynamic type (the type
   registry's `copy`), not a reference the C++ caller may move or free. Not for objects whose
-  identity matters (a `Dem`, a `Camera`), and a python subclass object (a trampoline alias) still
-  goes by reference.
+  identity matters (a `Dem`, a `Camera`), and a python subclass object of a class with a trampoline
+  (a trampoline alias) still goes by reference. A python subclass of a concrete value class
+  *without* a trampoline (a python class deriving from `Ecr`) has the bound class as its C++
+  dynamic type, so it arrives as a plain copy of that class, without its python part.
 * **One name, one kind of binding, in a class.** A later `.def`/`.def_prop_*`/`.def_static` of a
   name replaces the earlier one without an error (nanobind sets an attribute), so a method and a
   property of the same name leave only the property. Overloads (several `.def` of one name) are

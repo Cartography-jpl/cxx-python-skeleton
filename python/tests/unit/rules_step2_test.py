@@ -15,6 +15,7 @@ import pickle
 import subprocess
 import sys
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -294,3 +295,89 @@ def test_registry_of_another_version(key, name, expect):
     assert r.returncode != 0
     assert "ImportError" in r.stderr
     assert expect in r.stderr
+
+
+def test_second_module_checks_registry_version():
+    """A second module of the project checks the registry too (step 2 review
+    F1: the check sat in the initializer of a static that is one symbol for
+    the whole process, so only the first module ran it). Here the registry
+    the main module made is replaced by one of another version before the
+    second module is imported."""
+    r = run(
+        "import builtins, ctypes\n"
+        "import skeleton_cxx._bindings\n"
+        "new = ctypes.pythonapi.PyCapsule_New\n"
+        "new.restype = ctypes.py_object\n"
+        "new.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]\n"
+        "name = ctypes.create_string_buffer(b'cxx_python_rules_registry_layout_3_rules_1')\n"
+        f"builtins.__dict__['{REGISTRY_PREFIX}Skeleton__'] = "
+        "new(ctypes.addressof(name), name, None)\n"
+        "import skeleton_cxx._skeleton_downstream\n"
+    )
+    assert r.returncode != 0
+    assert "The type registry" in r.stderr
+    assert "cxx_python_rules_registry_layout_3_rules_1" in r.stderr
+
+
+# The _v_ hook continues from its own place in the MRO (step 2 review F2: it
+# recursed forever when a python class in between had its own
+# __init_subclass__).
+
+
+def test_v_check_with_own_init_subclass():
+    class Registering(ShapeLike):
+        registered: ClassVar[list[type]] = []
+
+        def __init_subclass__(cls, **kwargs):
+            super().__init_subclass__(**kwargs)
+            Registering.registered.append(cls)
+
+    class Leaf(Registering):
+        def _v_num_channels(self):
+            return 2
+
+    class Leaf2(Leaf):
+        pass
+
+    assert Registering.registered == [Leaf, Leaf2]
+    with pytest.raises(TypeError, match="_v_num_channels"):
+
+        class Bad(Registering):
+            @property
+            def num_channels(self):
+                return 3
+
+
+class _Mixin:
+    seen: ClassVar[list[type]] = []
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        _Mixin.seen.append(cls)
+
+
+def test_v_check_mixin_before_and_after():
+    class Before(_Mixin, ShapeLike):
+        def _v_num_channels(self):
+            return 1
+
+    class After(ShapeLike, _Mixin):
+        def _v_num_channels(self):
+            return 1
+
+    assert Before in _Mixin.seen and After in _Mixin.seen
+    for bases in ((_Mixin, ShapeLike), (ShapeLike, _Mixin)):
+        with pytest.raises(TypeError, match="_v_num_channels"):
+            type("Bad", bases, {"num_channels": property(lambda self: 3)})
+
+
+def test_v_check_keywords_pass_on():
+    class Tagged(ShapeLike):
+        def __init_subclass__(cls, tag="", **kwargs):
+            super().__init_subclass__(**kwargs)
+            cls.tag = tag
+
+    class Leaf(Tagged, tag="x"):
+        pass
+
+    assert Leaf.tag == "x"
