@@ -207,6 +207,11 @@ project namespace, in `builtins`) has the layout and rules version in its name: 
 fails to import with an `ImportError` naming both, instead of silently making a second registry. A module
 built before the check (registry key `..._v2_...`) is refused the same way.
 
+A module that doesn't go through `init_module` (a second module in the same project) must call `init_statics()`
+itself: that is where the registry version check runs, and a module that calls neither is not checked at all. From
+the first push of the rules library on, a change to the types in the shared exception list (such as the type of the
+`raise` pointer) is a version bump, as is any other change to the shared state listed above.
+
 A downstream module (a second module of the project, or a project built against an installed one, such as
 ECOSTRESS against geocal) builds with **its own complete copy** of the rules library at the version of the
 library it builds against: the headers (`nanobind.am` puts its own copy ahead of the installed ones), and the

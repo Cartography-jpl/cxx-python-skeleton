@@ -116,7 +116,7 @@ def trampoline_bodies(text: str) -> list[str]:
 # A python override called directly, not through the rules library's macros
 # or cxx_python_rules_nb::call_python (a registered exception class raised in
 # it wouldn't reach C++ as the C++ class).
-_DIRECT_CALL = re.compile(r"nb_trampoline\.base\(\)\.attr\([^()]*\)\s*\(")
+_DIRECT_CALL = re.compile(r"nb_trampoline\.base\(\)\.attr\((?:[^()]|\([^()]*\))*\)\s*\(")
 
 
 def check_file(fname: Path) -> tuple[int, list[str]]:
