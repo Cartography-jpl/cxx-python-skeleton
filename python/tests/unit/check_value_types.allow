@@ -1,0 +1,8 @@
+# Bound classes of skeleton_cxx._bindings that check_value_types.py
+# (cxx_python_rules/nanobind) accepts without a mark, each with the reason.
+# bind_common_types (cxx_python_rules_nb.cc) binds these two for the rules
+# library itself. Both are values in C++ (blitz::Range, boost::rational<int>);
+# no property or override in the skeleton gives one by reference. Marking
+# them value types would need a stand-in each, for nothing archived.
+Range
+rational_int

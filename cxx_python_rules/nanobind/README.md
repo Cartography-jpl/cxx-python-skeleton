@@ -142,6 +142,26 @@ void init_foo(nb::module_& m)
   (a trampoline alias) still goes by reference. A python subclass of a concrete value class
   *without* a trampoline (a python class deriving from `Ecr`) has the bound class as its C++
   dynamic type, so it arrives as a plain copy of that class, without its python part.
+* **Value types** (`cxx_python_rules/lib/value_type.h`; skeleton sample `lib/value_type_sample.h`,
+  `python/tests/unit/value_type_sample_test.py`). A copyable, not abstract `GenericObject` class
+  is a value by default: python gets a copy whenever it crosses from C++ by reference (a const
+  reference property, a reference argument of an override; finding 112, NB2). A class that isn't a
+  `GenericObject` (a plain class, the size of its members, no virtual base) is a value only when
+  marked `template<> struct Ns::is_value_type<T> : std::true_type {}` in its header (a partial
+  specialization for a class template). Its binding calls `register_value_type<T>()` instead of
+  `register_type`, prints through `PrintableValue<T>` (printable.h: no virtual base; a value
+  hierarchy's root declares `print` virtual) with `printable(c)` as before, and pickles with
+  `pickle_serialization(c)` as before: a bare value goes into an archive (a pickle, a shelve, a
+  `GenericObjectMap`) in a `ValueStandIn<T>` exported with T's old name
+  (`CXX_PYTHON_RULES_VALUE_STAND_IN_KEY`/`_IMPLEMENT`), which writes the bytes T wrote as a
+  `GenericObject`, and comes back to python as the T. Keep T's default serialization traits (not
+  `object_serializable`). The copy rule `value_copy<T>` (default: the copy constructor) is
+  specialized for a class whose copy constructor shares data (a Blitz member). A copyable class
+  that is deliberately not a value is marked `is_not_value_type` (needed for a `GenericObject`
+  class, whose default is value) and registered with `register_not_value_type<T>()`.
+  `check_value_types.py MODULE` fails on a bound class that is none of: registered
+  (`register_type`), a value type, marked not a value, a tuple struct, a bound container, or named
+  in its allow list. The python class of a value type has `_cxx_value_type` (in the stub too).
 * **One name, one kind of binding, in a class.** A later `.def`/`.def_prop_*`/`.def_static` of a
   name replaces the earlier one without an error (nanobind sets an attribute), so a method and a
   property of the same name leave only the property. Overloads (several `.def` of one name) are

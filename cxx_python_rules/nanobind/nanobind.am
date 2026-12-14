@@ -112,6 +112,7 @@ endif
 EXTRA_DIST+= @cxxpythonrules@/nanobind/i_to_nanobind.py
 EXTRA_DIST+= @cxxpythonrules@/nanobind/check_binding_names.py
 EXTRA_DIST+= @cxxpythonrules@/nanobind/check_trampolines.py
+EXTRA_DIST+= @cxxpythonrules@/nanobind/check_value_types.py
 EXTRA_DIST+= @cxxpythonrules@/nanobind/keyword_names.py
 EXTRA_DIST+= @cxxpythonrules@/nanobind/rename_keywords.py
 EXTRA_DIST+= @cxxpythonrules@/nanobind/check_keyword_names.py

@@ -276,6 +276,7 @@ am___bindings_la_SOURCES_DIST = @srclib@/array_sample_nb.cc \
 	@srclib@/in_place_sample_nb.cc \
 	@srclib@/rules_step2_sample_nb.cc \
 	@srclib@/array_ad_sample_nb.cc \
+	@srclib@/value_type_sample_nb.cc \
 	@srclib@/with_parameter_like_nb.cc \
 	@srclib@/skeleton_nb_module.cc \
 	@cxxpythonrules@/nanobind/cxx_python_rules_nb.cc
@@ -307,6 +308,7 @@ am__objects_1 = @srclib@/_bindings_la-array_sample_nb.lo \
 	@srclib@/_bindings_la-in_place_sample_nb.lo \
 	@srclib@/_bindings_la-rules_step2_sample_nb.lo \
 	@srclib@/_bindings_la-array_ad_sample_nb.lo \
+	@srclib@/_bindings_la-value_type_sample_nb.lo \
 	@srclib@/_bindings_la-with_parameter_like_nb.lo \
 	@srclib@/_bindings_la-skeleton_nb_module.lo
 @BUILD_PYTHON_BINDINGS_TRUE@am__bindings_la_OBJECTS =  \
@@ -368,6 +370,7 @@ am_libskeleton_la_OBJECTS =  \
 	@srclib@/libskeleton_la-virtual_property_sample.lo \
 	@srclib@/libskeleton_la-in_place_sample.lo \
 	@srclib@/libskeleton_la-array_ad_sample.lo \
+	@srclib@/libskeleton_la-value_type_sample.lo \
 	@srclib@/libskeleton_la-observer.lo \
 	@srclib@/libskeleton_la-observer_example.lo \
 	@srclib@/libskeleton_la-with_parameter_like.lo \
@@ -410,7 +413,8 @@ am_skeleton_test_all_OBJECTS =  \
 	@srclib@/skeleton_test_all-virtual_diamond_example_test.$(OBJEXT) \
 	@srclib@/skeleton_test_all-thread_example_test.$(OBJEXT) \
 	@srclib@/skeleton_test_all-blitz_mdspan_test.$(OBJEXT) \
-	@srclib@/skeleton_test_all-raster_sample_test.$(OBJEXT)
+	@srclib@/skeleton_test_all-raster_sample_test.$(OBJEXT) \
+	@srclib@/skeleton_test_all-value_type_sample_test.$(OBJEXT)
 skeleton_test_all_OBJECTS = $(am_skeleton_test_all_OBJECTS)
 skeleton_test_all_DEPENDENCIES = libskeleton.la
 skeleton_test_all_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CXX \
@@ -466,6 +470,7 @@ am__depfiles_remade = ./$(DEPDIR)/_bindings_la-nb_docstrings.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-spectrum_observer_sample_nb.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-sub_state_sample_nb.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-thread_example_nb.Plo \
+	@srclib@/$(DEPDIR)/_bindings_la-value_type_sample_nb.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-virtual_diamond_example_nb.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-virtual_property_sample_nb.Plo \
 	@srclib@/$(DEPDIR)/_bindings_la-with_parameter_like_nb.Plo \
@@ -490,6 +495,7 @@ am__depfiles_remade = ./$(DEPDIR)/_bindings_la-nb_docstrings.Plo \
 	@srclib@/$(DEPDIR)/libskeleton_la-spectrum_observer_sample.Plo \
 	@srclib@/$(DEPDIR)/libskeleton_la-sub_state_sample.Plo \
 	@srclib@/$(DEPDIR)/libskeleton_la-thread_example.Plo \
+	@srclib@/$(DEPDIR)/libskeleton_la-value_type_sample.Plo \
 	@srclib@/$(DEPDIR)/libskeleton_la-virtual_diamond_example.Plo \
 	@srclib@/$(DEPDIR)/libskeleton_la-virtual_property_sample.Plo \
 	@srclib@/$(DEPDIR)/libskeleton_la-with_parameter_like.Plo \
@@ -513,6 +519,7 @@ am__depfiles_remade = ./$(DEPDIR)/_bindings_la-nb_docstrings.Plo \
 	@srclib@/$(DEPDIR)/skeleton_test_all-sub_state_sample_test.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-test_all.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-thread_example_test.Po \
+	@srclib@/$(DEPDIR)/skeleton_test_all-value_type_sample_test.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-virtual_diamond_example_test.Po \
 	@srclib@/$(DEPDIR)/skeleton_test_all-virtual_property_sample_test.Po
 am__mv = mv -f
@@ -1069,6 +1076,7 @@ EXTRA_DIST = README.md bootstrap LICENSE pyproject.toml \
 	@cxxpythonrules@/nanobind/i_to_nanobind.py \
 	@cxxpythonrules@/nanobind/check_binding_names.py \
 	@cxxpythonrules@/nanobind/check_trampolines.py \
+	@cxxpythonrules@/nanobind/check_value_types.py \
 	@cxxpythonrules@/nanobind/keyword_names.py \
 	@cxxpythonrules@/nanobind/rename_keywords.py \
 	@cxxpythonrules@/nanobind/check_keyword_names.py \
@@ -1147,8 +1155,9 @@ libskeleton_la_SOURCES = @cxxpythonrules@/lib/serialize_function.cc \
 	@srclib@/spectrum_observer_sample.cc \
 	@srclib@/virtual_property_sample.cc \
 	@srclib@/in_place_sample.cc @srclib@/array_ad_sample.cc \
-	@srclib@/observer.cc @srclib@/observer_example.cc \
-	@srclib@/with_parameter_like.cc @srclib@/multi_base_example.cc \
+	@srclib@/value_type_sample.cc @srclib@/observer.cc \
+	@srclib@/observer_example.cc @srclib@/with_parameter_like.cc \
+	@srclib@/multi_base_example.cc \
 	@srclib@/virtual_diamond_example.cc @srclib@/thread_example.cc \
 	@srclib@/raster_sample.cc
 # Python binding sources (nanobind), cxx_python_rules/nanobind/nanobind.am
@@ -1178,6 +1187,7 @@ NB_SRC = @srclib@/array_sample_nb.cc \
 	@srclib@/in_place_sample_nb.cc \
 	@srclib@/rules_step2_sample_nb.cc \
 	@srclib@/array_ad_sample_nb.cc \
+	@srclib@/value_type_sample_nb.cc \
 	@srclib@/with_parameter_like_nb.cc \
 	@srclib@/skeleton_nb_module.cc
 # Only the compiled Boost libraries libskeleton uses: iostreams (gzip) and
@@ -1205,6 +1215,7 @@ skeletonincdir = @includedir@/skeleton
 # Sample for replacing a raw pointer plus size with an mdspan
 skeletoninc_HEADERS = @cxxpythonrules@/lib/serialize_function.h \
 	@cxxpythonrules@/lib/serialize_shared_ptr.h \
+	@cxxpythonrules@/lib/value_type.h \
 	@cxxpythonrules@/lib/director_hook.h \
 	@cxxpythonrules@/lib/weak_ptr_serialize_support.h \
 	@cxxpythonrules@/lib/cxx_python_rules_mdspan.h \
@@ -1225,8 +1236,8 @@ skeletoninc_HEADERS = @cxxpythonrules@/lib/serialize_function.h \
 	@srclib@/spectrum_observer_sample.h \
 	@srclib@/virtual_property_sample.h @srclib@/in_place_sample.h \
 	@srclib@/rules_step2_sample.h @srclib@/array_ad_sample.h \
-	@srclib@/null_deleter.h @srclib@/observer.h \
-	@srclib@/observer_serialize_support.h \
+	@srclib@/value_type_sample.h @srclib@/null_deleter.h \
+	@srclib@/observer.h @srclib@/observer_serialize_support.h \
 	@srclib@/observer_example.h @srclib@/with_parameter_like.h \
 	@srclib@/multi_base_example.h \
 	@srclib@/virtual_diamond_example.h @srclib@/overload_example.h \
@@ -1248,7 +1259,8 @@ skeleton_test_all_SOURCES = @srclib@/test_all.cc \
 	@srclib@/array_ad_sample_test.cc \
 	@srclib@/virtual_diamond_example_test.cc \
 	@srclib@/thread_example_test.cc @srclib@/blitz_mdspan_test.cc \
-	@srclib@/raster_sample_test.cc
+	@srclib@/raster_sample_test.cc \
+	@srclib@/value_type_sample_test.cc
 dist_installskeleton_SCRIPTS = 
 
 # Make sure we don't have any pyc or pycache files floating around
@@ -1655,6 +1667,8 @@ clean-pkgpythoncxxLTLIBRARIES:
 	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/_bindings_la-array_ad_sample_nb.lo: @srclib@/$(am__dirstamp) \
 	@srclib@/$(DEPDIR)/$(am__dirstamp)
+@srclib@/_bindings_la-value_type_sample_nb.lo:  \
+	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/_bindings_la-with_parameter_like_nb.lo:  \
 	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/_bindings_la-skeleton_nb_module.lo: @srclib@/$(am__dirstamp) \
@@ -1730,6 +1744,8 @@ libnanobind_core.la: $(libnanobind_core_la_OBJECTS) $(libnanobind_core_la_DEPEND
 	@srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/libskeleton_la-array_ad_sample.lo: @srclib@/$(am__dirstamp) \
 	@srclib@/$(DEPDIR)/$(am__dirstamp)
+@srclib@/libskeleton_la-value_type_sample.lo:  \
+	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/libskeleton_la-observer.lo: @srclib@/$(am__dirstamp) \
 	@srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/libskeleton_la-observer_example.lo: @srclib@/$(am__dirstamp) \
@@ -1796,6 +1812,8 @@ golden_archive_generator$(EXEEXT): $(golden_archive_generator_OBJECTS) $(golden_
 @srclib@/skeleton_test_all-blitz_mdspan_test.$(OBJEXT):  \
 	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
 @srclib@/skeleton_test_all-raster_sample_test.$(OBJEXT):  \
+	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
+@srclib@/skeleton_test_all-value_type_sample_test.$(OBJEXT):  \
 	@srclib@/$(am__dirstamp) @srclib@/$(DEPDIR)/$(am__dirstamp)
 
 skeleton_test_all$(EXEEXT): $(skeleton_test_all_OBJECTS) $(skeleton_test_all_DEPENDENCIES) $(EXTRA_skeleton_test_all_DEPENDENCIES) 
@@ -1917,6 +1935,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-spectrum_observer_sample_nb.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-sub_state_sample_nb.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-thread_example_nb.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-value_type_sample_nb.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-virtual_diamond_example_nb.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-virtual_property_sample_nb.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/_bindings_la-with_parameter_like_nb.Plo@am__quote@ # am--include-marker
@@ -1941,6 +1960,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-spectrum_observer_sample.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-sub_state_sample.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-thread_example.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-value_type_sample.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-virtual_diamond_example.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-virtual_property_sample.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/libskeleton_la-with_parameter_like.Plo@am__quote@ # am--include-marker
@@ -1964,6 +1984,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-sub_state_sample_test.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-test_all.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-thread_example_test.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-value_type_sample_test.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-virtual_diamond_example_test.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@@srclib@/$(DEPDIR)/skeleton_test_all-virtual_property_sample_test.Po@am__quote@ # am--include-marker
 
@@ -2186,6 +2207,13 @@ am--depfiles: $(am__depfiles_remade)
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(_bindings_la_CPPFLAGS) $(CPPFLAGS) $(_bindings_la_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/_bindings_la-array_ad_sample_nb.lo `test -f '@srclib@/array_ad_sample_nb.cc' || echo '$(srcdir)/'`@srclib@/array_ad_sample_nb.cc
 
+@srclib@/_bindings_la-value_type_sample_nb.lo: @srclib@/value_type_sample_nb.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(_bindings_la_CPPFLAGS) $(CPPFLAGS) $(_bindings_la_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/_bindings_la-value_type_sample_nb.lo -MD -MP -MF @srclib@/$(DEPDIR)/_bindings_la-value_type_sample_nb.Tpo -c -o @srclib@/_bindings_la-value_type_sample_nb.lo `test -f '@srclib@/value_type_sample_nb.cc' || echo '$(srcdir)/'`@srclib@/value_type_sample_nb.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/_bindings_la-value_type_sample_nb.Tpo @srclib@/$(DEPDIR)/_bindings_la-value_type_sample_nb.Plo
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/value_type_sample_nb.cc' object='@srclib@/_bindings_la-value_type_sample_nb.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(_bindings_la_CPPFLAGS) $(CPPFLAGS) $(_bindings_la_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/_bindings_la-value_type_sample_nb.lo `test -f '@srclib@/value_type_sample_nb.cc' || echo '$(srcdir)/'`@srclib@/value_type_sample_nb.cc
+
 @srclib@/_bindings_la-with_parameter_like_nb.lo: @srclib@/with_parameter_like_nb.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(_bindings_la_CPPFLAGS) $(CPPFLAGS) $(_bindings_la_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/_bindings_la-with_parameter_like_nb.lo -MD -MP -MF @srclib@/$(DEPDIR)/_bindings_la-with_parameter_like_nb.Tpo -c -o @srclib@/_bindings_la-with_parameter_like_nb.lo `test -f '@srclib@/with_parameter_like_nb.cc' || echo '$(srcdir)/'`@srclib@/with_parameter_like_nb.cc
 @am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/_bindings_la-with_parameter_like_nb.Tpo @srclib@/$(DEPDIR)/_bindings_la-with_parameter_like_nb.Plo
@@ -2360,6 +2388,13 @@ _bindings_la-nb_docstrings.lo: nb_docstrings.cc
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/array_ad_sample.cc' object='@srclib@/libskeleton_la-array_ad_sample.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libskeleton_la_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/libskeleton_la-array_ad_sample.lo `test -f '@srclib@/array_ad_sample.cc' || echo '$(srcdir)/'`@srclib@/array_ad_sample.cc
+
+@srclib@/libskeleton_la-value_type_sample.lo: @srclib@/value_type_sample.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libskeleton_la_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/libskeleton_la-value_type_sample.lo -MD -MP -MF @srclib@/$(DEPDIR)/libskeleton_la-value_type_sample.Tpo -c -o @srclib@/libskeleton_la-value_type_sample.lo `test -f '@srclib@/value_type_sample.cc' || echo '$(srcdir)/'`@srclib@/value_type_sample.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/libskeleton_la-value_type_sample.Tpo @srclib@/$(DEPDIR)/libskeleton_la-value_type_sample.Plo
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/value_type_sample.cc' object='@srclib@/libskeleton_la-value_type_sample.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libskeleton_la_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/libskeleton_la-value_type_sample.lo `test -f '@srclib@/value_type_sample.cc' || echo '$(srcdir)/'`@srclib@/value_type_sample.cc
 
 @srclib@/libskeleton_la-observer.lo: @srclib@/observer.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libskeleton_la_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/libskeleton_la-observer.lo -MD -MP -MF @srclib@/$(DEPDIR)/libskeleton_la-observer.Tpo -c -o @srclib@/libskeleton_la-observer.lo `test -f '@srclib@/observer.cc' || echo '$(srcdir)/'`@srclib@/observer.cc
@@ -2731,6 +2766,20 @@ _bindings_la-nb_docstrings.lo: nb_docstrings.cc
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/raster_sample_test.cc' object='@srclib@/skeleton_test_all-raster_sample_test.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/skeleton_test_all-raster_sample_test.obj `if test -f '@srclib@/raster_sample_test.cc'; then $(CYGPATH_W) '@srclib@/raster_sample_test.cc'; else $(CYGPATH_W) '$(srcdir)/@srclib@/raster_sample_test.cc'; fi`
+
+@srclib@/skeleton_test_all-value_type_sample_test.o: @srclib@/value_type_sample_test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/skeleton_test_all-value_type_sample_test.o -MD -MP -MF @srclib@/$(DEPDIR)/skeleton_test_all-value_type_sample_test.Tpo -c -o @srclib@/skeleton_test_all-value_type_sample_test.o `test -f '@srclib@/value_type_sample_test.cc' || echo '$(srcdir)/'`@srclib@/value_type_sample_test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/skeleton_test_all-value_type_sample_test.Tpo @srclib@/$(DEPDIR)/skeleton_test_all-value_type_sample_test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/value_type_sample_test.cc' object='@srclib@/skeleton_test_all-value_type_sample_test.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/skeleton_test_all-value_type_sample_test.o `test -f '@srclib@/value_type_sample_test.cc' || echo '$(srcdir)/'`@srclib@/value_type_sample_test.cc
+
+@srclib@/skeleton_test_all-value_type_sample_test.obj: @srclib@/value_type_sample_test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -MT @srclib@/skeleton_test_all-value_type_sample_test.obj -MD -MP -MF @srclib@/$(DEPDIR)/skeleton_test_all-value_type_sample_test.Tpo -c -o @srclib@/skeleton_test_all-value_type_sample_test.obj `if test -f '@srclib@/value_type_sample_test.cc'; then $(CYGPATH_W) '@srclib@/value_type_sample_test.cc'; else $(CYGPATH_W) '$(srcdir)/@srclib@/value_type_sample_test.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) @srclib@/$(DEPDIR)/skeleton_test_all-value_type_sample_test.Tpo @srclib@/$(DEPDIR)/skeleton_test_all-value_type_sample_test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='@srclib@/value_type_sample_test.cc' object='@srclib@/skeleton_test_all-value_type_sample_test.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(skeleton_test_all_CPPFLAGS) $(CPPFLAGS) $(skeleton_test_all_CXXFLAGS) $(CXXFLAGS) -c -o @srclib@/skeleton_test_all-value_type_sample_test.obj `if test -f '@srclib@/value_type_sample_test.cc'; then $(CYGPATH_W) '@srclib@/value_type_sample_test.cc'; else $(CYGPATH_W) '$(srcdir)/@srclib@/value_type_sample_test.cc'; fi`
 
 mostlyclean-libtool:
 	-rm -f *.lo
@@ -3452,6 +3501,7 @@ distclean: distclean-am
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-spectrum_observer_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-sub_state_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-thread_example_nb.Plo
+	-rm -f @srclib@/$(DEPDIR)/_bindings_la-value_type_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-virtual_diamond_example_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-virtual_property_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-with_parameter_like_nb.Plo
@@ -3476,6 +3526,7 @@ distclean: distclean-am
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-spectrum_observer_sample.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-sub_state_sample.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-thread_example.Plo
+	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-value_type_sample.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-virtual_diamond_example.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-virtual_property_sample.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-with_parameter_like.Plo
@@ -3499,6 +3550,7 @@ distclean: distclean-am
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-sub_state_sample_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-test_all.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-thread_example_test.Po
+	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-value_type_sample_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-virtual_diamond_example_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-virtual_property_sample_test.Po
 	-rm -f Makefile
@@ -3589,6 +3641,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-spectrum_observer_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-sub_state_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-thread_example_nb.Plo
+	-rm -f @srclib@/$(DEPDIR)/_bindings_la-value_type_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-virtual_diamond_example_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-virtual_property_sample_nb.Plo
 	-rm -f @srclib@/$(DEPDIR)/_bindings_la-with_parameter_like_nb.Plo
@@ -3613,6 +3666,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-spectrum_observer_sample.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-sub_state_sample.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-thread_example.Plo
+	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-value_type_sample.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-virtual_diamond_example.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-virtual_property_sample.Plo
 	-rm -f @srclib@/$(DEPDIR)/libskeleton_la-with_parameter_like.Plo
@@ -3636,6 +3690,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-sub_state_sample_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-test_all.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-thread_example_test.Po
+	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-value_type_sample_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-virtual_diamond_example_test.Po
 	-rm -f @srclib@/$(DEPDIR)/skeleton_test_all-virtual_property_sample_test.Po
 	-rm -f Makefile

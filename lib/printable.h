@@ -1,5 +1,6 @@
 #pragma once
 #include "generic_object.h"
+#include <compare>
 #include <concepts>
 #include <format>
 #include <sstream>
@@ -71,10 +72,61 @@ private:
   friend T;
 };
 
+/****************************************************************/ /**
+  Printing for a value type (value_type.h): the same as Printable, without
+  its virtual GenericObject base, so the class keeps the size of its
+  members and needs no vtable. T defines print(std::ostream& Os) const;
+  in a value hierarchy the root declares it virtual and the derived
+  classes override it (operator<< of a derived object, found through the
+  root, then prints the derived class). No desc(): a value type has no
+  python subclasses.
+
+  Thread safety: as for Printable.
+*******************************************************************/
+
+template<class T> class PrintableValue {
+public:
+  //-----------------------------------------------------------------------
+  /// Print to string. The python bindings use this for __str__.
+  //-----------------------------------------------------------------------
+
+  std::string print_to_string() const
+  {
+    std::ostringstream os;
+    print_wrapper(os);
+    return os.str();
+  }
+
+  void print_wrapper(std::ostream& Os) const
+  {
+    static_cast<const T*>(this)->print(Os);
+  }
+
+  //-----------------------------------------------------------------------
+  /// Print to stream.
+  //-----------------------------------------------------------------------
+
+  friend std::ostream& operator<<(std::ostream& Os, const T& P)
+  {
+    P.print_wrapper(Os);
+    return Os;
+  }
+
+  // No state: equal, so T can default its == (and <=>).
+  bool operator==(const PrintableValue&) const = default;
+  auto operator<=>(const PrintableValue&) const = default;
+private:
+  // As Printable: only T can derive from PrintableValue<T>. Protected
+  // copying would do as well; a value type copies through its own
+  // constructors, which are T's.
+  PrintableValue() = default;
+  friend T;
+};
+
 //-----------------------------------------------------------------------
-/// Anything that can be printed with "<<" through Printable: a class
-/// derived from Printable<T>, or from a class that is, which has
-/// print(std::ostream&).
+/// Anything that can be printed with "<<" through Printable or
+/// PrintableValue: a class derived from Printable<T> or PrintableValue<T>,
+/// or from a class that is, which has print(std::ostream&).
 //-----------------------------------------------------------------------
 
 template<class T>

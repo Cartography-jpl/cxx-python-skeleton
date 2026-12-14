@@ -67,6 +67,8 @@ skeletoninc_HEADERS+= @srclib@/rules_step2_sample.h
 libskeleton_la_SOURCES+= @srclib@/in_place_sample.cc
 skeletoninc_HEADERS+= @srclib@/array_ad_sample.h
 libskeleton_la_SOURCES+= @srclib@/array_ad_sample.cc
+skeletoninc_HEADERS+= @srclib@/value_type_sample.h
+libskeleton_la_SOURCES+= @srclib@/value_type_sample.cc
 # Samples of the patterns geocal and framework use
 skeletoninc_HEADERS+= @srclib@/null_deleter.h
 skeletoninc_HEADERS+= @srclib@/observer.h
@@ -116,6 +118,7 @@ NB_SRC += @srclib@/virtual_property_sample_nb.cc
 NB_SRC += @srclib@/in_place_sample_nb.cc
 NB_SRC += @srclib@/rules_step2_sample_nb.cc
 NB_SRC += @srclib@/array_ad_sample_nb.cc
+NB_SRC += @srclib@/value_type_sample_nb.cc
 NB_SRC += @srclib@/with_parameter_like_nb.cc
 NB_SRC += @srclib@/skeleton_nb_module.cc
 # The stub (_bindings.pyi) also has the methods the python package adds to
@@ -172,6 +175,7 @@ skeleton_test_all_SOURCES+= @srclib@/virtual_diamond_example_test.cc
 skeleton_test_all_SOURCES+= @srclib@/thread_example_test.cc
 skeleton_test_all_SOURCES+= @srclib@/blitz_mdspan_test.cc
 skeleton_test_all_SOURCES+= @srclib@/raster_sample_test.cc
+skeleton_test_all_SOURCES+= @srclib@/value_type_sample_test.cc
 
 # Generator for the golden archives in unit_test_data/golden. These are
 # committed, so only regenerate deliberately, see

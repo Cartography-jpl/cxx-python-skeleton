@@ -33,6 +33,7 @@ void init_virtual_property_sample(nb::module_& m);
 void init_in_place_sample(nb::module_& m);
 void init_rules_step2_sample(nb::module_& m);
 void init_array_ad_sample(nb::module_& m);
+void init_value_type_sample(nb::module_& m);
 
 NB_MODULE(_bindings, m)
 {
@@ -72,4 +73,5 @@ NB_MODULE(_bindings, m)
   init_in_place_sample(m);
   init_rules_step2_sample(m);
   init_array_ad_sample(m);
+  init_value_type_sample(m);
 }

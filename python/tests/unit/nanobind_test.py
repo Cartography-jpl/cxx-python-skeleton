@@ -103,6 +103,10 @@ _NOT_GENERIC_OBJECT = {
     "rational_int",
     "DirectorPureExample",
     "ArrayOfObjectSample",
+    # Copyable plain class, not a value (value_type_sample.h); the value
+    # types are registered (register_value_type). check_value_types.py
+    # (value_type_sample_test.py) is the general form of this list.
+    "ToyHandle",
 }
 
 

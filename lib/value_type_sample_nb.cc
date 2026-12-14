@@ -1,0 +1,132 @@
+// Python bindings for value_type_sample.h: value types that aren't
+// GenericObject classes (value_type.h), a value hierarchy, a class
+// template value type with a deep copy rule, and the two kinds of "not a
+// value" (python/tests/unit/value_type_sample_test.py).
+#include "skeleton_nb_opaque.h"
+#include "value_type_sample.h"
+
+namespace nb = nanobind;
+using namespace nb::literals;
+using namespace Skeleton;
+
+static_assert(cxx_python_rules_nb::value_class_v<ToyValue>);
+static_assert(cxx_python_rules_nb::value_class_v<ToyNamedQuantity>);
+static_assert(cxx_python_rules_nb::value_class_v<ToyArrayDouble>);
+static_assert(cxx_python_rules_nb::has_value_copy_rule_v<ToyArrayDouble>);
+static_assert(!cxx_python_rules_nb::has_value_copy_rule_v<ToyValue>);
+static_assert(!cxx_python_rules_nb::value_class_v<ToyHandle>);
+static_assert(!cxx_python_rules_nb::value_class_v<ToyShared>);
+// The size the value types were made plain for (no virtual GenericObject
+// base, no enable_shared_from_this).
+static_assert(sizeof(ToyValue) == 2 * sizeof(double));
+
+namespace {
+class PyToyHolder : public ToyHolder {
+public:
+  NB_TRAMPOLINE(ToyHolder, 1);
+  double use(const ToyValue& V) const override
+  {
+    CXX_PYTHON_RULES_NB_OVERRIDE_REFS("use", use, V);
+  }
+};
+}
+
+void init_value_type_sample(nb::module_& m)
+{
+  {
+    const auto doc = cxx_python_rules_nb::docs("Skeleton::ToyValue");
+    nb::class_<ToyValue> c(m, "ToyValue", doc(), nb::is_final(),
+                           nb::dynamic_attr(), nb::is_weak_referenceable());
+    c.def(nb::init<double, double>(), "line"_a = 0, "sample"_a = 0);
+    c.def_rw("line", &ToyValue::line, doc("line"));
+    c.def_rw("sample", &ToyValue::sample, doc("sample"));
+    c.def(
+        "__eq__", [](const ToyValue& A, const ToyValue& B) { return A == B; },
+        nb::is_operator(), nb::sig("def __eq__(self, other: object, /) -> bool"));
+    cxx_python_rules_nb::unhashable(c);
+    cxx_python_rules_nb::printable(c);
+    cxx_python_rules_nb::pickle_serialization(c);
+    cxx_python_rules_nb::register_value_type<ToyValue>();
+  }
+  {
+    const auto doc = cxx_python_rules_nb::docs("Skeleton::ToyQuantity");
+    nb::class_<ToyQuantity> c(m, "ToyQuantity", doc(), nb::dynamic_attr(),
+                              nb::is_weak_referenceable());
+    c.def(nb::init<double>(), "v"_a = 0);
+    c.def_rw("value", &ToyQuantity::value, doc("value"));
+    cxx_python_rules_nb::printable(c);
+    cxx_python_rules_nb::pickle_serialization(c);
+    cxx_python_rules_nb::register_value_type<ToyQuantity>();
+  }
+  {
+    const auto doc = cxx_python_rules_nb::docs("Skeleton::ToyNamedQuantity");
+    nb::class_<ToyNamedQuantity, ToyQuantity> c(m, "ToyNamedQuantity", doc(),
+                                                nb::is_final());
+    c.def(nb::init<double, std::string>(), "v"_a = 0, "name"_a = "");
+    c.def_rw("name", &ToyNamedQuantity::name, doc("name"));
+    cxx_python_rules_nb::printable(c);
+    cxx_python_rules_nb::pickle_serialization(c);
+    cxx_python_rules_nb::register_value_type<ToyNamedQuantity>();
+  }
+  {
+    const auto doc = cxx_python_rules_nb::docs("Skeleton::ToyArray");
+    nb::class_<ToyArrayDouble> c(m, "ToyArrayDouble", doc(), nb::is_final(),
+                                 nb::dynamic_attr(),
+                                 nb::is_weak_referenceable());
+    c.def(nb::init<int, double>(), "n"_a, "v"_a);
+    c.def("sum", &ToyArrayDouble::sum, doc("sum"));
+    c.def("scale", &ToyArrayDouble::scale, "s"_a, doc("scale"));
+    // The values, a copy (the copy rule's copy is python's own).
+    c.def_prop_ro(
+        "data", [](const ToyArrayDouble& A) { return A.data.copy(); },
+        doc("data"));
+    cxx_python_rules_nb::printable(c);
+    cxx_python_rules_nb::pickle_serialization(c);
+    cxx_python_rules_nb::register_value_type<ToyArrayDouble>();
+  }
+  {
+    const auto doc = cxx_python_rules_nb::docs("Skeleton::ToyHandle");
+    nb::class_<ToyHandle> c(m, "ToyHandle", doc(), nb::dynamic_attr(),
+                            nb::is_weak_referenceable());
+    c.def(nb::init<>());
+    c.def("increment", &ToyHandle::increment, doc("increment"));
+    c.def("count", &ToyHandle::count, doc("count"));
+    cxx_python_rules_nb::register_not_value_type<ToyHandle>();
+  }
+  {
+    const auto doc = cxx_python_rules_nb::docs("Skeleton::ToyShared");
+    nb::class_<ToyShared> c(m, "ToyShared", doc(), nb::dynamic_attr(),
+                            nb::is_weak_referenceable());
+    c.def(nb::init<>());
+    c.def("sum", &ToyShared::sum, doc("sum"));
+    c.def("scale", &ToyShared::scale, "s"_a, doc("scale"));
+    cxx_python_rules_nb::printable(c);
+    cxx_python_rules_nb::register_type<ToyShared>();
+    cxx_python_rules_nb::register_not_value_type<ToyShared>();
+  }
+  {
+    const auto doc = cxx_python_rules_nb::docs("Skeleton::ToyHolder");
+    nb::class_<ToyHolder, PyToyHolder> c(
+        m, "ToyHolder", doc(), nb::dynamic_attr(), nb::is_weak_referenceable());
+    c.def(nb::init<>());
+    c.def_prop_rw("value", nb::overload_cast<>(&ToyHolder::value, nb::const_),
+                  nb::overload_cast<const ToyValue&>(&ToyHolder::value),
+                  doc("value"));
+    c.def_prop_ro("values", &ToyHolder::values, doc("values"));
+    c.def_prop_ro("value_ptr", &ToyHolder::value_ptr, doc("value_ptr"));
+    c.def_prop_ro("quantity", &ToyHolder::quantity, doc("quantity"));
+    c.def_prop_ro("array", &ToyHolder::array, doc("array"));
+    c.def("array_by_value", &ToyHolder::array_by_value, doc("array_by_value"));
+    c.def("scale_array", &ToyHolder::scale_array, "s"_a, doc("scale_array"));
+    c.def_prop_ro("handle", &ToyHolder::handle, doc("handle"));
+    c.def_prop_ro("shared", &ToyHolder::shared, doc("shared"));
+    c.def("scale_shared", &ToyHolder::scale_shared, "s"_a,
+          doc("scale_shared"));
+    c.def("use", &ToyHolder::use, "v"_a, doc("use"));
+    c.def("call_use_twice", &ToyHolder::call_use_twice, doc("call_use_twice"));
+    cxx_python_rules_nb::printable(c);
+    cxx_python_rules_nb::pickle_serialization(c);
+    cxx_python_rules_nb::register_type<ToyHolder>();
+    cxx_python_rules_nb::register_alias<PyToyHolder, ToyHolder>();
+  }
+}

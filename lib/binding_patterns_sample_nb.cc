@@ -91,8 +91,10 @@ void init_binding_patterns_sample(nb::module_& m)
     c.def_static("sum2d", &ArrayOfObjectSample::sum2d, "a"_a, doc("sum2d"));
     c.def_static("complex_array", &ArrayOfObjectSample::complex_array,
                  doc("complex_array"));
-    c.def_static("complex_sum", &ArrayOfObjectSample::complex_sum, "a"_a,
-                 doc("complex_sum"));
+    c.def_static(
+        "complex_sum", &ArrayOfObjectSample::complex_sum, "a"_a,
+        doc("complex_sum")); // Static functions only: a namespace, not a value (check_value_types.py).
+    cxx_python_rules_nb::register_not_value_type<ArrayOfObjectSample>();
   }
   {
     const auto doc = cxx_python_rules_nb::docs("Skeleton::TwoPrintableSample");

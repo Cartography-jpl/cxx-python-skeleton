@@ -109,8 +109,10 @@ void init_director_example(nb::module_& m)
     cxx_python_rules_nb::abstract_init<>(c);
     c.def("combine", &DirectorPureExample::combine, "v"_a, "other"_a,
           doc("combine"));
-    c.def("call_combine", &DirectorPureExample::call_combine, "v"_a, "other"_a,
-          doc("call_combine"));
+    c.def(
+        "call_combine", &DirectorPureExample::call_combine, "v"_a, "other"_a,
+        doc("call_combine")); // Abstract, and not a GenericObject: not a value (check_value_types.py).
+    cxx_python_rules_nb::register_not_value_type<DirectorPureExample>();
   }
   {
     const auto doc =

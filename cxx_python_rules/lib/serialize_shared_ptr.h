@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include <type_traits>
 #include "director_hook.h"
 #ifdef CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION
 // Workaround for a Boost.Serialization bug (boostorg/serialization issue
@@ -88,17 +89,21 @@ public:
     // constructor doesn't set the weak_this of a class with
     // enable_shared_from_this. (A temporary shared_ptr with a
     // null_deleter, as this was, gives gcc 16 a false -Warray-bounds.)
-    std::shared_ptr<CXX_PYTHON_RULES_NAMESPACE::GenericObject> v2(
-        std::shared_ptr<CXX_PYTHON_RULES_NAMESPACE::GenericObject>(),
-        dynamic_cast<CXX_PYTHON_RULES_NAMESPACE::GenericObject*>(r));
-    std::shared_ptr<CXX_PYTHON_RULES_NAMESPACE::GenericObject> v3;
-    if(v2 && CXX_PYTHON_RULES_NAMESPACE::director_hook())
-      v3 = CXX_PYTHON_RULES_NAMESPACE::director_hook()(v2);
-    if(v3) {
-      std::shared_ptr<T>::operator=(std::dynamic_pointer_cast<T>(v3));
-    } else {
-      std::shared_ptr<T>::reset(r);
+    // A class without virtual functions (a value type, value_type.h)
+    // can't be a python subclass object: no hook to ask.
+    if constexpr(std::is_polymorphic_v<T>) {
+      std::shared_ptr<CXX_PYTHON_RULES_NAMESPACE::GenericObject> v2(
+          std::shared_ptr<CXX_PYTHON_RULES_NAMESPACE::GenericObject>(),
+          dynamic_cast<CXX_PYTHON_RULES_NAMESPACE::GenericObject*>(r));
+      std::shared_ptr<CXX_PYTHON_RULES_NAMESPACE::GenericObject> v3;
+      if(v2 && CXX_PYTHON_RULES_NAMESPACE::director_hook())
+        v3 = CXX_PYTHON_RULES_NAMESPACE::director_hook()(v2);
+      if(v3) {
+        std::shared_ptr<T>::operator=(std::dynamic_pointer_cast<T>(v3));
+        return;
+      }
     }
+    std::shared_ptr<T>::reset(r);
   }
 };
 

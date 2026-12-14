@@ -7,6 +7,7 @@
 // python package the extension module is in, e.g. "geocal_cxx"), which
 // nanobind.am passes on the command line.
 #include "generic_object.h"
+#include "value_type.h"
 #include <nanobind/nanobind.h>
 #include <array>
 #include <type_traits>
@@ -671,7 +672,7 @@ inline std::size_t pending_director_count()
 /// python override got a copy (for an Observable, with a copy of its
 /// observer list), not the object, and a class that can't be copied
 /// aborts. This passes the argument as override_arg does: a value class
-/// (copy_const_ref_v: ImageCoordinate, Time, ...) given as a const
+/// (value_class_v: ImageCoordinate, Time, ...) given as a const
 /// reference or by value as a copy, which python may keep; any other
 /// bound class (and a value class given as a non-const reference) as the
 /// object itself (rv_policy::reference, the existing python object if it
@@ -694,11 +695,14 @@ inline std::size_t pending_director_count()
 
 namespace cxx_python_rules_nb {
 //-----------------------------------------------------------------------
-/// A value class: a bound class derived from GenericObject that can be
-/// copied (not abstract, a copy constructor). A const reference to one,
-/// returned by a property getter (def_prop_ro, def_prop_rw, def_rw), goes
-/// to python as a copy, not as a view of the member (nanobind's default
-/// for a getter, rv_policy::reference_internal).
+/// A value class (value_type.h): a copyable, not abstract class that is
+/// a GenericObject or marked is_value_type, and not marked
+/// is_not_value_type. Python gets a copy of one whenever it crosses from
+/// C++ by reference, made by its copy rule (value_copy): a const
+/// reference returned by a property getter (def_prop_ro, def_prop_rw,
+/// def_rw), which nanobind would give as a view of the member
+/// (rv_policy::reference_internal), a reference returned by a method, an
+/// argument given to a python override (override_arg).
 ///
 /// A view of a const member is wrong for python: nanobind objects are
 /// never const, so an in place operator on the value (f *= 2) wrote into
@@ -711,28 +715,53 @@ namespace cxx_python_rules_nb {
 /// anyway can use rv_policy::reference with nb::keep_alive<0, 1>().
 /// (Arrays: a const reference to a blitz::Array is a read only view, see
 /// blitz_array.h.)
+///
+/// A class with its own copy rule (value_copy specialized: a deep copy of
+/// a Blitz member) has it applied to a result returned by value too.
 //-----------------------------------------------------------------------
 
 template<class T>
-inline constexpr bool copy_const_ref_v =
-    std::is_class_v<T> && std::is_base_of_v<GenericObject, T> &&
-    !std::is_abstract_v<T> && std::is_copy_constructible_v<T>;
+inline constexpr bool value_class_v =
+    CXX_PYTHON_RULES_NAMESPACE::is_value_type_v<T>;
+
+// The name before value types (rules library version 2).
+template<class T> inline constexpr bool copy_const_ref_v = value_class_v<T>;
+
+template<class T>
+inline constexpr bool has_value_copy_rule_v =
+    CXX_PYTHON_RULES_NAMESPACE::has_value_copy_rule<T>;
 }
 
 NAMESPACE_BEGIN(NB_NAMESPACE)
 NAMESPACE_BEGIN(detail)
 template<class T>
-struct type_caster<
-    T, std::enable_if_t<cxx_python_rules_nb::copy_const_ref_v<T>, int>>
+struct type_caster<T,
+                   std::enable_if_t<cxx_python_rules_nb::value_class_v<T>, int>>
   : type_caster_base<T> {
   template<typename T_>
   NB_INLINE static handle from_cpp(T_&& value, rv_policy policy,
                                    cleanup_list* cleanup) noexcept
   {
-    if constexpr(std::is_lvalue_reference_v<T_> &&
-                 std::is_const_v<std::remove_reference_t<T_>>) {
+    using V = std::remove_reference_t<T_>;
+    if constexpr(std::is_lvalue_reference_v<T_> && std::is_const_v<V>) {
       if(policy == rv_policy::reference_internal)
         policy = rv_policy::copy;
+    }
+    if constexpr(cxx_python_rules_nb::has_value_copy_rule_v<T> &&
+                 !std::is_pointer_v<V>) {
+      // A by value result (moved) or a copy: the copy rule makes it.
+      constexpr bool by_value = !std::is_lvalue_reference_v<T_>;
+      if(by_value || policy == rv_policy::copy ||
+         policy == rv_policy::automatic ||
+         policy == rv_policy::automatic_reference) {
+        try {
+          return type_caster_base<T>::from_cpp(
+              CXX_PYTHON_RULES_NAMESPACE::value_copy<T>::copy(value),
+              rv_policy::move, cleanup);
+        } catch(...) {
+          return handle();
+        }
+      }
     }
     return type_caster_base<T>::from_cpp(std::forward<T_>(value), policy,
                                          cleanup);
@@ -740,6 +769,85 @@ struct type_caster<
 };
 NAMESPACE_END(detail)
 NAMESPACE_END(NB_NAMESPACE)
+
+namespace cxx_python_rules_nb {
+//-----------------------------------------------------------------------
+/// Register a bound value type T that isn't a GenericObject (marked
+/// is_value_type; call after nb::class_<T>, where a GenericObject class
+/// calls register_type). Then:
+///  * functions taking a GenericObject (serialize_write, a shelve, a
+///    GenericObjectMap, pickle_serialization) take a T, as a copy in its
+///    ValueStandIn (value_type.h), which writes the archive a T wrote
+///    when it was a GenericObject;
+///  * a stand-in read from an archive (an old pickle of a bare T, a
+///    GenericObjectMap entry) comes to python as the T;
+///  * the python class has _cxx_value_type (the stub marks the class,
+///    and lists GenericObject as its base, since those functions take
+///    it; check_value_types.py finds it marked).
+/// T's stand-in must be exported (CXX_PYTHON_RULES_VALUE_STAND_IN_KEY and
+/// _IMPLEMENT). Pickle T with pickle_serialization, as before: old and
+/// new pickles are the same bytes.
+//-----------------------------------------------------------------------
+
+template<class T> void register_value_type()
+{
+  static_assert(!std::is_base_of_v<GenericObject, T>,
+                "A GenericObject class: use register_type");
+  static_assert(CXX_PYTHON_RULES_NAMESPACE::is_value_type<T>::value,
+                "Mark the class a value type (is_value_type, value_type.h)");
+  static_assert(value_class_v<T>,
+                "A value type must be copyable, not abstract, and not "
+                "marked is_not_value_type");
+  static_assert(!CXX_PYTHON_RULES_NAMESPACE::is_not_value_type<T>::value,
+                "Marked both a value type and not a value type");
+  using S = CXX_PYTHON_RULES_NAMESPACE::ValueStandIn<T>;
+  namespace nbreg = CXX_PYTHON_RULES_NAMESPACE::nbreg;
+  // Python T -> a stand-in, for a parameter typed GenericObject. A python
+  // object of T is never a GenericObject in C++, so from_generic finds
+  // nothing.
+  nbreg::registry()[typeid(T).name()] =
+      nbreg::Entry{&typeid(T), [](GenericObject*) -> void* { return nullptr; },
+                   [](nb::handle h) -> std::shared_ptr<GenericObject> {
+                     return std::make_shared<S>(
+                         CXX_PYTHON_RULES_NAMESPACE::value_copy<T>::copy(
+                             nb::cast<const T&>(h)));
+                   },
+                   nullptr};
+  // A stand-in -> python T: gc_shared_ptr.h's from_cpp gives python the
+  // value inside the stand-in (the address from_generic returns, as the
+  // bound type T), and keeps the stand-in alive with it.
+  nbreg::registry()[typeid(S).name()] = nbreg::Entry{
+      &typeid(T),
+      [](GenericObject* g) -> void* {
+        auto* s = dynamic_cast<S*>(g);
+        return s ? static_cast<void*>(&s->value()) : nullptr;
+      },
+      [](nb::handle) -> std::shared_ptr<GenericObject> { return nullptr; },
+      nullptr};
+  nb::handle t = nb::type<T>();
+  if(t.is_valid()) {
+    nb::setattr(t, "_cxx_value_type", nb::bool_(true));
+    nb::setattr(t, "_cxx_generic_object", nb::bool_(true));
+  }
+}
+
+//-----------------------------------------------------------------------
+/// Record that the bound class T is copyable but deliberately not a value
+/// (it goes to python as the object itself), for check_value_types.py:
+/// sets _cxx_not_value_type on the python class. A copyable GenericObject
+/// class must also be marked is_not_value_type (value_type.h); call
+/// register_type for it as well.
+//-----------------------------------------------------------------------
+
+template<class T> void register_not_value_type()
+{
+  static_assert(!value_class_v<T>,
+                "T is a value class: mark it is_not_value_type (value_type.h)");
+  nb::handle t = nb::type<T>();
+  if(t.is_valid())
+    nb::setattr(t, "_cxx_not_value_type", nb::bool_(true));
+}
+}
 
 namespace cxx_python_rules_nb {
 //-----------------------------------------------------------------------
@@ -771,9 +879,10 @@ template<class T> inline constexpr bool value_hierarchy = false;
 //-----------------------------------------------------------------------
 /// An argument passed to a python override:
 ///
-/// - a value class (copy_const_ref_v: a copyable, not abstract class
-///   derived from GenericObject, e.g. ImageCoordinate, Time) given as a
-///   const reference or by value, as a copy. The C++ caller often passes
+/// - a value class (value_class_v: a copyable, not abstract class
+///   derived from GenericObject or marked a value type, e.g.
+///   ImageCoordinate, Time) given as a const reference or by value, as a
+///   copy made by its copy rule. The C++ caller often passes
 ///   a temporary (a computed Time, a shifted ImageCoordinate), so a
 ///   reference that python kept (in a list, as a dict key) read freed
 ///   memory later: wrong numbers, then a crash (geocal code quality
@@ -802,7 +911,7 @@ template<class T> nanobind::object override_arg(T&& X)
   using U = std::remove_cvref_t<T>;
   constexpr bool in_place = std::is_lvalue_reference_v<T> &&
                             !std::is_const_v<std::remove_reference_t<T>>;
-  if constexpr(copy_const_ref_v<U> && !in_place)
+  if constexpr(value_class_v<U> && !in_place)
     return nanobind::cast(std::as_const(X), nanobind::rv_policy::copy);
   else if constexpr(value_hierarchy<U> && !in_place) {
     // A copy, as its dynamic type, if the registry can make one (see

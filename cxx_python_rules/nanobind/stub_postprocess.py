@@ -10,7 +10,11 @@ Usage: python stub_postprocess.py MODULE STUB_FILE [PYTHON_MODULE ...]
    (cxx_python_rules_nb::cxx_bases). They are added to the class lines of
    the stub, so mypy follows the C++ hierarchy. Likewise GenericObject for
    the classes that derive from it in C++ (_cxx_generic_object, set by
-   register_type), so a function taking a GenericObject takes them.
+   register_type), so a function taking a GenericObject takes them, and
+   for the value types (register_value_type), which those functions take
+   too, as a copy in a stand-in. A value type's stub also has
+   "_cxx_value_type: bool = True" (stubgen copies the attribute), the
+   marker that a copy crosses to python, never a view.
 
 2. Members that python code adds to the bound classes (e.g.,
    RasterImage.read_all = _read_all in a project's python package). Each
