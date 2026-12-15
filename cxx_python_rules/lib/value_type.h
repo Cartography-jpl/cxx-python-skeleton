@@ -49,6 +49,8 @@
 #include <boost/serialization/tracking.hpp>
 #include <boost/serialization/version.hpp>
 #include <boost/serialization/void_cast.hpp>
+#include <set>
+#include <typeindex>
 #endif
 
 namespace CXX_PYTHON_RULES_NAMESPACE {
@@ -82,9 +84,17 @@ template<class T> struct is_not_value_type : std::false_type {};
 /// A specialized rule is used for every crossing to python, a result
 /// returned by value too (one copy more than needed when the result is a
 /// new object, so a getter returning a member by value is safe as well).
-/// For a class of a value hierarchy, a specialized rule must return the
-/// object's dynamic type (the default, the copy constructor through
-/// nanobind, does).
+///
+/// A rule returns a T, so for a derived object it would slice. Rules,
+/// like the marks, aren't inherited: in a hierarchy each class whose copy
+/// constructor shares data has its own. Then:
+///  * a GenericObject hierarchy works: the python bindings copy an object
+///    through the rule of its dynamic type (the type registry's copy
+///    function, which uses value_copy, cxx_python_rules_nb.h);
+///  * a plain polymorphic class (a value hierarchy that isn't a
+///    GenericObject) can't have a specialized rule unless it is final:
+///    value_type_copy static_asserts value_copy_rule_allowed_v. Its
+///    default rule is fine (nanobind copies the dynamic type).
 //-----------------------------------------------------------------------
 
 template<class T> struct value_copy {
@@ -95,6 +105,33 @@ template<class T> struct value_copy {
 template<class T>
 inline constexpr bool has_value_copy_rule =
     !requires { value_copy<T>::is_default; };
+
+//-----------------------------------------------------------------------
+/// True if T may have a specialized copy rule: a rule can't slice it
+/// (T isn't polymorphic, or is final), or T is a GenericObject, whose
+/// derived objects the bindings copy through their own rule (see
+/// value_copy).
+//-----------------------------------------------------------------------
+
+template<class T>
+inline constexpr bool value_copy_rule_allowed_v =
+    !std::is_polymorphic_v<T> || std::is_final_v<T> ||
+    std::is_base_of_v<GenericObject, T>;
+
+//-----------------------------------------------------------------------
+/// The copy python gets: value_copy<T>::copy, checked. Use this rather
+/// than value_copy directly.
+//-----------------------------------------------------------------------
+
+template<class T> T value_type_copy(const T& V)
+{
+  if constexpr(has_value_copy_rule<T>)
+    static_assert(value_copy_rule_allowed_v<T>,
+                  "A copy rule (value_copy) of a polymorphic class that "
+                  "isn't a GenericObject slices a derived object: make "
+                  "the class final, or drop the rule (value_type.h)");
+  return value_copy<T>::copy(V);
+}
 
 //-----------------------------------------------------------------------
 /// True if T is a value type: copyable, not abstract, not marked
@@ -133,11 +170,87 @@ inline constexpr bool is_value_type_v =
   selectively), not an implementation level of "object_serializable",
   which changes the bytes.
 
+  Pin T's tracking (CXX_PYTHON_RULES_VALUE_TRACK_ALWAYS(T)) when T was a
+  GenericObject class: its export made Boost track it (a by value record
+  has tracking_level 1); after the move the export is the stand-in's,
+  and T stays tracked only while something else serializes a pointer to
+  T. Pinned, T's records keep their bytes whatever the rest of the
+  library does.
+
   One limit: an archive written before T moved that holds T both ways (a
-  bare T as a GenericObjectMap entry, and a T by value inside another
-  entry) doesn't load, since the file has one class entry for both and
-  the reader now has two classes.
+  bare T as a GenericObjectMap entry, and a T by value, or through a
+  shared_ptr<T>, inside another entry) can't load, since the file has one
+  class entry for both and the reader now has two classes. In binary it
+  would read wrong values without an error, so it is refused: the map
+  marks an archive written before the move (value_type_mark_pre_move,
+  from its class version), the stand-in records that a bare T was read,
+  and T's serialize, which calls CXX_PYTHON_RULES_VALUE_LOAD_CHECK(ar,
+  T), throws when it then reads a T outside a stand-in. The other order
+  (T held by value first, the bare T after) fails in Boost
+  (unregistered class). The same map written after the move has two
+  class entries, and loads. A reader from before the move can't read
+  such a map written after it (one class entry where the file has two).
 *******************************************************************/
+
+template<class T> class ValueStandIn;
+
+namespace value_type_detail {
+//-----------------------------------------------------------------------
+// What a load of one archive has seen (a Boost archive helper, so it
+// lives as long as the archive).
+//-----------------------------------------------------------------------
+
+struct LoadState {
+  bool pre_move = false;
+  std::set<std::type_index> stand_in_seen;
+  std::set<std::type_index> in_stand_in;
+};
+
+// The id of the helper: one address in the project's library
+// (serialize_function.cc), so every module of the project finds the same
+// helper.
+void* load_state_id();
+
+template<class Archive> LoadState& load_state(Archive& Ar)
+{
+  return Ar.template get_helper<LoadState>(load_state_id());
+}
+
+[[noreturn]] void throw_pre_move_mixed(const char* Name);
+}
+
+//-----------------------------------------------------------------------
+/// Record that the archive being read was written before the value types
+/// moved off GenericObject (a GenericObjectMap of version 0): from here
+/// on, a value type read outside its stand-in after a bare one was read
+/// is an error (see ValueStandIn). For the whole archive: a file is
+/// written by one version.
+//-----------------------------------------------------------------------
+
+template<class Archive> void value_type_mark_pre_move(Archive& Ar)
+{
+  if constexpr(Archive::is_loading::value)
+    value_type_detail::load_state(Ar).pre_move = true;
+}
+
+//-----------------------------------------------------------------------
+/// The check at the start of the serialize of a value type T that was a
+/// GenericObject class (CXX_PYTHON_RULES_VALUE_LOAD_CHECK(ar, T)): throws
+/// for a T read in an archive written before the move after a bare T
+/// (see ValueStandIn).
+//-----------------------------------------------------------------------
+
+template<class T, class Archive> void value_type_load_check(Archive& Ar)
+{
+  if constexpr(Archive::is_loading::value) {
+    auto& st = value_type_detail::load_state(Ar);
+    if(st.pre_move && st.stand_in_seen.contains(typeid(T)) &&
+       !st.in_stand_in.contains(typeid(T))) {
+      const char* name = boost::serialization::guid<ValueStandIn<T>>();
+      value_type_detail::throw_pre_move_mixed(name ? name : typeid(T).name());
+    }
+  }
+}
 
 template<class T> class ValueStandIn : public GenericObject {
 public:
@@ -162,7 +275,19 @@ private:
     // T's own serialize, with the version in the archive, without a
     // class record of its own: the record is the stand-in's, with T's
     // old name.
-    boost::serialization::serialize_adl(Ar, value_, Version);
+    if constexpr(Archive::is_loading::value) {
+      auto& st = value_type_detail::load_state(Ar);
+      st.in_stand_in.insert(typeid(T));
+      try {
+        boost::serialization::serialize_adl(Ar, value_, Version);
+      } catch(...) {
+        st.in_stand_in.erase(typeid(T));
+        throw;
+      }
+      st.in_stand_in.erase(typeid(T));
+      st.stand_in_seen.insert(typeid(T));
+    } else
+      boost::serialization::serialize_adl(Ar, value_, Version);
   }
 };
 #endif
@@ -197,9 +322,28 @@ struct tracking_level<CXX_PYTHON_RULES_NAMESPACE::ValueStandIn<T>>
 
 #define CXX_PYTHON_RULES_VALUE_STAND_IN_IMPLEMENT(T)                           \
   BOOST_CLASS_EXPORT_IMPLEMENT(CXX_PYTHON_RULES_NAMESPACE::ValueStandIn<T>)
+
+//-----------------------------------------------------------------------
+/// In the header of a value type that was a GenericObject class, at
+/// global scope: T is always tracked, as it was (see ValueStandIn).
+//-----------------------------------------------------------------------
+
+#define CXX_PYTHON_RULES_VALUE_TRACK_ALWAYS(T)                                 \
+  BOOST_CLASS_TRACKING(T, boost::serialization::track_always)
+
+//-----------------------------------------------------------------------
+/// First in the serialize of a value type that was a GenericObject class
+/// (ar is the archive): refuses a mixed map written before the move (see
+/// ValueStandIn).
+//-----------------------------------------------------------------------
+
+#define CXX_PYTHON_RULES_VALUE_LOAD_CHECK(AR, T)                               \
+  CXX_PYTHON_RULES_NAMESPACE::value_type_load_check<T>(AR)
 #else
 #define CXX_PYTHON_RULES_VALUE_STAND_IN_KEY(T, KEY)  /* Noop */
 #define CXX_PYTHON_RULES_VALUE_STAND_IN_IMPLEMENT(T) /* Noop */
+#define CXX_PYTHON_RULES_VALUE_TRACK_ALWAYS(T)       /* Noop */
+#define CXX_PYTHON_RULES_VALUE_LOAD_CHECK(AR, T)     /* Noop */
 #endif
 
 //-----------------------------------------------------------------------

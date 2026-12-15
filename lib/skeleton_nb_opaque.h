@@ -8,6 +8,7 @@
 #include "cxx_python_rules_sample.h"
 #include "spectrum_observer_sample.h"
 #include "rules_step2_sample.h"
+#include "value_type_sample.h"
 NB_MAKE_OPAQUE(std::vector<std::shared_ptr<Skeleton::DirectorExample>>)
 NB_MAKE_OPAQUE(
     std::vector<std::vector<std::shared_ptr<Skeleton::DirectorExample>>>)
@@ -18,3 +19,6 @@ NB_MAKE_OPAQUE(std::vector<std::shared_ptr<Skeleton::SpectrumLike>>)
 // An abstract base whose objects are values: a python override gets a
 // copy of its dynamic type (override_arg, CR7).
 CXX_PYTHON_RULES_VALUE_HIERARCHY(Skeleton::ValueBase)
+// Another, whose classes have copy rules (value_type_sample.h): the copy
+// is made by the rule of the dynamic type.
+CXX_PYTHON_RULES_VALUE_HIERARCHY(Skeleton::ToyArrayBase)

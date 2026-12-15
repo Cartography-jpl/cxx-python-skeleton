@@ -20,7 +20,25 @@ static_assert(!cxx_python_rules_nb::value_class_v<ToyShared>);
 // base, no enable_shared_from_this).
 static_assert(sizeof(ToyValue) == 2 * sizeof(double));
 
+static_assert(cxx_python_rules_nb::has_value_copy_rule_v<ToyGenericArray>);
+static_assert(cxx_python_rules_nb::value_class_v<ToyGenericArray>);
+static_assert(!cxx_python_rules_nb::value_class_v<ToyArrayBase>);
+
 namespace {
+class PyToyRuleHolder : public ToyRuleHolder {
+public:
+  NB_TRAMPOLINE(ToyRuleHolder, 2);
+  double use_array_base(const ToyArrayBase& A) const override
+  {
+    CXX_PYTHON_RULES_NB_OVERRIDE_REFS("use_array_base", use_array_base, A);
+  }
+  double use_generic_array(const ToyGenericArray& A) const override
+  {
+    CXX_PYTHON_RULES_NB_OVERRIDE_REFS("use_generic_array", use_generic_array,
+                                      A);
+  }
+};
+
 class PyToyHolder : public ToyHolder {
 public:
   NB_TRAMPOLINE(ToyHolder, 1);
@@ -104,6 +122,67 @@ void init_value_type_sample(nb::module_& m)
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::register_type<ToyShared>();
     cxx_python_rules_nb::register_not_value_type<ToyShared>();
+  }
+  {
+    const auto doc = cxx_python_rules_nb::docs("Skeleton::ToyFragile");
+    nb::class_<ToyFragile> c(m, "ToyFragile", doc(), nb::is_final(),
+                             nb::dynamic_attr(), nb::is_weak_referenceable());
+    c.def(nb::init<int>(), "n"_a = 0);
+    c.def_rw("n", &ToyFragile::n, doc("n"));
+    cxx_python_rules_nb::printable(c);
+    cxx_python_rules_nb::register_value_type<ToyFragile>();
+  }
+  {
+    const auto doc = cxx_python_rules_nb::docs("Skeleton::ToyArrayBase");
+    nb::class_<ToyArrayBase> c(m, "ToyArrayBase", doc(), nb::dynamic_attr(),
+                               nb::is_weak_referenceable());
+    c.def("sum", &ToyArrayBase::sum, doc("sum"));
+    cxx_python_rules_nb::printable(c);
+    cxx_python_rules_nb::register_type<ToyArrayBase>();
+  }
+  {
+    const auto doc = cxx_python_rules_nb::docs("Skeleton::ToyGenericArray");
+    nb::class_<ToyGenericArray, ToyArrayBase> c(m, "ToyGenericArray", doc());
+    c.def(nb::init<int, double>(), "n"_a, "v"_a);
+    c.def("scale", &ToyGenericArray::scale, "s"_a, doc("scale"));
+    c.def_prop_ro(
+        "data", [](const ToyGenericArray& A) { return A.data.copy(); },
+        doc("data"));
+    cxx_python_rules_nb::printable(c);
+    cxx_python_rules_nb::register_type<ToyGenericArray>();
+  }
+  {
+    const auto doc =
+        cxx_python_rules_nb::docs("Skeleton::ToyNamedGenericArray");
+    nb::class_<ToyNamedGenericArray, ToyGenericArray> c(
+        m, "ToyNamedGenericArray", doc(), nb::is_final());
+    c.def(nb::init<int, double, std::string>(), "n"_a, "v"_a, "name"_a);
+    c.def_rw("name", &ToyNamedGenericArray::name, doc("name"));
+    cxx_python_rules_nb::printable(c);
+    cxx_python_rules_nb::register_type<ToyNamedGenericArray>();
+  }
+  {
+    const auto doc = cxx_python_rules_nb::docs("Skeleton::ToyRuleHolder");
+    nb::class_<ToyRuleHolder, PyToyRuleHolder> c(m, "ToyRuleHolder", doc(),
+                                                 nb::dynamic_attr(),
+                                                 nb::is_weak_referenceable());
+    c.def(nb::init<>());
+    c.def_prop_ro("generic_array", &ToyRuleHolder::generic_array,
+                  doc("generic_array"));
+    c.def("scale_generic_array", &ToyRuleHolder::scale_generic_array, "s"_a,
+          doc("scale_generic_array"));
+    c.def_prop_ro("fragile", &ToyRuleHolder::fragile, doc("fragile"));
+    c.def("refuse_copy", &ToyRuleHolder::refuse_copy, "v"_a,
+          doc("refuse_copy"));
+    c.def("use_array_base", &ToyRuleHolder::use_array_base, "a"_a,
+          doc("use_array_base"));
+    c.def("use_generic_array", &ToyRuleHolder::use_generic_array, "a"_a,
+          doc("use_generic_array"));
+    c.def("call_use_arrays", &ToyRuleHolder::call_use_arrays,
+          doc("call_use_arrays"));
+    cxx_python_rules_nb::printable(c);
+    cxx_python_rules_nb::register_type<ToyRuleHolder>();
+    cxx_python_rules_nb::register_alias<PyToyRuleHolder, ToyRuleHolder>();
   }
   {
     const auto doc = cxx_python_rules_nb::docs("Skeleton::ToyHolder");

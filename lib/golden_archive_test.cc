@@ -313,6 +313,29 @@ BOOST_AUTO_TEST_CASE(rewrite_identical)
   }
 }
 
+BOOST_AUTO_TEST_CASE(map_version_0)
+{
+  // The maps as they were written before GenericObjectMap's version 1 (the
+  // value types, value_type.h): they read, and written again they are the
+  // current golden files, so only the version changed.
+  for(const char* name :
+      {"generic_object_map", "director_example_map", "observer_map"}) {
+    for(bool binary : {false, true}) {
+      std::string ext = binary ? ".bin" : ".xml";
+      auto obj = read_golden<GenericObject>(
+          test_data_dir(), std::string("pre_value_type/") + name, binary);
+      std::ifstream in(test_data_dir() + "golden/" + name + ext,
+                       std::ios::binary);
+      std::string golden((std::istreambuf_iterator<char>(in)),
+                         std::istreambuf_iterator<char>());
+      std::string rewritten = binary ? serialize_write_binary_string(obj)
+                                     : serialize_write_string(obj);
+      BOOST_CHECK_MESSAGE(rewritten == golden,
+                          name << ext << " version 0 rewritten differs");
+    }
+  }
+}
+
 BOOST_AUTO_TEST_CASE(blitz_arrays)
 {
   for(bool binary : {false, true}) {

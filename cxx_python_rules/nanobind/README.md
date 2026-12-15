@@ -162,6 +162,31 @@ void init_foo(nb::module_& m)
   `check_value_types.py MODULE` fails on a bound class that is none of: registered
   (`register_type`), a value type, marked not a value, a tuple struct, a bound container, or named
   in its allow list. The python class of a value type has `_cxx_value_type` (in the stub too).
+  * The three traits (`is_value_type`, `is_not_value_type`, `value_copy`) are class templates,
+    so a partial specialization marks a class template (`template<class T> struct
+    is_value_type<ToyArray<T>>`) and a constrained one marks a whole hierarchy:
+    `template<std::derived_from<Base> T> struct is_not_value_type<T> : std::true_type {};`
+    (framework's components). A full specialization is still one class.
+  * Marks and copy rules aren't inherited. A copy rule returns a `T`, so it would slice a
+    derived object: in a `GenericObject` hierarchy each class whose copy constructor shares
+    data has its own rule, and the bindings copy an object given as a base through the rule
+    of its dynamic type (the type registry's copy function, which uses `value_type_copy`; a
+    class not bound, or a python subclass, is a `TypeError` naming both types). A plain
+    polymorphic class can have a rule only if it is `final` (`value_type_copy`
+    static_asserts `value_copy_rule_allowed_v`); its default rule copies the dynamic type.
+    A rule that throws reaches python with its message (a `RuntimeError`).
+  * A type that **was** a `GenericObject` class (geocal's `Time`): pin its tracking,
+    `CXX_PYTHON_RULES_VALUE_TRACK_ALWAYS(T)` in the header (its export made Boost track it;
+    after the move only a serialized `shared_ptr<T>` somewhere would), and start its
+    `serialize` with `CXX_PYTHON_RULES_VALUE_LOAD_CHECK(ar, T)`. A `GenericObjectMap` written
+    before the move that holds a bare `T` next to an entry holding a `T` (by value or through a
+    `shared_ptr<T>`) has one class entry where the reader has two; in binary it would read
+    wrong values silently. The map's version 1 marks archives written after the move; loading
+    a version 0 map calls `value_type_mark_pre_move(ar)`, and the check then throws (naming
+    the fix: load with the old version, write the entries separately). The other order (the
+    held `T` first) fails in Boost with "unregistered class". A reader from before the move
+    misreads such a map written after it. A `GenericObjectMap` holds a value as a copy in its
+    stand-in: changing the value after putting it in the map doesn't change the entry.
 * **One name, one kind of binding, in a class.** A later `.def`/`.def_prop_*`/`.def_static` of a
   name replaces the earlier one without an error (nanobind sets an attribute), so a method and a
   property of the same name leave only the property. Overloads (several `.def` of one name) are

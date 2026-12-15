@@ -730,6 +730,39 @@ template<class T> inline constexpr bool copy_const_ref_v = value_class_v<T>;
 template<class T>
 inline constexpr bool has_value_copy_rule_v =
     CXX_PYTHON_RULES_NAMESPACE::has_value_copy_rule<T>;
+
+//-----------------------------------------------------------------------
+/// Set the python error from the C++ exception being handled (call in a
+/// catch block): the message kept, as a TypeError for a failed cast,
+/// else a RuntimeError. For a caster, whose from_cpp can't throw.
+//-----------------------------------------------------------------------
+
+inline void set_error_from_current_exception() noexcept
+{
+  try {
+    throw;
+  } catch(nb::python_error& e) {
+    e.restore();
+  } catch(const std::bad_cast& e) {
+    PyErr_SetString(PyExc_TypeError, e.what());
+  } catch(const std::exception& e) {
+    PyErr_SetString(PyExc_RuntimeError, e.what());
+  } catch(...) {
+    PyErr_SetString(PyExc_RuntimeError, "unknown C++ exception");
+  }
+}
+
+//-----------------------------------------------------------------------
+/// A copy of G as its dynamic type, made by that type's copy rule (the
+/// type registry's copy function), as the most derived python class. On
+/// failure sets the python error and returns a null handle: a TypeError
+/// if the registry can't copy it (not bound, not copyable, a python
+/// subclass), naming its type and Static_type, the type it was given as.
+//-----------------------------------------------------------------------
+
+nb::handle copy_as_dynamic_type(const GenericObject& G,
+                                const std::type_info& Static_type,
+                                nb::detail::cleanup_list* Cleanup) noexcept;
 }
 
 NAMESPACE_BEGIN(NB_NAMESPACE)
@@ -755,10 +788,25 @@ struct type_caster<T,
          policy == rv_policy::automatic ||
          policy == rv_policy::automatic_reference) {
         try {
+          if constexpr(std::is_polymorphic_v<T> && !std::is_final_v<T> &&
+                       std::is_base_of_v<
+                           CXX_PYTHON_RULES_NAMESPACE::GenericObject, T>) {
+            // A derived object: the rule of its dynamic type, through
+            // the type registry (register_type's copy uses value_copy),
+            // as the most derived python class.
+            if(typeid(value) != typeid(T))
+              return cxx_python_rules_nb::copy_as_dynamic_type(
+                  static_cast<const CXX_PYTHON_RULES_NAMESPACE::GenericObject&>(
+                      value),
+                  typeid(T), cleanup);
+          }
           return type_caster_base<T>::from_cpp(
-              CXX_PYTHON_RULES_NAMESPACE::value_copy<T>::copy(value),
+              CXX_PYTHON_RULES_NAMESPACE::value_type_copy<T>(value),
               rv_policy::move, cleanup);
         } catch(...) {
+          // nanobind would report "Unable to convert function return
+          // value": keep the copy rule's own message instead.
+          cxx_python_rules_nb::set_error_from_current_exception();
           return handle();
         }
       }
@@ -809,7 +857,7 @@ template<class T> void register_value_type()
       nbreg::Entry{&typeid(T), [](GenericObject*) -> void* { return nullptr; },
                    [](nb::handle h) -> std::shared_ptr<GenericObject> {
                      return std::make_shared<S>(
-                         CXX_PYTHON_RULES_NAMESPACE::value_copy<T>::copy(
+                         CXX_PYTHON_RULES_NAMESPACE::value_type_copy<T>(
                              nb::cast<const T&>(h)));
                    },
                    nullptr};

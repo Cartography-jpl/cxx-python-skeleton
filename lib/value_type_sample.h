@@ -3,6 +3,7 @@
 #include "value_type.h"
 #include <blitz/array.h>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -12,7 +13,10 @@ namespace Skeleton {
   A value type that isn't a GenericObject (value_type.h): the pattern of
   geocal's Time and ImageCoordinate as plain classes. 16 bytes, no
   vtable. Python gets a copy whenever one crosses from C++
-  (python/tests/unit/value_type_sample_test.py).
+  (python/tests/unit/value_type_sample_test.py). It stands for a type
+  that was a GenericObject class: its tracking is pinned
+  (CXX_PYTHON_RULES_VALUE_TRACK_ALWAYS, at the end of this header) and
+  its serialize starts with CXX_PYTHON_RULES_VALUE_LOAD_CHECK.
 
   Thread safety: as for a standard library type.
 *******************************************************************/
@@ -22,7 +26,10 @@ public:
   //-----------------------------------------------------------------------
   /// Constructor.
   //-----------------------------------------------------------------------
-  ToyValue(double Line = 0, double Sample = 0) : line(Line), sample(Sample) {}
+  explicit ToyValue(double Line = 0, double Sample = 0)
+    : line(Line), sample(Sample)
+  {
+  }
   bool operator==(const ToyValue&) const = default;
   void print(std::ostream& Os) const
   {
@@ -201,6 +208,252 @@ private:
 template<> struct is_not_value_type<ToyShared> : std::true_type {};
 
 /****************************************************************/ /**
+  A GenericObject holding a ToyValue by value: with a bare ToyValue in a
+  GenericObjectMap, the "mixed map" that a reader can't take from before
+  the type moved off GenericObject (value_type.h, ValueStandIn).
+
+  Thread safety: as for a standard library type.
+*******************************************************************/
+
+class ToyValueBox : public Printable<ToyValueBox> {
+public:
+  //-----------------------------------------------------------------------
+  /// Constructor.
+  //-----------------------------------------------------------------------
+  explicit ToyValueBox(const ToyValue& V = ToyValue()) : value(V) {}
+  void print(std::ostream& Os) const { Os << "ToyValueBox: " << value; }
+  //-----------------------------------------------------------------------
+  /// The value.
+  //-----------------------------------------------------------------------
+  ToyValue value;
+private:
+  SKELETON_SERIALIZABLE();
+};
+
+/****************************************************************/ /**
+  A value type that was a GenericObject class and is held only by value
+  (no pointer to it is serialized anywhere): its tracking must be pinned
+  (CXX_PYTHON_RULES_VALUE_TRACK_ALWAYS below), or its by value records
+  lose the tracking a GenericObject class had (geocal's FrameCoordinate).
+  C++ only (value_type_sample_test.cc).
+
+  Thread safety: as for a standard library type.
+*******************************************************************/
+
+class ToyPinned {
+public:
+  //-----------------------------------------------------------------------
+  /// Constructor.
+  //-----------------------------------------------------------------------
+  explicit ToyPinned(double Line = 0, double Sample = 0)
+    : line(Line), sample(Sample)
+  {
+  }
+  bool operator==(const ToyPinned&) const = default;
+  //-----------------------------------------------------------------------
+  /// Line.
+  //-----------------------------------------------------------------------
+  double line;
+  //-----------------------------------------------------------------------
+  /// Sample.
+  //-----------------------------------------------------------------------
+  double sample;
+private:
+  SKELETON_SERIALIZABLE();
+};
+
+template<> struct is_value_type<ToyPinned> : std::true_type {};
+
+/****************************************************************/ /**
+  A GenericObject value hierarchy whose copy constructors share a Blitz
+  member (framework's ArrayAdWithUnit, were it given a deep rule): an
+  abstract base (CXX_PYTHON_RULES_VALUE_HIERARCHY in
+  skeleton_nb_opaque.h), and two concrete classes, each with its own deep
+  copy rule. A derived object given to python as a base is copied by the
+  rule of its dynamic type (the type registry's copy function), not
+  sliced by the base's rule. See ToyRuleHolder.
+
+  Thread safety: as for a standard library type.
+*******************************************************************/
+
+class ToyArrayBase : public Printable<ToyArrayBase> {
+public:
+  ~ToyArrayBase() override = default;
+  //-----------------------------------------------------------------------
+  /// The sum of the values.
+  //-----------------------------------------------------------------------
+  virtual double sum() const = 0;
+  virtual void print(std::ostream& Os) const = 0;
+};
+
+/****************************************************************/ /**
+  A ToyArrayBase holding an array (copied shallow by the copy
+  constructor; deep by its copy rule).
+*******************************************************************/
+
+class ToyGenericArray : public ToyArrayBase {
+public:
+  ToyGenericArray() = default;
+  //-----------------------------------------------------------------------
+  /// N values, each V.
+  //-----------------------------------------------------------------------
+  ToyGenericArray(int N, double V) : data(N) { data = V; }
+  double sum() const override { return blitz::sum(data); }
+  //-----------------------------------------------------------------------
+  /// Multiply the values by S, in place.
+  //-----------------------------------------------------------------------
+  void scale(double S) { data *= S; }
+  void print(std::ostream& Os) const override
+  {
+    Os << "ToyGenericArray: sum " << sum();
+  }
+  //-----------------------------------------------------------------------
+  /// The values.
+  //-----------------------------------------------------------------------
+  blitz::Array<double, 1> data;
+};
+
+/****************************************************************/ /**
+  A ToyGenericArray with a name.
+*******************************************************************/
+
+class ToyNamedGenericArray : public ToyGenericArray {
+public:
+  ToyNamedGenericArray() = default;
+  //-----------------------------------------------------------------------
+  /// N values, each V, and a name.
+  //-----------------------------------------------------------------------
+  ToyNamedGenericArray(int N, double V, std::string Name)
+    : ToyGenericArray(N, V), name(std::move(Name))
+  {
+  }
+  void print(std::ostream& Os) const override
+  {
+    Os << "ToyNamedGenericArray: " << name << " sum " << sum();
+  }
+  //-----------------------------------------------------------------------
+  /// The name.
+  //-----------------------------------------------------------------------
+  std::string name;
+};
+
+// Each class of the hierarchy has its own rule (rules aren't inherited).
+template<> struct value_copy<ToyGenericArray> {
+  static ToyGenericArray copy(const ToyGenericArray& V)
+  {
+    ToyGenericArray res(V);
+    res.data.reference(V.data.copy());
+    return res;
+  }
+};
+
+template<> struct value_copy<ToyNamedGenericArray> {
+  static ToyNamedGenericArray copy(const ToyNamedGenericArray& V)
+  {
+    ToyNamedGenericArray res(V);
+    res.data.reference(V.data.copy());
+    return res;
+  }
+};
+
+/****************************************************************/ /**
+  A value type whose copy rule can fail (a deep copy that runs out of
+  memory, say): python sees the rule's own error, not nanobind's
+  "Unable to convert function return value".
+
+  Thread safety: as for a standard library type.
+*******************************************************************/
+
+class ToyFragile : public PrintableValue<ToyFragile> {
+public:
+  //-----------------------------------------------------------------------
+  /// Constructor.
+  //-----------------------------------------------------------------------
+  explicit ToyFragile(int N = 0) : n(N) {}
+  void print(std::ostream& Os) const { Os << "ToyFragile: " << n; }
+  //-----------------------------------------------------------------------
+  /// A number.
+  //-----------------------------------------------------------------------
+  int n;
+  //-----------------------------------------------------------------------
+  /// If true, the copy rule throws.
+  //-----------------------------------------------------------------------
+  bool refuse_copy = false;
+};
+
+template<> struct is_value_type<ToyFragile> : std::true_type {};
+
+template<> struct value_copy<ToyFragile> {
+  static ToyFragile copy(const ToyFragile& V)
+  {
+    if(V.refuse_copy)
+      throw std::runtime_error("ToyFragile: the copy rule refused to copy " +
+                               std::to_string(V.n));
+    return V;
+  }
+};
+
+/****************************************************************/ /**
+  Holds the copy rule samples: a ToyNamedGenericArray returned as a
+  const ToyGenericArray& (python gets a deep copy, as a
+  ToyNamedGenericArray), virtual functions python can override taking a
+  ToyArrayBase or a ToyGenericArray (python gets the same), and a
+  ToyFragile.
+
+  Thread safety: as for a standard library type.
+*******************************************************************/
+
+class ToyRuleHolder : public Printable<ToyRuleHolder> {
+public:
+  ToyRuleHolder() : array_(3, 1.0, "three"), fragile_(5) {}
+  ~ToyRuleHolder() override = default;
+  void print(std::ostream& Os) const { Os << "ToyRuleHolder"; }
+  //-----------------------------------------------------------------------
+  /// The array, a ToyNamedGenericArray, as its base class.
+  //-----------------------------------------------------------------------
+  const ToyGenericArray& generic_array() const { return array_; }
+  //-----------------------------------------------------------------------
+  /// Scale the array member in place.
+  //-----------------------------------------------------------------------
+  void scale_generic_array(double S) { array_.scale(S); }
+  //-----------------------------------------------------------------------
+  /// The ToyFragile.
+  //-----------------------------------------------------------------------
+  const ToyFragile& fragile() const { return fragile_; }
+  //-----------------------------------------------------------------------
+  /// Make the ToyFragile's copy rule throw, or not.
+  //-----------------------------------------------------------------------
+  void refuse_copy(bool V) { fragile_.refuse_copy = V; }
+  //-----------------------------------------------------------------------
+  /// Use an array, as the abstract base; the C++ version returns its sum.
+  //-----------------------------------------------------------------------
+  virtual double use_array_base(const ToyArrayBase& A) const { return A.sum(); }
+  //-----------------------------------------------------------------------
+  /// Use an array; the C++ version returns its sum.
+  //-----------------------------------------------------------------------
+  virtual double use_generic_array(const ToyGenericArray& A) const
+  {
+    return A.sum();
+  }
+  //-----------------------------------------------------------------------
+  /// Call use_array_base and use_generic_array with one temporary
+  /// ToyNamedGenericArray (3 values of 1), then scale it by 2 and call
+  /// both again.
+  //-----------------------------------------------------------------------
+  double call_use_arrays() const
+  {
+    ToyNamedGenericArray a(3, 1.0, "temporary");
+    double res = use_array_base(a) + use_generic_array(a);
+    a.scale(2);
+    res += use_array_base(a) + use_generic_array(a);
+    return res;
+  }
+private:
+  ToyNamedGenericArray array_;
+  ToyFragile fragile_;
+};
+
+/****************************************************************/ /**
   A GenericObject holding the value types in the ways geocal's classes
   hold Time and ImageCoordinate: by value, in a std::vector, through a
   std::shared_ptr; with a virtual function python can override that
@@ -286,6 +539,11 @@ private:
 };
 }
 
+// ToyValue and ToyPinned stand for types that were GenericObject classes:
+// tracked always, as they were.
+CXX_PYTHON_RULES_VALUE_TRACK_ALWAYS(Skeleton::ToyValue)
+CXX_PYTHON_RULES_VALUE_TRACK_ALWAYS(Skeleton::ToyPinned)
+
 // The stand-ins: the names the value types write as the top object of an
 // archive (a pickle), as a GenericObject class of that name did.
 CXX_PYTHON_RULES_VALUE_STAND_IN_KEY(Skeleton::ToyValue, "Skeleton::ToyValue");
@@ -296,3 +554,4 @@ CXX_PYTHON_RULES_VALUE_STAND_IN_KEY(Skeleton::ToyNamedQuantity,
 CXX_PYTHON_RULES_VALUE_STAND_IN_KEY(Skeleton::ToyArrayDouble,
                                     "Skeleton::ToyArrayDouble");
 SKELETON_EXPORT_KEY(ToyHolder);
+SKELETON_EXPORT_KEY(ToyValueBox);

@@ -66,6 +66,7 @@ EXTRA_DIST+= @srcpython@/tests/conftest.py @srcpython@/tests/pytest.ini
 EXTRA_DIST+= $(wildcard $(srcdir)/@srcpython@/tests/fixtures/*.py)
 EXTRA_DIST+= @srcpython@/tests/fixtures/README.md
 EXTRA_DIST+= $(wildcard $(srcdir)/@srcpython@/tests/unit/*.py)
+EXTRA_DIST+= @srcpython@/tests/unit/check_value_types.allow
 EXTRA_DIST+= @srcpython@/tests/data
 
 # Backdoor rule to do a quick install when we are just varying python

@@ -2,6 +2,7 @@
 #include "serialize_shared_ptr.h"
 #include "director_hook.h"
 #include "weak_ptr_serialize_support.h"
+#include "value_type.h"
 #include <atomic>
 #include <cerrno>
 #include <system_error>
@@ -588,6 +589,30 @@ CXX_PYTHON_RULES_NAMESPACE::serialize_read_binary_generic_string(
   if(!Base_dir.empty())
     base.emplace(Base_dir);
   return serialize_read_binary_generic_string(Data);
+}
+
+//-----------------------------------------------------------------------
+// value_type.h: the id of the archive helper that records what a load
+// has seen (one address for every module of the project), and the error
+// for a mixed map written before the value types moved.
+//-----------------------------------------------------------------------
+
+void* CXX_PYTHON_RULES_NAMESPACE::value_type_detail::load_state_id()
+{
+  static char id;
+  return &id;
+}
+
+void CXX_PYTHON_RULES_NAMESPACE::value_type_detail::throw_pre_move_mixed(
+    const char* Name)
+{
+  throw std::runtime_error(
+      std::string("This archive was written before ") + Name +
+      " became a value type (not a GenericObject), and holds a bare " + Name +
+      " next to an object holding one (a GenericObjectMap with both). The "
+      "file has one class entry for the two, where the reader now has two, "
+      "so it can't be read correctly. Load it with the version of the "
+      "library that wrote it, and write the map's entries separately.");
 }
 
 #else

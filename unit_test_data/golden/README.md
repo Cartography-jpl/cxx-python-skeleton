@@ -36,6 +36,7 @@ Contents:
 | `simple_camera_like`, `diamond` | `SimpleCameraLike` (a `Printable`, an `Observable` and a `WithParameterLike` base) and `Diamond` (virtual diamond). **Added 2026-11-06** (phase S5). |
 | `blitz_char_array_{1..5}d`, `blitz_auto_derivative_like_array_{1..5}d`, `column_major_sample` | `char` arrays as the other element types; `AutoDerivativeLike` arrays (element `i`: value `i`, gradient `(i, -i)`, every third one an empty gradient), the class element type of `skeleton_blitz_serialize_types.h`; `ColumnMajorSample(3, 4)` (a column-major member, values in row-major order in the archive). **Added 2026-11-23** (`framework_prototype_plan.md` P2); none of the files above changed. |
 | `template_sample` | `TemplateSampleDouble2` (`TemplateSample<double, 2>`: a base written with `SKELETON_BASE_OBJECT` under the name `A`, v=9, values 0.5, -2). **Added 2026-11-23** (P1); none of the files above changed. |
+| `generic_object_map`, `director_example_map`, `observer_map` (again) | **Regenerated 2026-12-15** (value types, `value_type.h`): `GenericObjectMap` is version 1 (a version 0 map marks an archive written before the value types moved off `GenericObject`, so a mixed map is refused rather than read wrong). Only the map's version changed (one byte in each `.bin`). The version 0 files are kept in `pre_value_type/`; `golden_archive/map_version_0` reads them and checks that writing them again gives these. |
 
 The arrays are written with the element name `array` and read directly (not
 through a `GenericObject`), so they are checked only by the C++ test.

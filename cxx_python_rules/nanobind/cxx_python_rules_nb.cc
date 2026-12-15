@@ -2,6 +2,7 @@
 // library). See cxx_python_rules_nb.h.
 #include "cxx_python_rules_nb.h"
 #include <blitz/range.h>
+#include <boost/core/demangle.hpp>
 #include <boost/rational.hpp>
 
 namespace cxx_python_rules_nb {
@@ -105,6 +106,31 @@ void bind_common_types(nb::module_& m)
         return "rational_int(" + std::to_string(r.numerator()) + ", " +
                std::to_string(r.denominator()) + ")";
       });
+}
+
+nb::handle copy_as_dynamic_type(const GenericObject& G,
+                                const std::type_info& Static_type,
+                                nb::detail::cleanup_list* Cleanup) noexcept
+{
+  try {
+    const auto* e = CXX_PYTHON_RULES_NAMESPACE::nbreg::find(typeid(G));
+    if(!e || !e->copy) {
+      std::string msg =
+          "Can't copy a " + boost::core::demangle(typeid(G).name()) +
+          " given as a " + boost::core::demangle(Static_type.name()) +
+          " with the copy rule of its own class: the class "
+          "isn't bound, can't be copied, or is a python "
+          "subclass (value_type.h, value_copy)";
+      PyErr_SetString(PyExc_TypeError, msg.c_str());
+      return nb::handle();
+    }
+    std::shared_ptr<GenericObject> c = e->copy(G);
+    return nb::detail::make_caster<std::shared_ptr<GenericObject>>::from_cpp(
+        c, nb::rv_policy::automatic, Cleanup);
+  } catch(...) {
+    set_error_from_current_exception();
+    return nb::handle();
+  }
 }
 
 void init_module(nb::module_& m)

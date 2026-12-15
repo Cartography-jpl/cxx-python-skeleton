@@ -1,12 +1,14 @@
 #include "unit_test_support.h"
 #include "value_type_sample.h"
 #include "skeleton_serialize_support.h"
+#include "generic_object_map.h"
 #include <boost/archive/polymorphic_binary_iarchive.hpp>
 #include <boost/archive/polymorphic_binary_oarchive.hpp>
 #include <boost/archive/polymorphic_xml_iarchive.hpp>
 #include <boost/archive/polymorphic_xml_oarchive.hpp>
 #include <format>
 #include <sstream>
+#include <utility>
 
 using namespace Skeleton;
 
@@ -20,7 +22,8 @@ namespace Skeleton {
 
 class ToyValueTwin : public Printable<ToyValueTwin> {
 public:
-  ToyValueTwin(double Line = 0, double Sample = 0) : line(Line), sample(Sample)
+  explicit ToyValueTwin(double Line = 0, double Sample = 0)
+    : line(Line), sample(Sample)
   {
   }
   void print(std::ostream& Os) const { Os << "ToyValueTwin"; }
@@ -32,6 +35,53 @@ private:
   {
     SKELETON_GENERIC_BASE(ToyValueTwin);
     ar& SKELETON_NVP(line) & SKELETON_NVP(sample);
+  }
+};
+
+// ToyValueBox as it would have been with ToyValue a GenericObject class.
+class ToyValueBoxTwin : public Printable<ToyValueBoxTwin> {
+public:
+  explicit ToyValueBoxTwin(ToyValueTwin V = ToyValueTwin())
+    : value(std::move(V))
+  {
+  }
+  void print(std::ostream& Os) const { Os << "ToyValueBoxTwin"; }
+  ToyValueTwin value;
+private:
+  friend class boost::serialization::access;
+  template<class Archive> void serialize(Archive& ar, const unsigned int)
+  {
+    SKELETON_GENERIC_BASE(ToyValueBoxTwin);
+    ar& SKELETON_NVP(value);
+  }
+};
+
+// ToyPinned as a GenericObject class (exported, so tracked).
+class ToyPinnedTwin : public Printable<ToyPinnedTwin> {
+public:
+  explicit ToyPinnedTwin(double Line = 0, double Sample = 0)
+    : line(Line), sample(Sample)
+  {
+  }
+  void print(std::ostream& Os) const { Os << "ToyPinnedTwin"; }
+  double line;
+  double sample;
+private:
+  friend class boost::serialization::access;
+  template<class Archive> void serialize(Archive& ar, const unsigned int)
+  {
+    SKELETON_GENERIC_BASE(ToyPinnedTwin);
+    ar& SKELETON_NVP(line) & SKELETON_NVP(sample);
+  }
+};
+
+// A class holding V by value only (no pointer to it).
+template<class V> struct ByValueOnlyHolder {
+  V v;
+  std::vector<V> vs;
+  template<class Archive> void serialize(Archive& ar, const unsigned int)
+  {
+    ar& SKELETON_NVP(v) & SKELETON_NVP(vs);
   }
 };
 
@@ -50,6 +100,10 @@ template<class V> struct ByValueHolder {
 
 SKELETON_EXPORT_KEY(ToyValueTwin);
 BOOST_CLASS_EXPORT_IMPLEMENT(Skeleton::ToyValueTwin);
+SKELETON_EXPORT_KEY(ToyValueBoxTwin);
+BOOST_CLASS_EXPORT_IMPLEMENT(Skeleton::ToyValueBoxTwin);
+SKELETON_EXPORT_KEY(ToyPinnedTwin);
+BOOST_CLASS_EXPORT_IMPLEMENT(Skeleton::ToyPinnedTwin);
 
 namespace {
 template<class V> ByValueHolder<V> make_holder()
@@ -132,8 +186,7 @@ BOOST_AUTO_TEST_CASE(stand_in_reads_old_bare_value)
   std::shared_ptr<GenericObject> twin = std::make_shared<ToyValueTwin>(3, 4);
   std::string old = replace_all(serialize_write_string(twin),
                                 "Skeleton::ToyValueTwin", "Skeleton::ToyValue");
-  BOOST_CHECK(old.find("class_name=\"Skeleton::ToyValue\"") !=
-              std::string::npos);
+  BOOST_CHECK(old.contains("class_name=\"Skeleton::ToyValue\""));
   auto g = serialize_read_generic_string(old);
   auto s = std::dynamic_pointer_cast<ValueStandIn<ToyValue>>(g);
   BOOST_REQUIRE(s);
@@ -206,6 +259,122 @@ BOOST_AUTO_TEST_CASE(marks)
   BOOST_CHECK(!is_value_type_v<ToyShared>);
   // Abstract or not copyable: never
   BOOST_CHECK(!is_value_type_v<GenericObject>);
+}
+
+BOOST_AUTO_TEST_CASE(tracking_pinned)
+{
+  // ToyPinned is held only by value: nothing instantiates a pointer
+  // serializer for it, so without CXX_PYTHON_RULES_VALUE_TRACK_ALWAYS its
+  // records would be untracked (tracking_level 0), where its exported
+  // GenericObject twin's are tracked (1).
+  ByValueOnlyHolder<ToyPinned> h{.v = ToyPinned(1, 2), .vs = {ToyPinned(3, 4)}};
+  ByValueOnlyHolder<ToyPinnedTwin> ht{.v = ToyPinnedTwin(1, 2),
+                                      .vs = {ToyPinnedTwin(3, 4)}};
+  using namespace boost::archive;
+  std::string x = write<polymorphic_xml_oarchive>(h);
+  BOOST_CHECK(x.contains("tracking_level=\"1\""));
+  BOOST_CHECK_EQUAL(x, write<polymorphic_xml_oarchive>(ht));
+  BOOST_CHECK(write<polymorphic_binary_oarchive>(h) ==
+              write<polymorphic_binary_oarchive>(ht));
+}
+
+BOOST_AUTO_TEST_CASE(copy_rule_allowed)
+{
+  // Plain and not polymorphic: a rule can't slice
+  BOOST_CHECK(value_copy_rule_allowed_v<ToyArrayDouble>);
+  BOOST_CHECK(value_copy_rule_allowed_v<ToyValue>);
+  // A plain hierarchy root: a rule would slice (value_type_copy
+  // static_asserts this when a rule is specialized)
+  BOOST_CHECK(!value_copy_rule_allowed_v<ToyQuantity>);
+  BOOST_CHECK(!value_copy_rule_allowed_v<ToyNamedQuantity>);
+  // A GenericObject hierarchy: the bindings use the dynamic type's rule
+  BOOST_CHECK(value_copy_rule_allowed_v<ToyGenericArray>);
+  // The rule of the class itself, deep
+  ToyNamedGenericArray a(3, 1.0, "a");
+  ToyNamedGenericArray c = value_type_copy(a);
+  a.scale(2);
+  BOOST_CHECK_EQUAL(c.sum(), 3);
+  BOOST_CHECK_EQUAL(c.name, "a");
+}
+
+namespace {
+// A GenericObjectMap holding a bare ToyValue and a ToyValueBox, written
+// as it was while ToyValue was a GenericObject class: from the twins,
+// with their names replaced, and the map's version (Version 0: before
+// the move).
+std::string pre_move_map(bool Value_first, int Version)
+{
+  auto m = std::make_shared<GenericObjectMap>();
+  m->set_generic(Value_first ? "a_value" : "b_value",
+                 std::make_shared<ToyValueTwin>(1, 2));
+  m->set_generic(Value_first ? "b_box" : "a_box",
+                 std::make_shared<ToyValueBoxTwin>(ToyValueTwin(3, 4)));
+  std::string x = serialize_write_string(m);
+  x = replace_all(x, "Skeleton::ToyValueBoxTwin", "Skeleton::ToyValueBox");
+  x = replace_all(x, "Skeleton::ToyValueTwin", "Skeleton::ToyValue");
+  const std::string v1 = "class_name=\"Skeleton::GenericObjectMap\" "
+                         "tracking_level=\"1\" version=\"1\"";
+  BOOST_REQUIRE(x.contains(v1));
+  return replace_all(
+      x, v1,
+      replace_all(v1, "version=\"1\"", std::format("version=\"{}\"", Version)));
+}
+
+void check_map(const std::shared_ptr<GenericObject>& G)
+{
+  auto m = std::dynamic_pointer_cast<GenericObjectMap>(G);
+  BOOST_REQUIRE(m);
+  auto v = std::dynamic_pointer_cast<ValueStandIn<ToyValue>>(
+      m->get_generic(m->contains("a_value") ? "a_value" : "b_value"));
+  BOOST_REQUIRE(v);
+  BOOST_CHECK(v->value() == ToyValue(1, 2));
+  auto b = m->get<ToyValueBox>(m->contains("b_box") ? "b_box" : "a_box");
+  BOOST_REQUIRE(b);
+  BOOST_CHECK(b->value == ToyValue(3, 4));
+}
+}
+
+BOOST_AUTO_TEST_CASE(pre_move_mixed_map_refused)
+{
+  // The map written before ToyValue moved has one class entry for the bare
+  // ToyValue and the one in the box; the reader has two. In binary the box's
+  // value would read wrong without an error, so it is refused: the bare
+  // value (the stand-in) first, then a ToyValue outside a stand-in, in a
+  // version 0 map.
+  BOOST_CHECK_EXCEPTION(
+      (void)serialize_read_generic_string(pre_move_map(true, 0)),
+      std::runtime_error, [](const std::runtime_error& e) {
+        return std::string(e.what()).contains(
+            "This archive was written before Skeleton::ToyValue became a "
+            "value type");
+      });
+  // The other order fails in Boost (the file's class entry for ToyValue
+  // has no pointer serializer for the stand-in).
+  BOOST_CHECK_THROW((void)serialize_read_generic_string(pre_move_map(false, 0)),
+                    std::exception);
+  // XML happens to read it right (the reader matches attributes by name):
+  // without the version 0 mark it loads, so the mark is what refuses it.
+  check_map(serialize_read_generic_string(pre_move_map(true, 1)));
+}
+
+BOOST_AUTO_TEST_CASE(mixed_map_after_move)
+{
+  // Written after the move, the same map has two class entries and loads,
+  // XML and binary, in both orders.
+  for(bool value_first : {true, false}) {
+    auto m = std::make_shared<GenericObjectMap>();
+    m->set_generic(value_first ? "a_value" : "b_value",
+                   std::make_shared<ValueStandIn<ToyValue>>(ToyValue(1, 2)));
+    m->set_generic(value_first ? "b_box" : "a_box",
+                   std::make_shared<ToyValueBox>(ToyValue(3, 4)));
+    std::shared_ptr<GenericObject> g = m;
+    std::string x = serialize_write_string(g);
+    BOOST_CHECK(x.contains("class_name=\"Skeleton::GenericObjectMap\" "
+                           "tracking_level=\"1\" version=\"1\""));
+    check_map(serialize_read_generic_string(x));
+    check_map(
+        serialize_read_binary_generic_string(serialize_write_binary_string(g)));
+  }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

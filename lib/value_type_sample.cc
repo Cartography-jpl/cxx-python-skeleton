@@ -16,7 +16,23 @@ ToyHolder::ToyHolder()
 template<class Archive>
 void ToyValue::serialize(Archive& ar, const unsigned int)
 {
+  // A type that was a GenericObject class: refuse the mixed map written
+  // before it moved (value_type.h, ValueStandIn).
+  CXX_PYTHON_RULES_VALUE_LOAD_CHECK(ar, ToyValue);
   ar& SKELETON_NVP(line) & SKELETON_NVP(sample);
+}
+
+template<class Archive>
+void ToyPinned::serialize(Archive& ar, const unsigned int)
+{
+  ar& SKELETON_NVP(line) & SKELETON_NVP(sample);
+}
+
+template<class Archive>
+void ToyValueBox::serialize(Archive& ar, const unsigned int)
+{
+  SKELETON_GENERIC_BASE(ToyValueBox);
+  ar& SKELETON_NVP(value);
 }
 
 template<class Archive>
@@ -47,6 +63,8 @@ void ToyHolder::serialize(Archive& ar, const unsigned int)
 }
 
 SKELETON_SERIALIZE_INSTANTIATE(ToyValue);
+SKELETON_SERIALIZE_INSTANTIATE(ToyPinned);
+SKELETON_IMPLEMENT(ToyValueBox);
 SKELETON_SERIALIZE_INSTANTIATE(ToyQuantity);
 SKELETON_SERIALIZE_INSTANTIATE(ToyNamedQuantity);
 SKELETON_SERIALIZE_INSTANTIATE(ToyArray<double>);

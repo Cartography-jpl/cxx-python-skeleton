@@ -28,6 +28,7 @@
 #include <nanobind/nanobind.h>
 #include "cxx_python_rules_version.h"
 #include "generic_object.h"
+#include "value_type.h"
 #include <boost/preprocessor/stringize.hpp>
 #include <cstring>
 #include <functional>
@@ -50,10 +51,13 @@ struct Entry {
   void* (*from_generic)(GenericObject*);
   // python object of type B (or a python subclass) -> shared_ptr.
   std::shared_ptr<GenericObject> (*to_generic)(nb::handle);
-  // A copy of an object whose dynamic type is B, or null if B can't be
-  // copied (abstract, no copy constructor) or is a trampoline alias (a
-  // copy as B would lose the python part). Used by override_arg for a
-  // value hierarchy (CXX_PYTHON_RULES_VALUE_HIERARCHY).
+  // A copy of an object whose dynamic type is B, made by B's copy rule
+  // (value_type_copy, value_type.h), or null if B can't be copied
+  // (abstract, no copy constructor), is marked not a value
+  // (is_not_value_type), or is a trampoline alias (a copy as B would lose
+  // the python part). Used by override_arg for a value hierarchy
+  // (CXX_PYTHON_RULES_VALUE_HIERARCHY), and by the value class caster for
+  // a derived object given as a base with a copy rule.
   std::shared_ptr<GenericObject> (*copy)(const GenericObject&);
 };
 
@@ -200,9 +204,10 @@ template<class B> void register_type()
 {
   static_assert(std::is_base_of_v<GenericObject, B>);
   std::shared_ptr<GenericObject> (*copy)(const GenericObject&) = nullptr;
-  if constexpr(std::is_copy_constructible_v<B> && !std::is_abstract_v<B>)
+  if constexpr(std::is_copy_constructible_v<B> && !std::is_abstract_v<B> &&
+               !is_not_value_type<B>::value)
     copy = [](const GenericObject& g) -> std::shared_ptr<GenericObject> {
-      return std::make_shared<B>(dynamic_cast<const B&>(g));
+      return std::make_shared<B>(value_type_copy(dynamic_cast<const B&>(g)));
     };
   registry()[typeid(B).name()] = Entry{
       &typeid(B), [](GenericObject* g) -> void* { return dynamic_cast<B*>(g); },

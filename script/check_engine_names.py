@@ -37,6 +37,8 @@ ALLOWED = {
     "golden_archive_test.cc": "test that reads archives directly",
     "array_sample_test.cc": "test that reads and writes archives directly (an object loaded in place)",
     "golden_archive_generator.cc": "writes the golden archives directly",
+    "value_type.h": "the value types' archive stand-in, tracking and load check (engine layer for value types)",
+    "value_type_sample_test.cc": "test that writes archives directly (a value type's bytes against its GenericObject twin's)",
 }
 
 PATTERN = re.compile(

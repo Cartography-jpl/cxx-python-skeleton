@@ -1057,9 +1057,10 @@ EXTRA_DIST = README.md bootstrap LICENSE pyproject.toml \
 	@srcpython@/tests/conftest.py @srcpython@/tests/pytest.ini \
 	$(wildcard $(srcdir)/@srcpython@/tests/fixtures/*.py) \
 	@srcpython@/tests/fixtures/README.md $(wildcard \
-	$(srcdir)/@srcpython@/tests/unit/*.py) @srcpython@/tests/data \
-	@cxxpythonrules@/README.md CMakeLists.txt \
-	@cxxpythonrules@/lib/generic_object.cc.sample \
+	$(srcdir)/@srcpython@/tests/unit/*.py) \
+	@srcpython@/tests/unit/check_value_types.allow \
+	@srcpython@/tests/data @cxxpythonrules@/README.md \
+	CMakeLists.txt @cxxpythonrules@/lib/generic_object.cc.sample \
 	@cxxpythonrules@/lib/generic_object.h.sample \
 	@cxxpythonrules@/lib/generic_object_map.cc.sample \
 	@cxxpythonrules@/lib/generic_object_map.h.sample \

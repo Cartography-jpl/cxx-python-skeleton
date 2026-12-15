@@ -17,10 +17,14 @@ import pytest
 from skeleton import (
     GenericObjectMap,
     ToyArrayDouble,
+    ToyFragile,
+    ToyGenericArray,
     ToyHandle,
     ToyHolder,
+    ToyNamedGenericArray,
     ToyNamedQuantity,
     ToyQuantity,
+    ToyRuleHolder,
     ToyShared,
     ToyValue,
     read_shelve,
@@ -261,3 +265,56 @@ def test_sweep_fails_on_unmarked(tmp_path):
     )
     assert r.returncode == 1
     assert "--allow NoSuchClass: not a bound class" in r.stdout
+
+
+def test_rule_copies_the_dynamic_type():
+    """A ToyNamedGenericArray returned as a const ToyGenericArray& (a
+    GenericObject class with a copy rule): python gets a deep copy made by
+    the derived class's rule, as the derived class, not a slice."""
+    h = ToyRuleHolder()
+    a = h.generic_array
+    assert type(a) is ToyNamedGenericArray
+    assert a.name == "three"
+    h.scale_generic_array(2)
+    assert a.sum() == 3
+    assert h.generic_array.sum() == 6
+
+
+def test_rule_override_args():
+    """A python override taking the abstract base (a value hierarchy: the
+    type registry's copy, which uses the copy rule) or the concrete base
+    (the caster): a deep copy of the dynamic type, which the C++ caller's
+    later change doesn't reach."""
+
+    class Keeper(ToyRuleHolder):
+        def __init__(self):
+            super().__init__()
+            self.base_args = []
+            self.generic_args = []
+
+        def use_array_base(self, a):
+            self.base_args.append(a)
+            return a.sum()
+
+        def use_generic_array(self, a):
+            self.generic_args.append(a)
+            return a.sum()
+
+    k = Keeper()
+    assert k.call_use_arrays() == 3 + 3 + 6 + 6
+    for args in (k.base_args, k.generic_args):
+        assert [type(a) for a in args] == [ToyNamedGenericArray] * 2
+        assert [a.sum() for a in args] == [3, 6]
+        assert args[0].name == "temporary"
+    assert isinstance(k.generic_args[0], ToyGenericArray)
+
+
+def test_rule_error_kept():
+    """A copy rule that throws: python gets its message, not nanobind's
+    "Unable to convert function return value"."""
+    h = ToyRuleHolder()
+    assert h.fragile.n == 5
+    assert type(h.fragile) is ToyFragile
+    h.refuse_copy(True)
+    with pytest.raises(RuntimeError, match="the copy rule refused to copy 5"):
+        _ = h.fragile

@@ -29,6 +29,12 @@ namespace Skeleton {
   This serves much the same purpose as "shelve" does for "pickle" in
   python.
 
+  A value type (value_type.h) is held as its stand-in, a copy: changing
+  the value given to the map doesn't change the map's entry. Version 1
+  (since the value types): a map of version 0 marks the archive as
+  written before them (value_type_mark_pre_move), so a mixed map that
+  can't be read correctly is refused, not read wrong.
+
   Thread safety: as for a standard library type: const member functions
   can be called from several threads at once; anything else needs
   exclusive access.
@@ -125,3 +131,4 @@ private:
 }
 
 SKELETON_EXPORT_KEY(GenericObjectMap);
+SKELETON_CLASS_VERSION(GenericObjectMap, 1);
