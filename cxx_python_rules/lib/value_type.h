@@ -93,9 +93,8 @@ template<class T> struct value_copy {
 };
 
 template<class T>
-inline constexpr bool has_value_copy_rule = !requires {
-  value_copy<T>::is_default;
-};
+inline constexpr bool has_value_copy_rule =
+    !requires { value_copy<T>::is_default; };
 
 //-----------------------------------------------------------------------
 /// True if T is a value type: copyable, not abstract, not marked
@@ -156,7 +155,8 @@ public:
 private:
   T value_{};
   friend class boost::serialization::access;
-  template<class Archive> void serialize(Archive& Ar, const unsigned int Version)
+  template<class Archive>
+  void serialize(Archive& Ar, const unsigned int Version)
   {
     boost::serialization::void_cast_register<ValueStandIn<T>, GenericObject>();
     // T's own serialize, with the version in the archive, without a
