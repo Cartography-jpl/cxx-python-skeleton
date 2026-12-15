@@ -22,9 +22,7 @@ public:
   //-----------------------------------------------------------------------
   /// Constructor.
   //-----------------------------------------------------------------------
-  ToyValue(double Line = 0, double Sample = 0) : line(Line), sample(Sample)
-  {
-  }
+  ToyValue(double Line = 0, double Sample = 0) : line(Line), sample(Sample) {}
   bool operator==(const ToyValue&) const = default;
   void print(std::ostream& Os) const
   {
@@ -65,10 +63,7 @@ public:
   ToyQuantity(ToyQuantity&&) = default;
   ToyQuantity& operator=(const ToyQuantity&) = default;
   ToyQuantity& operator=(ToyQuantity&&) = default;
-  virtual void print(std::ostream& Os) const
-  {
-    Os << "ToyQuantity: " << value;
-  }
+  virtual void print(std::ostream& Os) const { Os << "ToyQuantity: " << value; }
   //-----------------------------------------------------------------------
   /// The value.
   //-----------------------------------------------------------------------

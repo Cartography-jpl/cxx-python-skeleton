@@ -156,8 +156,8 @@ BOOST_AUTO_TEST_CASE(holder_round_trip)
   const auto& q = dynamic_cast<const ToyNamedQuantity&>(r->quantity());
   BOOST_CHECK_EQUAL(q.name, "nine");
   BOOST_CHECK_EQUAL(r->array().sum(), 3);
-  auto rb = serialize_read_binary_string<ToyHolder>(
-      serialize_write_binary_string(h));
+  auto rb =
+      serialize_read_binary_string<ToyHolder>(serialize_write_binary_string(h));
   BOOST_CHECK(rb->value() == ToyValue(1, 2));
 }
 
@@ -171,8 +171,7 @@ BOOST_AUTO_TEST_CASE(print)
   os << q;
   BOOST_CHECK_EQUAL(os.str(), "ToyNamedQuantity: three 3");
   BOOST_CHECK_EQUAL(std::format("{}", q), "ToyNamedQuantity: three 3");
-  BOOST_CHECK_EQUAL(std::format("{:>12}", ToyValue(1, 2)),
-                    "ToyValue: (1, 2)");
+  BOOST_CHECK_EQUAL(std::format("{:>12}", ToyValue(1, 2)), "ToyValue: (1, 2)");
   BOOST_CHECK_EQUAL(ToyArrayDouble(2, 1.5).print_to_string(),
                     "ToyArray: 2 values, sum 3");
 }

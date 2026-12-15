@@ -42,7 +42,8 @@ void init_value_type_sample(nb::module_& m)
     c.def_rw("sample", &ToyValue::sample, doc("sample"));
     c.def(
         "__eq__", [](const ToyValue& A, const ToyValue& B) { return A == B; },
-        nb::is_operator(), nb::sig("def __eq__(self, other: object, /) -> bool"));
+        nb::is_operator(),
+        nb::sig("def __eq__(self, other: object, /) -> bool"));
     cxx_python_rules_nb::unhashable(c);
     cxx_python_rules_nb::printable(c);
     cxx_python_rules_nb::pickle_serialization(c);
@@ -120,8 +121,7 @@ void init_value_type_sample(nb::module_& m)
     c.def("scale_array", &ToyHolder::scale_array, "s"_a, doc("scale_array"));
     c.def_prop_ro("handle", &ToyHolder::handle, doc("handle"));
     c.def_prop_ro("shared", &ToyHolder::shared, doc("shared"));
-    c.def("scale_shared", &ToyHolder::scale_shared, "s"_a,
-          doc("scale_shared"));
+    c.def("scale_shared", &ToyHolder::scale_shared, "s"_a, doc("scale_shared"));
     c.def("use", &ToyHolder::use, "v"_a, doc("use"));
     c.def("call_use_twice", &ToyHolder::call_use_twice, doc("call_use_twice"));
     cxx_python_rules_nb::printable(c);

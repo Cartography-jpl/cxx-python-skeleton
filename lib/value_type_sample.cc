@@ -4,10 +4,8 @@
 using namespace Skeleton;
 
 ToyHolder::ToyHolder()
-  : value_(1, 2),
-    values_{ToyValue(3, 4), ToyValue(5, 6)},
-    value_ptr_(std::make_shared<ToyValue>(7, 8)),
-    named_(9, "nine"),
+  : value_(1, 2), values_{ToyValue(3, 4), ToyValue(5, 6)},
+    value_ptr_(std::make_shared<ToyValue>(7, 8)), named_(9, "nine"),
     array_(3, 1.0)
 {
 }
