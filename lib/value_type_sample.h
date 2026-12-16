@@ -15,8 +15,7 @@ namespace Skeleton {
   vtable. Python gets a copy whenever one crosses from C++
   (python/tests/unit/value_type_sample_test.py). It stands for a type
   that was a GenericObject class: its tracking is pinned
-  (CXX_PYTHON_RULES_VALUE_TRACK_ALWAYS, at the end of this header) and
-  its serialize starts with CXX_PYTHON_RULES_VALUE_LOAD_CHECK.
+  (CXX_PYTHON_RULES_VALUE_TRACK_ALWAYS, at the end of this header).
 
   Thread safety: as for a standard library type.
 *******************************************************************/

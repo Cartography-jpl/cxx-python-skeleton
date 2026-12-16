@@ -44,13 +44,18 @@
 #ifdef CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION
 #include <boost/serialization/access.hpp>
 #include <boost/serialization/export.hpp>
+#include <boost/serialization/extended_type_info.hpp>
+#include <boost/serialization/singleton.hpp>
+#include <boost/serialization/type_info_implementation.hpp>
 #include <boost/serialization/nvp.hpp>
 #include <boost/serialization/serialization.hpp>
 #include <boost/serialization/tracking.hpp>
 #include <boost/serialization/version.hpp>
 #include <boost/serialization/void_cast.hpp>
-#include <set>
-#include <typeindex>
+#include <array>
+#include <cstddef>
+#include <stdexcept>
+#include <typeinfo>
 #endif
 
 namespace CXX_PYTHON_RULES_NAMESPACE {
@@ -184,10 +189,15 @@ inline constexpr bool is_value_type_v =
   would read wrong values without an error, so it is refused: the map
   marks an archive written before the move (value_type_mark_pre_move,
   from its class version), the stand-in records that a bare T was read,
-  and T's serialize, which calls CXX_PYTHON_RULES_VALUE_LOAD_CHECK(ar,
-  T), throws when it then reads a T outside a stand-in. The other order
-  (T held by value first, the bare T after) fails in Boost
-  (unregistered class). The same map written after the move has two
+  and the input archives of serialize_function.cc refuse any later object
+  of T (or pointer to one) before Boost reads its class preamble
+  (value_type_detail::check_object). (A check in T's serialize would not
+  do: a misread preamble can make Boost take the object for one already
+  read and not call serialize. An archive made directly with a Boost
+  archive class has no check.) The other order
+  (T held first, the bare T after) fails in Boost (unregistered class),
+  as does a bare T followed by a shared_ptr<T> (the file's class entry
+  has no pointer serializer for T). The same map written after the move has two
   class entries, and loads. A reader from before the move can't read
   such a map written after it (one class entry where the file has two).
 *******************************************************************/
@@ -201,10 +211,66 @@ namespace value_type_detail {
 //-----------------------------------------------------------------------
 
 struct LoadState {
+  // The value types whose stand-in was read (Boost's type information of
+  // T, and the stand-in's export name). Fixed arrays, not std::set, and on the heap so the
+  // helper itself is small: gcc 16 -O2 gave false -Warray-bounds warnings
+  // for the helper's destructor inlined into Boost's code for its other
+  // helpers. An archive with more value types than this is refused.
+  struct Data {
+    static constexpr std::size_t max_types = 64;
+    std::array<const boost::serialization::extended_type_info*, max_types>
+        stand_in_seen{};
+    std::array<const char*, max_types> stand_in_name{};
+    std::size_t number_seen = 0;
+  };
   bool pre_move = false;
-  std::set<std::type_index> stand_in_seen;
-  std::set<std::type_index> in_stand_in;
+  LoadState() = default;
+  LoadState(const LoadState&) = delete;
+  LoadState& operator=(const LoadState&) = delete;
+  LoadState(LoadState&&) = delete;
+  LoadState& operator=(LoadState&&) = delete;
+  ~LoadState() { delete d_; }
+  // The name of the value type whose stand-in was read, if Eti is one;
+  // else null.
+  const char* seen(const boost::serialization::extended_type_info& Eti) const
+  {
+    if(!d_)
+      return nullptr;
+    for(std::size_t i = 0; i < d_->number_seen; ++i)
+      if(*d_->stand_in_seen[i] == Eti)
+        return d_->stand_in_name[i];
+    return nullptr;
+  }
+  void add_seen(const boost::serialization::extended_type_info& Eti,
+                const char* Name)
+  {
+    if(seen(Eti))
+      return;
+    Data& d = data();
+    if(d.number_seen == Data::max_types)
+      throw std::length_error("More value types in one archive than "
+                              "value_type.h's LoadState records");
+    d.stand_in_seen[d.number_seen] = &Eti;
+    d.stand_in_name[d.number_seen++] = Name;
+  }
+private:
+  Data* d_ = nullptr;
+  Data& data()
+  {
+    if(!d_)
+      d_ = new Data;
+    return *d_;
+  }
 };
+
+// Boost's type information of T (what its iserializer has).
+template<class T>
+const boost::serialization::extended_type_info& value_type_eti()
+{
+  return boost::serialization::singleton<
+      typename boost::serialization::type_info_implementation<T>::type>::
+      get_const_instance();
+}
 
 // The id of the helper: one address in the project's library
 // (serialize_function.cc), so every module of the project finds the same
@@ -217,13 +283,30 @@ template<class Archive> LoadState& load_state(Archive& Ar)
 }
 
 [[noreturn]] void throw_pre_move_mixed(const char* Name);
+
+//-----------------------------------------------------------------------
+// The check (serialize_function.cc's input archives call it
+// before Boost reads any object or pointer, so before a misread class
+// preamble can skip the object's serialize): an object of a value type
+// whose bare stand-in was already read, in an archive written before the
+// move, is refused.
+//-----------------------------------------------------------------------
+
+inline void check_object(const LoadState& St,
+                         const boost::serialization::extended_type_info& Eti)
+{
+  if(!St.pre_move)
+    return;
+  if(const char* name = St.seen(Eti))
+    throw_pre_move_mixed(name);
+}
 }
 
 //-----------------------------------------------------------------------
 /// Record that the archive being read was written before the value types
 /// moved off GenericObject (a GenericObjectMap of version 0): from here
-/// on, a value type read outside its stand-in after a bare one was read
-/// is an error (see ValueStandIn). For the whole archive: a file is
+/// on, a value type read after a bare one of it was read is an error
+/// (see ValueStandIn). For the whole archive: a file is
 /// written by one version.
 //-----------------------------------------------------------------------
 
@@ -231,25 +314,6 @@ template<class Archive> void value_type_mark_pre_move(Archive& Ar)
 {
   if constexpr(Archive::is_loading::value)
     value_type_detail::load_state(Ar).pre_move = true;
-}
-
-//-----------------------------------------------------------------------
-/// The check at the start of the serialize of a value type T that was a
-/// GenericObject class (CXX_PYTHON_RULES_VALUE_LOAD_CHECK(ar, T)): throws
-/// for a T read in an archive written before the move after a bare T
-/// (see ValueStandIn).
-//-----------------------------------------------------------------------
-
-template<class T, class Archive> void value_type_load_check(Archive& Ar)
-{
-  if constexpr(Archive::is_loading::value) {
-    auto& st = value_type_detail::load_state(Ar);
-    if(st.pre_move && st.stand_in_seen.contains(typeid(T)) &&
-       !st.in_stand_in.contains(typeid(T))) {
-      const char* name = boost::serialization::guid<ValueStandIn<T>>();
-      value_type_detail::throw_pre_move_mixed(name ? name : typeid(T).name());
-    }
-  }
 }
 
 template<class T> class ValueStandIn : public GenericObject {
@@ -275,19 +339,13 @@ private:
     // T's own serialize, with the version in the archive, without a
     // class record of its own: the record is the stand-in's, with T's
     // old name.
+    boost::serialization::serialize_adl(Ar, value_, Version);
     if constexpr(Archive::is_loading::value) {
       auto& st = value_type_detail::load_state(Ar);
-      st.in_stand_in.insert(typeid(T));
-      try {
-        boost::serialization::serialize_adl(Ar, value_, Version);
-      } catch(...) {
-        st.in_stand_in.erase(typeid(T));
-        throw;
-      }
-      st.in_stand_in.erase(typeid(T));
-      st.stand_in_seen.insert(typeid(T));
-    } else
-      boost::serialization::serialize_adl(Ar, value_, Version);
+      const char* name = boost::serialization::guid<ValueStandIn<T>>();
+      st.add_seen(value_type_detail::value_type_eti<T>(),
+                  name ? name : typeid(T).name());
+    }
   }
 };
 #endif
@@ -331,19 +389,10 @@ struct tracking_level<CXX_PYTHON_RULES_NAMESPACE::ValueStandIn<T>>
 #define CXX_PYTHON_RULES_VALUE_TRACK_ALWAYS(T)                                 \
   BOOST_CLASS_TRACKING(T, boost::serialization::track_always)
 
-//-----------------------------------------------------------------------
-/// First in the serialize of a value type that was a GenericObject class
-/// (ar is the archive): refuses a mixed map written before the move (see
-/// ValueStandIn).
-//-----------------------------------------------------------------------
-
-#define CXX_PYTHON_RULES_VALUE_LOAD_CHECK(AR, T)                               \
-  CXX_PYTHON_RULES_NAMESPACE::value_type_load_check<T>(AR)
 #else
 #define CXX_PYTHON_RULES_VALUE_STAND_IN_KEY(T, KEY)  /* Noop */
 #define CXX_PYTHON_RULES_VALUE_STAND_IN_IMPLEMENT(T) /* Noop */
 #define CXX_PYTHON_RULES_VALUE_TRACK_ALWAYS(T)       /* Noop */
-#define CXX_PYTHON_RULES_VALUE_LOAD_CHECK(AR, T)     /* Noop */
 #endif
 
 //-----------------------------------------------------------------------

@@ -177,16 +177,21 @@ void init_foo(nb::module_& m)
     A rule that throws reaches python with its message (a `RuntimeError`).
   * A type that **was** a `GenericObject` class (geocal's `Time`): pin its tracking,
     `CXX_PYTHON_RULES_VALUE_TRACK_ALWAYS(T)` in the header (its export made Boost track it;
-    after the move only a serialized `shared_ptr<T>` somewhere would), and start its
-    `serialize` with `CXX_PYTHON_RULES_VALUE_LOAD_CHECK(ar, T)`. A `GenericObjectMap` written
-    before the move that holds a bare `T` next to an entry holding a `T` (by value or through a
-    `shared_ptr<T>`) has one class entry where the reader has two; in binary it would read
-    wrong values silently. The map's version 1 marks archives written after the move; loading
-    a version 0 map calls `value_type_mark_pre_move(ar)`, and the check then throws (naming
-    the fix: load with the old version, write the entries separately). The other order (the
-    held `T` first) fails in Boost with "unregistered class". A reader from before the move
-    misreads such a map written after it. A `GenericObjectMap` holds a value as a copy in its
-    stand-in: changing the value after putting it in the map doesn't change the entry.
+    after the move only a serialized `shared_ptr<T>` somewhere would). A `GenericObjectMap`
+    written before the move that holds a bare `T` next to an entry holding a `T` (by value or
+    through a `shared_ptr<T>`) has one class entry where the reader has two; in binary it would
+    read wrong values silently. The map's version 1 marks archives written after the move;
+    loading a version 0 map calls `value_type_mark_pre_move(ar)`, the stand-in records the bare
+    `T` it read, and the input archives of `serialize_function.cc` (every read through it:
+    files, strings, pickles, shelves) then refuse any later object of `T`, or pointer to one,
+    before Boost reads its class preamble (naming the fix: load with the old version, write the
+    entries separately). A check in `T`'s `serialize` would not do: a misread preamble can make
+    Boost take the object for one already read and skip `serialize`. An archive made directly
+    with a Boost archive class has no such check. The other order (the held `T` first) fails in
+    Boost with "unregistered class". A reader from before the move refuses every
+    `GenericObjectMap` written after it (Boost: "class version", the file's version is newer).
+    A `GenericObjectMap` holds a value as a copy in its stand-in: changing the value after
+    putting it in the map doesn't change the entry.
 * **One name, one kind of binding, in a class.** A later `.def`/`.def_prop_*`/`.def_static` of a
   name replaces the earlier one without an error (nanobind sets an attribute), so a method and a
   property of the same name leave only the property. Overloads (several `.def` of one name) are

@@ -416,6 +416,57 @@ void write_file(const std::filesystem::path& Fname,
   out.close();
 }
 
+//-----------------------------------------------------------------------
+// An input archive that checks each object and pointer it is asked to
+// read, before Boost reads anything of it, against the value types whose
+// stand-in it has read (value_type.h, ValueStandIn: a GenericObjectMap
+// written before the value types moved that mixes a bare value with one
+// held in another entry is refused, not read wrong).
+//-----------------------------------------------------------------------
+
+template<class Route, class Impl>
+class ValueTypeCheckedIArchive final : public Route {
+public:
+  explicit ValueTypeCheckedIArchive(std::istream& Is) : Route(Is) {}
+private:
+  value_type_detail::LoadState* state_ = nullptr;
+  void check(const boost::serialization::extended_type_info& Eti)
+  {
+    if(!state_)
+      state_ = &value_type_detail::load_state(
+          static_cast<boost::archive::polymorphic_iarchive&>(*this));
+    value_type_detail::check_object(*state_, Eti);
+  }
+  void
+  load_object(void* T,
+              const boost::archive::detail::basic_iserializer& Bis) override
+  {
+    check(Bis.get_eti());
+    Impl::load_object(T, Bis);
+  }
+  const boost::archive::detail::basic_pointer_iserializer* load_pointer(
+      void*& T, const boost::archive::detail::basic_pointer_iserializer* Bpis,
+      const boost::archive::detail::basic_pointer_iserializer* (*Finder)(
+          const boost::serialization::extended_type_info&)) override
+  {
+    if(Bpis)
+      check(Bpis->get_eti());
+    return Impl::load_pointer(T, Bpis, Finder);
+  }
+};
+
+template<class IArchive> struct CheckedArchive;
+template<> struct CheckedArchive<boost::archive::polymorphic_xml_iarchive> {
+  using type =
+      ValueTypeCheckedIArchive<boost::archive::polymorphic_xml_iarchive,
+                               boost::archive::xml_iarchive>;
+};
+template<> struct CheckedArchive<boost::archive::polymorphic_binary_iarchive> {
+  using type =
+      ValueTypeCheckedIArchive<boost::archive::polymorphic_binary_iarchive,
+                               boost::archive::binary_iarchive>;
+};
+
 template<class IArchive> std::shared_ptr<GenericObject> read(std::istream& Is)
 {
   // Drops a python subclass object a failed read left unclaimed
@@ -423,7 +474,7 @@ template<class IArchive> std::shared_ptr<GenericObject> read(std::istream& Is)
   DirectorReadScope director_scope;
   // The classic locale, as for writing (write above).
   Is.imbue(std::locale::classic());
-  IArchive ia(Is);
+  typename CheckedArchive<IArchive>::type ia(Is);
   std::shared_ptr<GenericObject> obj;
   ia >> make_nvp(top_name, obj);
   return obj;
