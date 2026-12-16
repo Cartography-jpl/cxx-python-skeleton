@@ -37,7 +37,10 @@ a value class without a rule has a bound value class base with one (the
 derived class's implicit copy constructor shares what the base's rule copies
 deeply). Bases are found through the python bases and the _cxx_bases (the C++
 bases nanobind can't have). In a hierarchy of value classes all have a rule
-or none.
+or none. A name in _cxx_bases is looked up only in the MODULEs given on the
+command line: a class of a downstream module whose C++ base comes from another
+package (a geocal class) is checked against that base only if both modules are
+passed. Python bases are followed across modules.
 
 The check also reports a class marked both ways, and a name given with
 --allow that isn't a class of the modules (so the list can't go stale).

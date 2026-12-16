@@ -197,10 +197,6 @@ inline const Entry* find(const std::type_info& T)
 }
 
 //-----------------------------------------------------------------------
-/// Register a bound class B (call after nb::class_<B>).
-//-----------------------------------------------------------------------
-
-//-----------------------------------------------------------------------
 /// Record on the python class of a value class B whether it has a copy
 /// rule (value_copy specialized), as _cxx_copy_rule, for
 /// check_value_types.py: in a hierarchy of value classes all have a rule
@@ -215,6 +211,14 @@ template<class B> void mark_copy_rule(nb::handle T)
   if(T.is_valid())
     nb::setattr(T, "_cxx_copy_rule", nb::bool_(has_value_copy_rule<B>));
 }
+
+//-----------------------------------------------------------------------
+/// Register a bound GenericObject class B (call after nb::class_<B>): its
+/// registry entry (the conversions to and from GenericObject, and the copy
+/// function of a value class, see Entry), and the marks on the python
+/// class (_cxx_generic_object, _cxx_copy_rule for a value class, and
+/// mark_v_class).
+//-----------------------------------------------------------------------
 
 template<class B> void register_type()
 {

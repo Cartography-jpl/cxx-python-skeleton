@@ -181,7 +181,9 @@ void init_foo(nb::module_& m)
     object given as a `const Base&` isn't copied by the derived class's rule). `register_type`
     and `register_value_type` record `_cxx_copy_rule` on each value class, and
     `check_value_types.py` fails when a class and a bound base (python base or `_cxx_bases`)
-    disagree, in both directions.
+    disagree, in both directions. A `_cxx_bases` name is looked up only in the modules given
+    to `check_value_types.py`: pass a downstream module together with the module of its C++
+    bases (python bases are followed across modules).
   * A type that **was** a `GenericObject` class (geocal's `Time`): pin its tracking,
     `CXX_PYTHON_RULES_VALUE_TRACK_ALWAYS(T)` in the header (its export made Boost track it;
     after the move only a serialized `shared_ptr<T>` somewhere would). A `GenericObjectMap`

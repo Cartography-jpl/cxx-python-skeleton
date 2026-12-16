@@ -392,6 +392,41 @@ BOOST_AUTO_TEST_CASE(read_errors_name_the_file)
                         names_file(notgz, "Trouble reading file"));
 }
 
+BOOST_AUTO_TEST_CASE(read_newer_version)
+{
+  // A class version newer than this build knows: the file is fine, the
+  // reader is older. The message says so, not that the file may be
+  // damaged. (Boost's XML archive doesn't check the archive's own version;
+  // the binary one does, unsupported_version, which gets the same text.)
+  TempDir d;
+  const std::string good = d.file("good.xml");
+  serialize_write(good, sample_map());
+  std::string content;
+  {
+    std::ifstream in(good);
+    content.assign(std::istreambuf_iterator<char>(in), {});
+  }
+  // The first class's version attribute (the one after the archive's own,
+  // on <boost_serialization>) set to 999.
+  const std::string attr = " version=\"";
+  std::size_t p = content.find(attr, content.find("<boost_serialization"));
+  BOOST_REQUIRE(p != std::string::npos);
+  p = content.find(attr, p + attr.size());
+  BOOST_REQUIRE(p != std::string::npos);
+  p += attr.size();
+  content.replace(p, content.find('"', p) - p, "999");
+  const std::string f = d.file("newer.xml");
+  std::ofstream(f) << content;
+  BOOST_CHECK_EXCEPTION(
+      std::ignore = serialize_read_generic(f), std::runtime_error,
+      [&](const std::runtime_error& e) {
+        const std::string w = e.what();
+        return w.starts_with("Trouble reading file " + f) &&
+               w.contains("written by a newer version of the library") &&
+               !w.contains("damaged");
+      });
+}
+
 BOOST_AUTO_TEST_CASE(skip_weak_ptr)
 {
   // Normally a first pass marks every object in the archive, so a

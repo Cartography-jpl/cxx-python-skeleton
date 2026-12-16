@@ -529,8 +529,9 @@ std::string xml_archive_end_message()
 // A file that isn't an archive of this kind, or is damaged or cut short,
 // makes boost (or the gzip filter) throw an error that says nothing about
 // the file ("input stream error"), or std::bad_alloc for a binary archive.
-// Throw one that names the file instead. An exception from the code of
-// the class being loaded is passed on as it is.
+// Throw one that names the file instead; for a class or archive version
+// newer than this build knows, one that says so. An exception from the
+// code of the class being loaded is passed on as it is.
 //-----------------------------------------------------------------------
 
 // The refusal of a mixed map written before the value types moved
@@ -568,6 +569,13 @@ std::shared_ptr<GenericObject> read_file(const std::filesystem::path& Fname)
     throw std::runtime_error("Trouble reading file " + Fname.string() + ": " +
                              e.what());
   } catch(const boost::archive::archive_exception& e) {
+    // A class or archive version this build doesn't know: the file is
+    // fine, the reader is older than the writer.
+    if(e.code == boost::archive::archive_exception::unsupported_class_version ||
+       e.code == boost::archive::archive_exception::unsupported_version)
+      throw std::runtime_error(
+          "Trouble reading file " + Fname.string() + ": " + e.what() +
+          " (the file was written by a newer version of the library)");
     throw fail(e.what());
   } catch(const std::ios_base::failure& e) {
     throw fail(e.what());
