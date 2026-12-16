@@ -533,6 +533,12 @@ std::string xml_archive_end_message()
 // the class being loaded is passed on as it is.
 //-----------------------------------------------------------------------
 
+// The refusal of a mixed map written before the value types moved
+// (value_type.h), a type of its own so read_file can add the file's name.
+struct PreMoveMixedError : std::runtime_error {
+  using std::runtime_error::runtime_error;
+};
+
 template<class IArchive>
 std::shared_ptr<GenericObject> read_file(const std::filesystem::path& Fname)
 {
@@ -558,6 +564,9 @@ std::shared_ptr<GenericObject> read_file(const std::filesystem::path& Fname)
       return read<IArchive>(is);
     } else
       return read<IArchive>(in.stream());
+  } catch(const PreMoveMixedError& e) {
+    throw std::runtime_error("Trouble reading file " + Fname.string() + ": " +
+                             e.what());
   } catch(const boost::archive::archive_exception& e) {
     throw fail(e.what());
   } catch(const std::ios_base::failure& e) {
@@ -657,7 +666,7 @@ void* CXX_PYTHON_RULES_NAMESPACE::value_type_detail::load_state_id()
 void CXX_PYTHON_RULES_NAMESPACE::value_type_detail::throw_pre_move_mixed(
     const char* Name)
 {
-  throw std::runtime_error(
+  throw PreMoveMixedError(
       std::string("This archive was written before ") + Name +
       " became a value type (not a GenericObject), and holds a bare " + Name +
       " next to an object holding one (a GenericObjectMap with both). The "

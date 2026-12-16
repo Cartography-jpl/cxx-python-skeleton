@@ -150,7 +150,6 @@ inline constexpr bool is_value_type_v =
     std::is_copy_constructible_v<T> && !is_not_value_type<T>::value &&
     (is_value_type<T>::value || std::is_base_of_v<GenericObject, T>);
 
-#ifdef CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION
 /****************************************************************/ /**
   A value type in an archive where a GenericObject goes: the top object
   of an archive (serialize_write, write_shelve, a pickle) and a
@@ -200,10 +199,16 @@ inline constexpr bool is_value_type_v =
   has no pointer serializer for T). The same map written after the move has two
   class entries, and loads. A reader from before the move can't read
   such a map written after it (one class entry where the file has two).
+
+  The stand-in is declared in every build (a function taking one compiles
+  without Boost serialization, and throws when it is used, as the other
+  serialization functions do); only its serialize, the load state below and
+  Boost's traits for it need CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION.
 *******************************************************************/
 
 template<class T> class ValueStandIn;
 
+#ifdef CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION
 namespace value_type_detail {
 //-----------------------------------------------------------------------
 // What a load of one archive has seen (a Boost archive helper, so it
@@ -308,6 +313,24 @@ inline void check_object(const LoadState& St,
 /// on, a value type read after a bare one of it was read is an error
 /// (see ValueStandIn). For the whole archive: a file is
 /// written by one version.
+///
+/// Two limits, written down for the next batch of moves:
+///  * The mark is one shot: it says "the map's version is below 1", for
+///    every type. A second batch of types moving off GenericObject needs
+///    a mark per type (the load state keeps the map's version, each
+///    stand-in says from which map version its type is a value, and a
+///    bare T is recorded only when the map is older), and the map's
+///    version goes up with every batch. Without that, a map written
+///    between the batches, with a bare value of a second batch type next
+///    to an object holding one, is not marked and is read wrong in binary
+///    without an error; and a version 1 map with a bare value of the
+///    first batch would be refused.
+///  * Only the map marks. A class of a project that has
+///    shared_ptr<GenericObject> members itself (not a GenericObjectMap)
+///    gets no mark: a bare value in it is a stand-in record in an
+///    unmarked archive, so a pre-move mixed archive of that class isn't
+///    refused. Such a class calls this function from its serialize, as
+///    the map does, from its own class version.
 //-----------------------------------------------------------------------
 
 template<class Archive> void value_type_mark_pre_move(Archive& Ar)
@@ -315,6 +338,8 @@ template<class Archive> void value_type_mark_pre_move(Archive& Ar)
   if constexpr(Archive::is_loading::value)
     value_type_detail::load_state(Ar).pre_move = true;
 }
+
+#endif
 
 template<class T> class ValueStandIn : public GenericObject {
 public:
@@ -331,6 +356,7 @@ public:
   T& value() { return value_; }
 private:
   T value_{};
+#ifdef CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION
   friend class boost::serialization::access;
   template<class Archive>
   void serialize(Archive& Ar, const unsigned int Version)
@@ -341,14 +367,20 @@ private:
     // old name.
     boost::serialization::serialize_adl(Ar, value_, Version);
     if constexpr(Archive::is_loading::value) {
+      // Only an archive marked as written before the move needs to know
+      // (value_type_mark_pre_move: the map marks it before it reads an
+      // entry, and a bare value at the top has nothing after it), so
+      // other archives allocate nothing.
       auto& st = value_type_detail::load_state(Ar);
-      const char* name = boost::serialization::guid<ValueStandIn<T>>();
-      st.add_seen(value_type_detail::value_type_eti<T>(),
-                  name ? name : typeid(T).name());
+      if(st.pre_move) {
+        const char* name = boost::serialization::guid<ValueStandIn<T>>();
+        st.add_seen(value_type_detail::value_type_eti<T>(),
+                    name ? name : typeid(T).name());
+      }
     }
   }
-};
 #endif
+};
 }
 
 #ifdef CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION

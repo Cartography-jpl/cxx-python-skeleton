@@ -12,6 +12,7 @@
 
 using namespace Skeleton;
 
+#ifdef CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION
 namespace Skeleton {
 //-----------------------------------------------------------------------
 // ToyValue as it would have been as a GenericObject class: the same
@@ -144,17 +145,34 @@ std::string replace_all(std::string S, const std::string& From,
 }
 }
 
+#endif
+
 BOOST_FIXTURE_TEST_SUITE(value_type_sample, GlobalFixture)
+
+// The stand-in exists in every build (serialization or not): a function
+// taking one compiles without Boost serialization.
+BOOST_AUTO_TEST_CASE(stand_in_in_every_build)
+{
+  ValueStandIn<ToyValue> s{ToyValue(1, 2)};
+  BOOST_CHECK(s.value() == ToyValue(1, 2));
+  s.value().line = 5;
+  BOOST_CHECK_EQUAL(s.value().line, 5);
+  std::shared_ptr<GenericObject> g = std::make_shared<ValueStandIn<ToyValue>>();
+  BOOST_CHECK(std::dynamic_pointer_cast<ValueStandIn<ToyValue>>(g));
+}
 
 BOOST_AUTO_TEST_CASE(size)
 {
   // What moving off GenericObject gains: the members only.
   BOOST_CHECK_EQUAL(sizeof(ToyValue), 2 * sizeof(double));
+#ifdef CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION
   BOOST_CHECK_GT(sizeof(ToyValueTwin), 2 * sizeof(double));
+#endif
   // A value hierarchy keeps its vtable pointer, not the GenericObject base.
   BOOST_CHECK_EQUAL(sizeof(ToyQuantity), sizeof(void*) + sizeof(double));
 }
 
+#ifdef CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION
 BOOST_AUTO_TEST_CASE(by_value_same_bytes)
 {
   // Held by value, in a vector and through a pointer to its own type, a
@@ -177,7 +195,9 @@ BOOST_AUTO_TEST_CASE(by_value_same_bytes)
       write<polymorphic_xml_oarchive>(ht));
   BOOST_CHECK(rx.vs.at(0) == ToyValue(3, 4));
 }
+#endif
 
+#ifdef CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION
 BOOST_AUTO_TEST_CASE(stand_in_reads_old_bare_value)
 {
   // A bare value written as the top object when it was a GenericObject
@@ -197,7 +217,9 @@ BOOST_AUTO_TEST_CASE(stand_in_reads_old_bare_value)
       std::make_shared<ValueStandIn<ToyValue>>(ToyValue(3, 4));
   BOOST_CHECK_EQUAL(serialize_write_string(si), old);
 }
+#endif
 
+#ifdef CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION
 BOOST_AUTO_TEST_CASE(holder_round_trip)
 {
   auto h = std::make_shared<ToyHolder>();
@@ -213,6 +235,7 @@ BOOST_AUTO_TEST_CASE(holder_round_trip)
       serialize_read_binary_string<ToyHolder>(serialize_write_binary_string(h));
   BOOST_CHECK(rb->value() == ToyValue(1, 2));
 }
+#endif
 
 BOOST_AUTO_TEST_CASE(print)
 {
@@ -255,12 +278,15 @@ BOOST_AUTO_TEST_CASE(marks)
   // Unmarked plain class: not a value
   BOOST_CHECK(!is_value_type_v<ToyHandle>);
   // A copyable GenericObject class is a value unless marked
+#ifdef CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION
   BOOST_CHECK(is_value_type_v<ToyValueTwin>);
+#endif
   BOOST_CHECK(!is_value_type_v<ToyShared>);
   // Abstract or not copyable: never
   BOOST_CHECK(!is_value_type_v<GenericObject>);
 }
 
+#ifdef CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION
 BOOST_AUTO_TEST_CASE(tracking_pinned)
 {
   // ToyPinned is held only by value: nothing instantiates a pointer
@@ -277,6 +303,7 @@ BOOST_AUTO_TEST_CASE(tracking_pinned)
   BOOST_CHECK(write<polymorphic_binary_oarchive>(h) ==
               write<polymorphic_binary_oarchive>(ht));
 }
+#endif
 
 BOOST_AUTO_TEST_CASE(copy_rule_allowed)
 {
@@ -297,6 +324,7 @@ BOOST_AUTO_TEST_CASE(copy_rule_allowed)
   BOOST_CHECK_EQUAL(c.name, "a");
 }
 
+#ifdef CXX_PYTHON_RULES_HAVE_BOOST_SERIALIZATION
 namespace {
 // A GenericObjectMap holding a bare ToyValue and a ToyValueBox, written
 // as it was while ToyValue was a GenericObject class: from the twins,
@@ -376,5 +404,7 @@ BOOST_AUTO_TEST_CASE(mixed_map_after_move)
         serialize_read_binary_generic_string(serialize_write_binary_string(g)));
   }
 }
+
+#endif
 
 BOOST_AUTO_TEST_SUITE_END()

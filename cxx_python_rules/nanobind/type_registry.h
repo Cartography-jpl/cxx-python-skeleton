@@ -200,6 +200,22 @@ inline const Entry* find(const std::type_info& T)
 /// Register a bound class B (call after nb::class_<B>).
 //-----------------------------------------------------------------------
 
+//-----------------------------------------------------------------------
+/// Record on the python class of a value class B whether it has a copy
+/// rule (value_copy specialized), as _cxx_copy_rule, for
+/// check_value_types.py: in a hierarchy of value classes all have a rule
+/// or none (rules aren't inherited: a derived object given as a base
+/// reference is copied by the base's rule or constructor, so a rule on one
+/// class only is skipped or applied to the wrong class). Not set for a
+/// class that isn't a value class.
+//-----------------------------------------------------------------------
+
+template<class B> void mark_copy_rule(nb::handle T)
+{
+  if(T.is_valid())
+    nb::setattr(T, "_cxx_copy_rule", nb::bool_(has_value_copy_rule<B>));
+}
+
 template<class B> void register_type()
 {
   static_assert(std::is_base_of_v<GenericObject, B>);
@@ -222,6 +238,9 @@ template<class B> void register_type()
   nb::handle t = nb::type<B>();
   if(t.is_valid()) {
     nb::setattr(t, "_cxx_generic_object", nb::bool_(true));
+    if constexpr(std::is_copy_constructible_v<B> && !std::is_abstract_v<B> &&
+                 !is_not_value_type<B>::value)
+      mark_copy_rule<B>(t);
     // A class whose trampoline dispatches virtual properties through
     // _v_NAME methods: a python subclass that defines NAME (and no _v_NAME)
     // would never be called by C++. Its __init_subclass__ makes that a

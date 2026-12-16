@@ -175,6 +175,13 @@ void init_foo(nb::module_& m)
     polymorphic class can have a rule only if it is `final` (`value_type_copy`
     static_asserts `value_copy_rule_allowed_v`); its default rule copies the dynamic type.
     A rule that throws reaches python with its message (a `RuntimeError`).
+    **In a hierarchy of value classes, all have a rule or none**: a class whose base has a rule
+    needs one too (its implicit copy constructor calls the base's copy constructor, so it shares
+    what the base's rule copies deeply), and the base of a class with a rule needs one (a derived
+    object given as a `const Base&` isn't copied by the derived class's rule). `register_type`
+    and `register_value_type` record `_cxx_copy_rule` on each value class, and
+    `check_value_types.py` fails when a class and a bound base (python base or `_cxx_bases`)
+    disagree, in both directions.
   * A type that **was** a `GenericObject` class (geocal's `Time`): pin its tracking,
     `CXX_PYTHON_RULES_VALUE_TRACK_ALWAYS(T)` in the header (its export made Boost track it;
     after the move only a serialized `shared_ptr<T>` somewhere would). A `GenericObjectMap`
@@ -191,7 +198,12 @@ void init_foo(nb::module_& m)
     Boost with "unregistered class". A reader from before the move refuses every
     `GenericObjectMap` written after it (Boost: "class version", the file's version is newer).
     A `GenericObjectMap` holds a value as a copy in its stand-in: changing the value after
-    putting it in the map doesn't change the entry.
+    putting it in the map doesn't change the entry. Two limits of the pre-move mark: it is one
+    shot (it means "the map's version is below 1", for every type), so a second batch of types
+    moving off `GenericObject` needs a mark per type (the load state keeps the map's version,
+    each stand-in says from which map version its type is a value) and a higher map version;
+    and only the map marks: a project's own class with `shared_ptr<GenericObject>` members gets
+    no mark unless it calls `value_type_mark_pre_move` itself (from its class version).
 * **One name, one kind of binding, in a class.** A later `.def`/`.def_prop_*`/`.def_static` of a
   name replaces the earlier one without an error (nanobind sets an attribute), so a method and a
   property of the same name leave only the property. Overloads (several `.def` of one name) are

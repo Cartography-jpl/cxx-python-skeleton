@@ -119,7 +119,8 @@ nb::handle copy_as_dynamic_type(const GenericObject& G,
           "Can't copy a " + boost::core::demangle(typeid(G).name()) +
           " given as a " + boost::core::demangle(Static_type.name()) +
           " with the copy rule of its own class: the class "
-          "isn't bound, can't be copied, or is a python "
+          "isn't bound, can't be copied (not copyable, abstract, "
+          "or marked not a value: is_not_value_type), or is a python "
           "subclass (value_type.h, value_copy)";
       PyErr_SetString(PyExc_TypeError, msg.c_str());
       return nb::handle();

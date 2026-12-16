@@ -876,6 +876,7 @@ template<class T> void register_value_type()
   if(t.is_valid()) {
     nb::setattr(t, "_cxx_value_type", nb::bool_(true));
     nb::setattr(t, "_cxx_generic_object", nb::bool_(true));
+    CXX_PYTHON_RULES_NAMESPACE::nbreg::mark_copy_rule<T>(t);
   }
 }
 

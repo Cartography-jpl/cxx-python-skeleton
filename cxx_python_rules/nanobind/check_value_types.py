@@ -28,6 +28,17 @@ quality review NB2). Mark it a value type (is_value_type in value_type.h,
 then register_value_type) or record that it isn't one
 (register_not_value_type).
 
+Copy rules in a hierarchy: a value class (register_type, register_value_type)
+records whether it has a copy rule (value_copy specialized) as _cxx_copy_rule.
+Rules aren't inherited, so the check fails when a value class with a rule has
+a bound value class base without one (a derived object given as a base
+reference is copied by the base's constructor, skipping the rule), and when
+a value class without a rule has a bound value class base with one (the
+derived class's implicit copy constructor shares what the base's rule copies
+deeply). Bases are found through the python bases and the _cxx_bases (the C++
+bases nanobind can't have). In a hierarchy of value classes all have a rule
+or none.
+
 The check also reports a class marked both ways, and a name given with
 --allow that isn't a class of the modules (so the list can't go stale).
 Exits 1 too if the modules have no nanobind class at all (nothing
@@ -67,6 +78,60 @@ def classify(c: type) -> str | None:
     return kinds[0] if kinds else None
 
 
+def _bound_ancestors(
+    c: type, modules: list[types.ModuleType], seen: set[type] | None = None
+) -> list[type]:
+    """The bound classes c derives from in C++: its python bases and the
+    classes named in _cxx_bases (found by name in the modules), and theirs."""
+    seen = set() if seen is None else seen
+    res: list[type] = []
+    cands = [b for b in c.__mro__[1:] if _is_nanobind_class(b)]
+    for name in c.__dict__.get("_cxx_bases", ()):
+        for mod in modules:
+            b = getattr(mod, name, None)
+            if _is_nanobind_class(b):
+                cands.append(b)
+    for b in cands:
+        if b in seen:
+            continue
+        seen.add(b)
+        res.append(b)
+        res.extend(_bound_ancestors(b, modules, seen))
+    return res
+
+
+def check_copy_rules(modules: list[types.ModuleType]) -> list[str]:
+    """The value classes of a hierarchy that don't agree on having a copy
+    rule."""
+    problems = []
+    for mod in modules:
+        for name, c in sorted(vars(mod).items()):
+            if not _is_nanobind_class(c) or c.__module__ != mod.__name__:
+                continue
+            if "_cxx_copy_rule" not in c.__dict__:
+                continue
+            rule = bool(c.__dict__["_cxx_copy_rule"])
+            for a in _bound_ancestors(c, modules):
+                if "_cxx_copy_rule" not in a.__dict__:
+                    continue
+                if bool(a.__dict__["_cxx_copy_rule"]) == rule:
+                    continue
+                if rule:
+                    why = (
+                        "has a copy rule but its value class base "
+                        f"{a.__name__} has none (a {name} given as a "
+                        f"{a.__name__} is copied without the rule)"
+                    )
+                else:
+                    why = (
+                        "has no copy rule but its value class base "
+                        f"{a.__name__} has one (a {name} shares what the "
+                        "rule copies deeply)"
+                    )
+                problems.append(f"{mod.__name__}.{name}: {why}")
+    return problems
+
+
 def check(
     modules: list[types.ModuleType], allow: set[str]
 ) -> tuple[list[str], dict[str, int]]:
@@ -98,6 +163,7 @@ def check(
                     )
                     continue
             counts[kind] = counts.get(kind, 0) + 1
+    problems.extend(check_copy_rules(modules))
     for name in sorted(allow - seen):
         problems.append(f"--allow {name}: not a bound class of the modules")
     if not seen:

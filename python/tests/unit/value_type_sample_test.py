@@ -318,3 +318,70 @@ def test_rule_error_kept():
     h.refuse_copy(True)
     with pytest.raises(RuntimeError, match="the copy rule refused to copy 5"):
         _ = h.fragile
+
+
+def _load_checker():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("check_value_types", _CHECKER)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_copy_rule_is_recorded():
+    """register_type and register_value_type record whether a value class
+    has a copy rule (_cxx_copy_rule); a class that isn't a value has none
+    recorded."""
+    assert ToyGenericArray.__dict__["_cxx_copy_rule"] is True
+    assert ToyNamedGenericArray.__dict__["_cxx_copy_rule"] is True
+    assert ToyArrayDouble.__dict__["_cxx_copy_rule"] is True
+    assert ToyValue.__dict__["_cxx_copy_rule"] is False
+    assert ToyQuantity.__dict__["_cxx_copy_rule"] is False
+    assert "_cxx_copy_rule" not in ToyHandle.__dict__
+
+
+@pytest.mark.skipif(not _CHECKER.exists(), reason="no source tree")
+def test_sweep_copy_rules_in_a_hierarchy():
+    """A value class with a rule needs a rule on its value class bases, and
+    the reverse. The sample hierarchy (ToyGenericArray, ToyNamedGenericArray)
+    has a rule on both, so the sweep passes (test_sweep); here the check is
+    given fake classes, one hierarchy of each kind of hole, and fails."""
+    import types
+
+    chk = _load_checker()
+
+    # nanobind's metaclass is named nb_type_<ABI>
+    meta = type("nb_type_fake", (type,), {})
+
+    def make(name, base, rule):
+        ns = {"__module__": "fake_mod"}
+        if rule is not None:
+            ns["_cxx_copy_rule"] = rule
+        return meta(name, (base,) if base else (), ns)
+
+    for base_rule, derived_rule, word in (
+        (False, True, "has a copy rule but its value class base"),
+        (True, False, "has no copy rule but its value class base"),
+    ):
+        mod = types.ModuleType("fake_mod")
+        mod.B = make("B", None, base_rule)
+        mod.D = make("D", mod.B, derived_rule)
+        problems = chk.check_copy_rules([mod])
+        assert len(problems) == 1, problems
+        assert "fake_mod.D" in problems[0]
+        assert word in problems[0]
+    # Agreement is no problem, and neither is a class without a record
+    # (an abstract base) between two that agree.
+    mod = types.ModuleType("fake_mod")
+    mod.B = make("B", None, True)
+    mod.M = make("M", mod.B, None)
+    mod.D = make("D", mod.M, True)
+    assert chk.check_copy_rules([mod]) == []
+    # The hole through a base nanobind can't have (_cxx_bases, by name)
+    mod = types.ModuleType("fake_mod")
+    mod.B = make("B", None, True)
+    mod.D = make("D", None, False)
+    mod.D._cxx_bases = ("B",)
+    problems = chk.check_copy_rules([mod])
+    assert len(problems) == 1 and "fake_mod.D" in problems[0]
