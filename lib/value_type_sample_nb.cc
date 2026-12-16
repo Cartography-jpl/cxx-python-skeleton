@@ -58,12 +58,13 @@ void init_value_type_sample(nb::module_& m)
     c.def(nb::init<double, double>(), "line"_a = 0, "sample"_a = 0);
     c.def_rw("line", &ToyValue::line, doc("line"));
     c.def_rw("sample", &ToyValue::sample, doc("sample"));
-    c.def(
-        "__eq__", [](const ToyValue& A, const ToyValue& B) { return A == B; },
-        nb::is_operator(),
-        nb::sig("def __eq__(self, other: object, /) -> bool"));
-    cxx_python_rules_nb::unhashable(c);
+    // ==, != and no hash
+    cxx_python_rules_nb::value_equality(c);
     cxx_python_rules_nb::printable(c);
+    // After printable: it gives the class len(), iteration (line, sample =
+    // v) and a one line __repr__, "<ToyValue: (1.0, 2.0)>".
+    cxx_python_rules_nb::unpackable(
+        c, [](const ToyValue& V) { return nb::make_tuple(V.line, V.sample); });
     cxx_python_rules_nb::pickle_serialization(c);
     cxx_python_rules_nb::register_value_type<ToyValue>();
   }
@@ -84,6 +85,11 @@ void init_value_type_sample(nb::module_& m)
     c.def(nb::init<double, std::string>(), "v"_a = 0, "name"_a = "");
     c.def_rw("name", &ToyNamedQuantity::name, doc("name"));
     cxx_python_rules_nb::printable(c);
+    // The three argument unpackable: the components (value,), and text for
+    // what the components don't show: "<ToyNamedQuantity: (9.0,), name='nine'>"
+    cxx_python_rules_nb::unpackable(
+        c, [](const ToyNamedQuantity& V) { return nb::make_tuple(V.value); },
+        [](const ToyNamedQuantity& V) { return ", name='" + V.name + "'"; });
     cxx_python_rules_nb::pickle_serialization(c);
     cxx_python_rules_nb::register_value_type<ToyNamedQuantity>();
   }
@@ -129,7 +135,14 @@ void init_value_type_sample(nb::module_& m)
                              nb::dynamic_attr(), nb::is_weak_referenceable());
     c.def(nb::init<int>(), "n"_a = 0);
     c.def_rw("n", &ToyFragile::n, doc("n"));
-    cxx_python_rules_nb::printable(c);
+    // A class with its own __str__ (python's formatting of the number) gets
+    // printable's __repr__ from it with printable_repr_def, as printable
+    // would have given it: "<ToyFragile: n = 3>".
+    c.def("print_to_string",
+          [](const ToyFragile& V) { return V.print_to_string(); });
+    c.def("__str__",
+          [](const ToyFragile& V) { return nb::str("n = {}").format(V.n); });
+    cxx_python_rules_nb::printable_repr_def(c);
     cxx_python_rules_nb::register_value_type<ToyFragile>();
   }
   {

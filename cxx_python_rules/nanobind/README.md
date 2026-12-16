@@ -4,7 +4,7 @@ The nanobind replacement for the SWIG rules.
 
 | File | What |
 |---|---|
-| `cxx_python_rules_nb.h`, `cxx_python_rules_nb.cc` | Include first in every binding file. Exception translation, pickling helpers (`pickle_serialization`, `pickle_init`, ...), `printable`, docstring lookup (`doc`, and `docs` for one class), director serialization (`CXX_PYTHON_RULES_NB_DIRECTOR_SERIALIZATION`), `abstract_init` (the `__init__` of an abstract class with a trampoline: `TypeError` for the class itself, a python subclass constructs), `unhashable` (`__hash__ = None` for a class whose `==` compares values), and the override macros (nanobind's `NB_OVERRIDE_NAME`/`NB_OVERRIDE_PURE_NAME` redefined, and `CXX_PYTHON_RULES_NB_OVERRIDE_REF(S)`): an override that returns the wrong type is a `TypeError` naming it. `blitz::Range` and `boost::rational<int>`. |
+| `cxx_python_rules_nb.h`, `cxx_python_rules_nb.cc` | Include first in every binding file. Exception translation, pickling helpers (`pickle_serialization`, `pickle_init`, ...), `printable`, docstring lookup (`doc`, and `docs` for one class), director serialization (`CXX_PYTHON_RULES_NB_DIRECTOR_SERIALIZATION`), `abstract_init` (the `__init__` of an abstract class with a trampoline: `TypeError` for the class itself, a python subclass constructs), `unhashable` (`__hash__ = None` for a class whose `==` compares values), `printable_repr_def`, `value_equality`, `unpackable` and `finish_module` (below), and the override macros (nanobind's `NB_OVERRIDE_NAME`/`NB_OVERRIDE_PURE_NAME` redefined, and `CXX_PYTHON_RULES_NB_OVERRIDE_REF(S)`): an override that returns the wrong type is a `TypeError` naming it. `blitz::Range` and `boost::rational<int>`. |
 | `gc_shared_ptr.h` | Fork of nanobind's `std::shared_ptr` caster (nanobind 3.1.0), for classes with virtual bases. The changes are marked `CXX_PYTHON_RULES FORK`; re-check against upstream at each nanobind upgrade. Never include `nanobind/stl/shared_ptr.h` as well. |
 | `type_registry.h` | Bound classes by C++ type: most derived python type for a returned `shared_ptr`, and passing a derived object for a parameter typed as a secondary or virtual base (or `GenericObject`). Shared by all extension modules through a capsule in `builtins`. |
 | `blitz_array.h` | numpy <-> `blitz::Array<T, N>` through an `mdspan` view (`cxx_python_rules/lib/blitz_mdspan.h`). An argument of another dtype (or a list) is converted with `numpy.asarray`, as the SWIG typemaps did (integer widths, integer to float, strings to numbers, complex to float with a numpy warning), except that a float or complex array (or a list of floats) is never converted to an integer or `bool` array: it doesn't match, so a function taking only an integer array raises `TypeError` rather than truncating. When no overload matches exactly, nanobind takes the first that converts, so bind a `double` overload before an `int` one. A returned array keeps the C++ object alive only when it is a view of memory blitz doesn't own. |
@@ -108,6 +108,25 @@ void init_foo(nb::module_& m)
 * **A class whose `==` compares values** and whose objects can change is
   `cxx_python_rules_nb::unhashable` (`__hash__ = None`, python's rule, which nanobind doesn't
   apply). So is every `nb::bind_vector` (a list is unhashable).
+* **`__repr__`**: `printable(c)` also gives the class a `__repr__`, `<Name: text>`, from what `str()`
+  gives (not repeated when the text starts with `Name:`; trailing white space dropped; python's
+  default repr if `str()` raises). For a class with its own `__str__` instead of `printable`, call
+  `cxx_python_rules_nb::printable_repr_def(c)` (just the `__repr__`). It doesn't round trip: the angle
+  brackets say so, and pickle is the round trip.
+* **`cxx_python_rules_nb::value_equality(c)`**: python `==` and `!=` from the C++ `operator==` (another
+  type is unequal, not an error) and `unhashable`. Needs only `C::Type` and `operator==`.
+* **`cxx_python_rules_nb::unpackable(c, as_tuple[, extra])`** for a small class of a few numbers (a
+  coordinate, a look vector): `__len__`, `__iter__` (`line, sample = ic`) and a one line
+  `__repr__`, `<Name: (1.0, 2.0)>`. `as_tuple` gives the components as an `nb::tuple`; the optional
+  `extra` gives text for what `==` compares and the components don't show. No `__getitem__`, on
+  purpose (numpy would treat a list of them as a sequence of sequences). Call it after `printable`
+  (it assigns `__repr__`; a later `printable` would define its own over it, with no error).
+* **`cxx_python_rules_nb::finish_module(m, leak_warnings)`**: call last in `NB_MODULE`. It sets the
+  module's `__all__` (its public names, so a package can write `__all__ += _bindings.__all__`) and
+  turns nanobind's report of objects still alive at exit off, unless `leak_warnings` is true (a
+  project passes true for debug builds); `CXX_PYTHON_RULES_LEAK_WARNINGS` set to 1 or 0 overrides
+  it. The switch is process wide, so with several nanobind modules in one process the last
+  `finish_module` wins.
 * **The library's exception class** calls `cxx_python_rules_nb::exception_pickle(c)`, so a
   library error raised in a `multiprocessing` worker reaches the parent.
 * **The library's exceptions are python exception classes**, made with

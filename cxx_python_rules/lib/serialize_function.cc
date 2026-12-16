@@ -583,6 +583,24 @@ std::shared_ptr<GenericObject> read_file(const std::filesystem::path& Fname)
     throw fail("out of memory");
   }
 }
+
+// A string read (a pickle, serialize_read_string): the same sentence for a
+// class or archive version this build doesn't know. Other errors pass on
+// as they are.
+template<class IArchive>
+std::shared_ptr<GenericObject> read_string_stream(std::istream& In)
+{
+  try {
+    return read<IArchive>(In);
+  } catch(const boost::archive::archive_exception& e) {
+    if(e.code == boost::archive::archive_exception::unsupported_class_version ||
+       e.code == boost::archive::archive_exception::unsupported_version)
+      throw std::runtime_error(
+          std::string("Trouble reading an archive string: ") + e.what() +
+          " (the string was written by a newer version of the library)");
+    throw;
+  }
+}
 }
 
 void CXX_PYTHON_RULES_NAMESPACE::serialize_write(
@@ -638,7 +656,7 @@ CXX_PYTHON_RULES_NAMESPACE::serialize_read_generic_string(std::string_view Data)
         " (it is damaged or incomplete)");
   // A stream over the caller's data, without copying it.
   std::ispanstream is(Data);
-  return read<boost::archive::polymorphic_xml_iarchive>(is);
+  return read_string_stream<boost::archive::polymorphic_xml_iarchive>(is);
 }
 
 std::shared_ptr<GenericObject>
@@ -646,7 +664,7 @@ CXX_PYTHON_RULES_NAMESPACE::serialize_read_binary_generic_string(
     std::string_view Data)
 {
   std::ispanstream is(Data);
-  return read<boost::archive::polymorphic_binary_iarchive>(is);
+  return read_string_stream<boost::archive::polymorphic_binary_iarchive>(is);
 }
 
 std::shared_ptr<GenericObject>

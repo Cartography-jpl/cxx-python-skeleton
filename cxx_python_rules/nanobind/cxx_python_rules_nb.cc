@@ -4,6 +4,8 @@
 #include <blitz/range.h>
 #include <boost/core/demangle.hpp>
 #include <boost/rational.hpp>
+#include <cctype>
+#include <cstdlib>
 
 namespace cxx_python_rules_nb {
 std::map<GenericObject*, nb::object>& pending_director()
@@ -132,6 +134,45 @@ nb::handle copy_as_dynamic_type(const GenericObject& G,
     set_error_from_current_exception();
     return nb::handle();
   }
+}
+
+nb::object printable_repr(nb::handle Self)
+{
+  std::string name = nb::cast<std::string>(Self.type().attr("__name__"));
+  std::string t;
+  try {
+    t = nb::cast<std::string>(nb::str(Self));
+  } catch(const std::exception&) {
+    // nb::python_error (str raised) or a C++ exception: python's default
+    return nb::module_::import_("builtins")
+        .attr("object")
+        .attr("__repr__")(Self);
+  }
+  while(!t.empty() && std::isspace(static_cast<unsigned char>(t.back())))
+    t.pop_back();
+  if(t.starts_with(name + ":"))
+    return nb::str(("<" + t + ">").c_str());
+  return nb::str(("<" + name + ": " + t + ">").c_str());
+}
+
+// The leak switch is process wide: with no NB_DOMAIN set, nanobind's
+// internals (and print_leak_warnings) are shared with every nanobind module
+// of the same ABI in the process. Importing a release module silences
+// another package's leak report, and with several modules calling this the
+// last finish_module wins.
+void finish_module(nb::module_& m, bool Leak_warnings)
+{
+  nb::list all;
+  nb::dict d = nb::borrow<nb::dict>(nb::getattr(m, "__dict__"));
+  for(nb::handle k : d.keys()) {
+    std::string n = nb::cast<std::string>(k);
+    if(!n.starts_with("_"))
+      all.append(k);
+  }
+  m.attr("__all__") = all;
+  if(const char* e = std::getenv("CXX_PYTHON_RULES_LEAK_WARNINGS"))
+    Leak_warnings = (std::string(e) == "1");
+  nb::set_leak_warnings(Leak_warnings);
 }
 
 void init_module(nb::module_& m)

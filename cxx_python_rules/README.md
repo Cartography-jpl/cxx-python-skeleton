@@ -39,7 +39,11 @@ virtually) from a class `GenericObject` with `std::enable_shared_from_this`, in
 the namespace given as `CXX_PYTHON_RULES_NAMESPACE`. `lib/generic_object.h.sample`
 and `lib/printable.h.sample` are examples (the specific code isn't required).
 `Printable` maps the C++ `operator<<` to `print_to_string`, which the bindings
-use for `__str__`.
+use for `__str__`, and `printable` in the bindings also gives `__repr__` (`<Name: str()>`).
+Small value classes can add `value_equality` (`==`, `!=`, no hash) and
+`unpackable` (`len`, iteration, a one line `__repr__`), and a module calls
+`finish_module` last (`__all__`, nanobind's leak report at exit); see
+`nanobind/README.md`.
 
 The project's configuration header (the one `generic_object.h` includes; in
 the skeleton `skeleton_config.h`, from `configure.ac`) defines

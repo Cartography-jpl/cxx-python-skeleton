@@ -74,4 +74,14 @@ NB_MODULE(_bindings, m)
   init_rules_step2_sample(m);
   init_array_ad_sample(m);
   init_value_type_sample(m);
+  // __all__, and nanobind's leak report at exit only in a debug build (a
+  // release build defines BOOST_DISABLE_ASSERTS, configure.ac).
+#ifdef BOOST_DISABLE_ASSERTS
+  constexpr bool leak_warnings = false;
+#else
+  constexpr bool leak_warnings = true;
+#endif
+  // For tests: the default, before CXX_PYTHON_RULES_LEAK_WARNINGS.
+  m.attr("_leak_warnings_default") = leak_warnings;
+  cxx_python_rules_nb::finish_module(m, leak_warnings);
 }

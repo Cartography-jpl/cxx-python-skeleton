@@ -427,6 +427,28 @@ BOOST_AUTO_TEST_CASE(read_newer_version)
       });
 }
 
+BOOST_AUTO_TEST_CASE(read_newer_version_string)
+{
+  // The same for a string (what a pickle reads): the sentence for a class
+  // version newer than this build knows. Anything else keeps Boost's error.
+  std::string content = serialize_write_string(sample_map());
+  const std::string attr = " version=\"";
+  std::size_t p = content.find(attr, content.find("<boost_serialization"));
+  BOOST_REQUIRE(p != std::string::npos);
+  p = content.find(attr, p + attr.size());
+  BOOST_REQUIRE(p != std::string::npos);
+  p += attr.size();
+  content.replace(p, content.find('"', p) - p, "999");
+  BOOST_CHECK_EXCEPTION(
+      std::ignore = serialize_read_generic_string(content), std::runtime_error,
+      [&](const std::runtime_error& e) {
+        const std::string w = e.what();
+        return w.starts_with("Trouble reading an archive string") &&
+               w.contains("written by a newer version of the library") &&
+               !w.contains("damaged");
+      });
+}
+
 BOOST_AUTO_TEST_CASE(skip_weak_ptr)
 {
   // Normally a first pass marks every object in the archive, so a

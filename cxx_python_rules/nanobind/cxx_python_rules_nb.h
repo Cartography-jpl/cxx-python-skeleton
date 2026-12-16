@@ -214,6 +214,24 @@ void bind_common_types(nb::module_& m);
 void init_module(nb::module_& m);
 
 //-----------------------------------------------------------------------
+/// Finish the module: call last in NB_MODULE.
+///  * __all__, the module's public names (not starting with "_"), so a
+///    package can export them by name ("__all__ += _bindings.__all__",
+///    which mypy follows; the stub lists them).
+///  * nanobind's report of objects still alive at exit (about 40 lines
+///    when a python object held by a C++ one is alive at exit, e.g. a
+///    python camera in a connection at module level) is off unless
+///    Leak_warnings is true; the environment variable
+///    CXX_PYTHON_RULES_LEAK_WARNINGS set to 1 or 0 overrides it. A project
+///    passes true for its debug builds. The switch is process wide
+///    (nanobind's internals are shared with every nanobind module of the
+///    same ABI, unless NB_DOMAIN is set): importing a release module
+///    silences another package's report, and the last finish_module wins.
+//-----------------------------------------------------------------------
+
+void finish_module(nb::module_& m, bool Leak_warnings);
+
+//-----------------------------------------------------------------------
 /// Exception translation:
 ///  * a python exception raised in an override (nb::python_error) comes
 ///    back unchanged (nanobind does this), unless it is an instance of a
@@ -509,6 +527,25 @@ template<class C> void pickle_vector(C& cls)
 inline constexpr const char* print_to_string_doc =
     "Print to a string, the text str() gives (C++ operator<<).";
 
+//-----------------------------------------------------------------------
+/// The __repr__ printable gives a class: "<Name: text>", where text is
+/// what str() gives (trailing white space removed, so a multi-line print
+/// keeps its lines) and Name the python class's name, or "<text>" when
+/// the text already starts with "Name:" (a class whose print gives
+/// "Point: (1, 2)" has the repr "<Point: (1, 2)>", not "<Point: Point: (1,
+/// 2)>"). It doesn't round trip (pickle does); the angle
+/// brackets say so, as python's own repr of such objects. If str()
+/// raises, python's default repr ("<Name object at 0x...>").
+//-----------------------------------------------------------------------
+
+nb::object printable_repr(nb::handle Self);
+
+// Just the __repr__, for a class with its own __str__.
+template<class C> void printable_repr_def(C& cls)
+{
+  cls.def("__repr__", &printable_repr, nb::sig("def __repr__(self, /) -> str"));
+}
+
 template<class C> void printable(C& cls)
 {
   using T = C::Type;
@@ -516,6 +553,7 @@ template<class C> void printable(C& cls)
       "print_to_string", [](const T& s) { return s.print_to_string(); },
       print_to_string_doc);
   cls.def("__str__", [](const T& s) { return s.print_to_string(); });
+  cls.def("__repr__", &printable_repr, nb::sig("def __repr__(self, /) -> str"));
 }
 
 //-----------------------------------------------------------------------
@@ -597,6 +635,7 @@ template<class Base, class C> void printable_via(C& cls)
       "print_to_string", [](const T& s) { return s.Base::print_to_string(); },
       print_to_string_doc);
   cls.def("__str__", [](const T& s) { return s.Base::print_to_string(); });
+  cls.def("__repr__", &printable_repr, nb::sig("def __repr__(self, /) -> str"));
 }
 
 //-----------------------------------------------------------------------
@@ -1069,6 +1108,77 @@ template<class C> C unhashable(C cls)
 {
   cls.attr("__hash__") = nanobind::none();
   return cls;
+}
+
+//-----------------------------------------------------------------------
+/// python == and != from the C++ operator== (an object of another type is
+/// unequal, not an error), and no hash (__hash__ = None, see unhashable:
+/// for a class whose objects can change). A class with a value hash
+/// defines __hash__ after this call. Independent of GenericObject and
+/// Printable: it needs only C::Type and operator==. Returns nothing; for
+/// iteration over the components see unpackable.
+//-----------------------------------------------------------------------
+
+template<class C> void value_equality(C& cls)
+{
+  using T = C::Type;
+  cls.def(
+      "__eq__", [](const T& A, const T& B) { return A == B; },
+      nb::is_operator(), nb::sig("def __eq__(self, other: object, /) -> bool"));
+  cls.def(
+      "__ne__", [](const T& A, const T& B) { return !(A == B); },
+      nb::is_operator(), nb::sig("def __ne__(self, other: object, /) -> bool"));
+  unhashable(cls);
+}
+
+//-----------------------------------------------------------------------
+/// A small class of two or three numbers (an image coordinate, a ground
+/// coordinate, a look vector) that unpacks: __len__ and __iter__ over its
+/// components (line, sample = ic; x, y, z = ecr), and a one line __repr__
+/// from them, "<Name: (1.0, 2.0)>" (Name is the python class's name;
+/// str() is unchanged). As_tuple gives the components (a nb::tuple of
+/// floats). No __getitem__ on purpose: numpy would then take a list of
+/// them as a sequence of sequences, where it now makes an array of
+/// objects, and a later __getitem__ would let a coordinate pass where an
+/// array is expected.
+///
+/// Call this after printable on the same class: unpackable assigns
+/// __repr__, and a later printable would def its own __repr__ over it
+/// (nanobind replaces a function of another scope), with no error.
+///
+/// The optional Extra gives text for a part of the object that == compares
+/// but the components don't show (T -> std::string), added after the
+/// components: "<Planet: (1.0, 2.0, 3.0), naif_code=499>" (a class that
+/// compares a code besides its three numbers).
+//-----------------------------------------------------------------------
+
+template<class C, class F, class G> void unpackable(C& cls, F As_tuple, G Extra)
+{
+  using T = C::Type;
+  cls.def("__len__",
+          [As_tuple](const T& V) { return nb::len(nb::tuple(As_tuple(V))); });
+  cls.def(
+      "__iter__", [As_tuple](const T& V) { return nb::iter(As_tuple(V)); },
+      nb::sig("def __iter__(self, /) -> typing.Iterator[float]"));
+  // Assigned, not def: a def would chain behind the __repr__ that
+  // printable gave the class (nanobind tries the first definition first).
+  cls.attr("__repr__") = nb::cpp_function(
+      [As_tuple, Extra](nb::handle Self) {
+        std::string name = nb::cast<std::string>(Self.type().attr("__name__"));
+        const T& v = nb::cast<const T&>(Self);
+        return nb::str(
+            ("<" + name + ": " +
+             nb::cast<std::string>(nb::repr(nb::tuple(As_tuple(v)))) +
+             std::string(Extra(v)) + ">")
+                .c_str());
+      },
+      nb::is_method(), nb::sig("def __repr__(self, /) -> str"));
+}
+
+template<class C, class F> void unpackable(C& cls, F As_tuple)
+{
+  using T = C::Type;
+  unpackable(cls, As_tuple, [](const T&) { return std::string(); });
 }
 
 //-----------------------------------------------------------------------
