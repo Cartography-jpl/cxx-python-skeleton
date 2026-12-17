@@ -326,6 +326,16 @@ done
 
 is_canary() { case " $CANARY_CONFIGS " in *" $1 "*) return 0 ;; esac; return 1; }
 
+# An active pixi or conda environment (CONDA_PREFIX) would leak into every
+# configuration through PATH: its programs are found ahead of the CI env's
+# (e.g. another build's installed scripts, which then can't import the
+# package). Drop its bin directory and its variables.
+if [ -n "${CONDA_PREFIX:-}" ]; then
+  PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$CONDA_PREFIX/bin" | paste -sd:)
+  export PATH
+  unset CONDA_PREFIX CONDA_DEFAULT_ENV PIXI_PROJECT_ROOT PIXI_PROJECT_MANIFEST PIXI_ENVIRONMENT_NAME PIXI_IN_SHELL
+fi
+
 # --- the commit to test ------------------------------------------------
 cd "$REPO" || exit 2
 if [ -n "$staged" ]; then
