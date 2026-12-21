@@ -41,7 +41,9 @@ set -u
 REPO_NAME=cxx-python-skeleton
 GITHUB_REPO=Cartography/cxx-python-skeleton
 GITHUB_HOST=github.jpl.nasa.gov
-# Run directories and cached environments. On /home, not /ldata (94% full).
+# Run directories and cached environments. $HOME/ci-runs is a symlink to a big
+# disk (frenchpeas: /data2/smythdata/ci-runs; rifle: under /ssdata/smyth): they
+# take 15-25 GB per repository. Set CI_HOME to put them elsewhere.
 CI_HOME=${CI_HOME:-$HOME/ci-runs/$REPO_NAME}
 # The repository to test: the one this script is in.
 REPO=$(cd "$(dirname "$0")/.." && pwd)
