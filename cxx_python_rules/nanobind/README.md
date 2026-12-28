@@ -238,6 +238,10 @@ void init_foo(nb::module_& m)
   non-virtual base only; bind the other bases' methods on the class (the converter does).
 * Bind constructors of non-director classes with `nb::new_` returning `std::make_shared`, and
   call `cxx_python_rules_nb::register_type<T>()` for each class (`register_alias` for a trampoline).
+  `nb::new_` makes the object in `__new__`, from the arguments a python subclass is called with, and
+  its `__init__` does nothing: a python subclass with an `__init__` of its own is a `TypeError` at the
+  class statement unless it defines `__new__` too. Bind a hand written `__init__` (placement new) for
+  a class that is meant to be subclassed with other arguments.
 * A `shared_ptr` argument accepts `None` only with `nb::arg(...).none()`. Add it only where C++
   handles a null pointer (a setter that clears, an optional link). Elsewhere leave it off, so
   nanobind rejects `None` with a `TypeError`; with `.none()` on a parameter C++ dereferences,
@@ -268,7 +272,7 @@ void init_foo(nb::module_& m)
   overrides with the name `_v_NAME` (`NB_OVERRIDE_PURE_NAME` where it is pure), and each class that
   implements it binds `_v_NAME` with the dispatch above, so a subclass of an implementing class
   that doesn't override gets the C++ function (`lib/virtual_property_sample_nb.cc`).
-  `register_type` gives every class with a `_v_` attribute an `__init_subclass__` that makes a
+  `register_type` gives every class an `__init_subclass__` (`add_subclass_check`) that makes a
   python subclass defining `NAME` (and not `_v_NAME`) a `TypeError` at the class statement: C++
   would never call it. A class that also defines `_v_NAME`, or whose python base does, is fine.
 * For a `std::shared_ptr` argument (an `Observer<std::shared_ptr<X>>`), `NB_OVERRIDE_NAME`:

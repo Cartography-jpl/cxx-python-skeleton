@@ -208,9 +208,8 @@ def director_set_state(inst: Any, state: Any) -> None:
 # A virtual property of a bound class that a python subclass can override is
 # dispatched through a _v_NAME method (the trampoline overrides _v_NAME, and
 # the property NAME calls self._v_NAME()). A subclass that defines NAME
-# instead is never called by C++, silently. register_type gives the first
-# bound class with a _v_ attribute in a hierarchy an __init_subclass__
-# (mark_v_class) that makes that a TypeError when the class is made (geocal code quality review DR33,
+# instead is never called by C++, silently. add_subclass_check makes that a
+# TypeError when the class is made (geocal code quality review DR33,
 # framework's). A class that defines both, or whose python base already
 # defines _v_NAME, is fine.
 
@@ -235,24 +234,55 @@ def _v_init_subclass_check(cls: type) -> None:
                 break
 
 
-def mark_v_class(cls: type) -> None:
-    """Called by register_type: give a bound class with a _v_ attribute
-    the __init_subclass__ check. Only the first such class in a hierarchy
-    gets it (its bound and python subclasses inherit it). The hook is a
+# nanobind makes an object of a class bound with nb::new_ in __new__, from the
+# arguments the python subclass was called with, and the bound __init__ does
+# nothing. So a python subclass that passes its own values to
+# super().__init__(...) silently got an object made from other arguments, or
+# one that was never made. A TypeError when the class is made instead.
+
+
+def _new_init_subclass_check(cls: type) -> None:
+    init_class = None
+    for b in cls.__mro__:
+        if "_cxx_generic_object" in b.__dict__ or "__new__" in b.__dict__:
+            # The first class with a __new__ makes the object. A python one
+            # passes the arguments on itself. nb_func is what nb::new_ gives;
+            # a class with a bound __init__ has a plain __new__.
+            if (
+                init_class is not None
+                and type(b.__dict__.get("__new__")).__name__ == "nb_func"
+            ):
+                raise TypeError(
+                    f"{init_class.__name__} defines __init__, but {b.__name__} "
+                    "makes its C++ object in __new__, and "
+                    f"{b.__name__}.__init__ ignores its arguments. Define "
+                    "__new__(cls, ...) that returns super().__new__(cls, "
+                    f"<arguments of {b.__name__}>) as well, or write a "
+                    f"function that returns a {b.__name__}"
+                )
+            return
+        if init_class is None and "__init__" in b.__dict__:
+            init_class = b
+
+
+def add_subclass_check(cls: type) -> None:
+    """Called by register_type and register_value_type: give a bound class
+    the __init_subclass__ that runs the checks above. Only the first bound
+    class in a hierarchy gets it (its bound and python subclasses inherit
+    it). The hook is a
     closure over that class, so it continues with super(cls, sub): looking
     up "the next hook" from the new class's MRO instead recursed forever
     when a python class in between has its own __init_subclass__ (step 2
     review F2)."""
-    if not any(n.startswith("_v_") for n in dir(cls)):
-        return
-    if any("_cxx_v_check" in b.__dict__ for b in cls.__mro__[1:]):
+    if any("_cxx_subclass_check" in b.__dict__ for b in cls.__mro__[1:]):
         return
 
     def init_subclass(sub: type, **kwargs: Any) -> None:
         _v_init_subclass_check(sub)
+        _new_init_subclass_check(sub)
         super(cls, sub).__init_subclass__(**kwargs)  # type: ignore[misc]
 
-    cls._cxx_v_check = True  # type: ignore[attr-defined]
+    cls._cxx_subclass_check = True  # type: ignore[attr-defined]
     cls.__init_subclass__ = classmethod(init_subclass)  # type: ignore[assignment]
 
 

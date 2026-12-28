@@ -213,11 +213,26 @@ template<class B> void mark_copy_rule(nb::handle T)
 }
 
 //-----------------------------------------------------------------------
+/// Give a bound class the __init_subclass__ that refuses python
+/// subclasses that couldn't work (_nanobind_support.py,
+/// add_subclass_check): one that defines NAME where C++ calls _v_NAME
+/// (geocal code quality review DR33), and one with an __init__ of a class
+/// bound with nb::new_, whose super().__init__(...) does nothing.
+/// Subclasses inherit it.
+//-----------------------------------------------------------------------
+
+inline void add_subclass_check(nb::handle T)
+{
+  nb::module_::import_(CXX_PYTHON_RULES_NB_PACKAGE "._nanobind_support")
+      .attr("add_subclass_check")(T);
+}
+
+//-----------------------------------------------------------------------
 /// Register a bound GenericObject class B (call after nb::class_<B>): its
 /// registry entry (the conversions to and from GenericObject, and the copy
 /// function of a value class, see Entry), and the marks on the python
 /// class (_cxx_generic_object, _cxx_copy_rule for a value class, and
-/// mark_v_class).
+/// add_subclass_check).
 //-----------------------------------------------------------------------
 
 template<class B> void register_type()
@@ -245,13 +260,9 @@ template<class B> void register_type()
     if constexpr(std::is_copy_constructible_v<B> && !std::is_abstract_v<B> &&
                  !is_not_value_type<B>::value)
       mark_copy_rule<B>(t);
-    // A class whose trampoline dispatches virtual properties through
-    // _v_NAME methods: a python subclass that defines NAME (and no _v_NAME)
-    // would never be called by C++. Its __init_subclass__ makes that a
-    // TypeError at the class statement (geocal code quality review DR33;
-    // _nanobind_support.py, mark_v_class). Subclasses inherit it.
-    nb::module_::import_(CXX_PYTHON_RULES_NB_PACKAGE "._nanobind_support")
-        .attr("mark_v_class")(t);
+    // Python subclasses that couldn't work are a TypeError at the class
+    // statement, see _nanobind_support.py.
+    add_subclass_check(t);
   }
 }
 
@@ -276,7 +287,11 @@ template<class Alias, class B> void register_alias()
 
 inline std::shared_ptr<GenericObject> to_generic(nb::handle h)
 {
-  if(!nb::inst_check(h))
+  // An object whose C++ part was never made (a python subclass whose
+  // __init__ doesn't call super().__init__()) isn't a GenericObject yet.
+  // The cast in Entry::to_generic would fail and come back here, until
+  // the stack overflows.
+  if(!nb::inst_check(h) || !nb::inst_ready(h))
     return nullptr;
   const Entry* e = find(nb::type_info(h.type()));
   if(!e)

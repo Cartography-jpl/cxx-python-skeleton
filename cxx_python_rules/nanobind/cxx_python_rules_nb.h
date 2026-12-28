@@ -436,6 +436,10 @@ template<class ExceptionT, class TypeErrorT> void register_exceptions()
 
 inline nb::bytes serialize_self(nb::handle self)
 {
+  if(nb::inst_check(self) && !nb::inst_ready(self))
+    throw nb::type_error(
+        "This object can't be saved: its C++ part was never made. Does the "
+        "__init__ of its python class call super().__init__()?");
   auto obj = nb::cast<std::shared_ptr<GenericObject>>(self);
   std::string d =
       CXX_PYTHON_RULES_NAMESPACE::serialize_write_binary_string(obj);
@@ -916,6 +920,7 @@ template<class T> void register_value_type()
     nb::setattr(t, "_cxx_value_type", nb::bool_(true));
     nb::setattr(t, "_cxx_generic_object", nb::bool_(true));
     CXX_PYTHON_RULES_NAMESPACE::nbreg::mark_copy_rule<T>(t);
+    CXX_PYTHON_RULES_NAMESPACE::nbreg::add_subclass_check(t);
   }
 }
 

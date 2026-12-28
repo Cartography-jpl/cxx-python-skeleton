@@ -18,6 +18,12 @@ Related documents:
 
 ## 0. Handoff: where to pick up (read this first)
 
+**Progress (2026-12-28, frenchpeas; from geocal's final review):** `cxx_python_rules/` is geocal's again. A python subclass
+that defines `__init__` of a class bound with `nb::new_` is a `TypeError` at the class statement (its
+`super().__init__(...)` arguments were ignored), and an object whose `super().__init__()` was never called raises
+instead of aborting python when it is pickled or passed to C++. `python/tests/unit/subclass_init_test.py` tests both.
+`make all` and `make check` pass in `build`.
+
 **Progress (2026-12-12, frenchpeas; geocal's code quality follow-up step 2, its S1; the maintainer decided:
 commit here, never push):** `cxx_python_rules/` and `config/m4/ac_nanobind.m4` are geocal's after its step 2
 (design: `../geocal-repo/claude_notes/rules_library_step2_design.md`; geocal commits `bfe5eee06` to `bd6c7c084`),

@@ -304,7 +304,7 @@ def widen_vector_arguments(stub: str, expected: set[str] = frozenset()) -> str:
 def drop_support_imports(stub: str) -> str:
     """Remove the stub's import from <package>._nanobind_support: stubgen
     imports what register_type set on the bound classes from there (the
-    __init_subclass__ classmethod of the _v_ check, mark_v_class), which
+    __init_subclass__ classmethod, add_subclass_check), which
     isn't API, and the stub names nothing from it."""
     return re.sub(
         r"^from \S+\._nanobind_support import (?:\([^)]*\)|[^\n]*)\n",
