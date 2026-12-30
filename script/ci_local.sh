@@ -387,8 +387,14 @@ prepare_env() {
     [ -f "$src/pixi.lock" ] && cp "$src/pixi.lock" "$dir/"
     echo "$want" > "$dir/.hash"
   fi
-  if [ ! -f "$dir/pixi.lock" ] && [ -n "$do_update" ]; then
-    # No lock file: the canary, which is meant to move.
+  if [ -f "$src/pixi.lock" ]; then
+    # --locked: a manifest changed without its lock file is an error
+    pixi install --locked --manifest-path "$dir/pixi.toml" > "$run/env-$name.log" 2>&1
+    return
+  fi
+  # No lock file in git: the canary, which is meant to move. The one in $dir is
+  # from an earlier run, so update it every time.
+  if [ -n "$do_update" ]; then
     pixi update --manifest-path "$dir/pixi.toml" > "$run/env-$name.log" 2>&1 || return 1
   fi
   pixi install --manifest-path "$dir/pixi.toml" >> "$run/env-$name.log" 2>&1
@@ -447,6 +453,7 @@ wait
 status=0
 table=$(printf '%-20s %-10s %-8s %s\n' configuration result time log)
 for c in "${configs[@]}"; do
+  rc=missing secs=0 # if the configuration was killed before it wrote its result
   read -r rc secs < "$run/$c.result"
   if [ "$rc" = 0 ]; then
     res=ok
@@ -476,5 +483,5 @@ if [ -n "$post_status" ] && [ -z "$staged" ]; then
     echo "ci_local: couldn't post the commit status (is $label pushed?)" >&2
 fi
 # shellcheck disable=SC2012
-ls -1dt "$CI_HOME"/runs/* 2> /dev/null | tail -n +$((keep + 1)) | xargs -r rm -rf
+ls -1dt "$CI_HOME"/runs/* 2> /dev/null | tail -n +$((keep + 1)) | xargs -r -d '\n' rm -rf
 exit $status
