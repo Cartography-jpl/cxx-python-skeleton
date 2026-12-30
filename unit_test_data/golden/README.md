@@ -18,6 +18,11 @@ in the build directory (which runs `golden_archive_generator`, built from
 `lib/golden_archive_generator.cc`), review the diff, and update the date above.
 New files should be added in the generator and both tests together.
 
+Boost writes its own archive version number in each header, and raises it with
+some releases (20 up to Boost 1.92, 21 in 1.93). The tests and `make
+golden-check` ignore that number (`lib/archive_test_support.h`), so a new Boost
+is no reason to regenerate; with one, regenerating changes it in every file.
+
 Contents:
 
 | Files | Object |

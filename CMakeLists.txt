@@ -244,7 +244,7 @@ target_compile_definitions(skeleton PRIVATE ${SKELETON_BUILD_DEFINITIONS})
 # only the tests and bindings use, and the configuration header.
 file(GLOB SKELETON_HEADERS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lib/*.h)
 list(FILTER SKELETON_HEADERS EXCLUDE REGEX
-  "/(unit_test_support|global_fixture|skeleton_nb_opaque|.*_nb)\\.h$")
+  "/(unit_test_support|archive_test_support|global_fixture|skeleton_nb_opaque|.*_nb)\\.h$")
 file(GLOB RULES_HEADERS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/cxx_python_rules/lib/*.h)
 target_sources(skeleton PUBLIC FILE_SET HEADERS
   BASE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/lib ${CMAKE_CURRENT_SOURCE_DIR}/cxx_python_rules/lib

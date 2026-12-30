@@ -153,6 +153,7 @@ NB_DOXYGEN_INPUT += $(wildcard $(addprefix $(srcdir)/, $(filter %.cc, $(libskele
 
 # Test files
 EXTRA_DIST+= @srclib@/unit_test_support.h
+EXTRA_DIST+= @srclib@/archive_test_support.h
 EXTRA_DIST+= @srclib@/global_fixture.h
 skeleton_test_all_SOURCES+= @srclib@/global_fixture.cc
 skeleton_test_all_SOURCES+= @srclib@/global_fixture_default.cc
@@ -191,21 +192,18 @@ golden-archives: golden_archive_generator
 	./golden_archive_generator $(abs_top_srcdir)/@unittestdata@/golden
 
 # Check that the generator writes the committed golden archives byte for
-# byte (it does unless the archive format changed). Skipped with
+# byte, other than Boost's archive version number (it does unless the
+# archive format changed). Skipped with
 # --without-boost-serialization (no archives to write).
 if HAVE_BOOST_SERIALIZATION
 golden-check: golden_archive_generator
 	rm -rf golden_check_tmp && $(MKDIR_P) golden_check_tmp
 	source script/setup_skeleton.sh && \
 	  $(SANITIZER_CXX_ENV) ./golden_archive_generator golden_check_tmp > /dev/null
-	@n=0; bad=0; \
-	for f in golden_check_tmp/*; do \
-	  test -e "$$f" || continue; n=$$((n+1)); \
-	  cmp -s "$$f" $(abs_top_srcdir)/@unittestdata@/golden/$$(basename "$$f") || \
-	    { echo "golden-check: $$(basename "$$f") differs"; bad=$$((bad+1)); }; \
-	done; \
-	echo "golden-check: $$n files, $$bad differ"; \
-	rm -rf golden_check_tmp; test $$bad = 0
+	@source script/setup_skeleton.sh && \
+	  $(SANITIZER_CXX_ENV) ./golden_archive_generator --compare \
+	    golden_check_tmp $(abs_top_srcdir)/@unittestdata@/golden
+	rm -rf golden_check_tmp
 else
 golden-check:
 	@echo "golden-check: skipped, built without boost serialization"

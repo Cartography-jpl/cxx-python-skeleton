@@ -164,7 +164,8 @@ def test_python_director_rewrite(tmp_path):
     assert p2.func(10) == 27
     # The same archive as SWIG wrote, apart from the pickle of the python
     # part (SWIG's had a "this" entry in the __dict__), which decodes to the
-    # same class and state.
+    # same class and state, and from the archive version number Boost writes
+    # in the header (21 since Boost 1.93).
     import re
 
     from skeleton_cxx._nanobind_support import director_loads
@@ -174,7 +175,13 @@ def test_python_director_rewrite(tmp_path):
         (tmp_path / "p.xml").read_bytes(),
         (golden / "director_python.xml").read_bytes(),
     )
-    assert pat.sub(b"", new) == pat.sub(b"", old)
+    version = re.compile(rb'(signature="serialization::archive" version=)"\d+"')
+    assert version.search(new) and version.search(old)
+
+    def comparable(data):
+        return version.sub(rb"\1", pat.sub(b"", data), count=1)
+
+    assert comparable(new) == comparable(old)
     assert director_loads(pat.search(new).group(1)) == director_loads(
         pat.search(old).group(1)
     )

@@ -7,6 +7,11 @@
 // Regenerate deliberately (see unit_test_data/golden/README.md):
 //   make golden-archives
 //
+// "golden_archive_generator --compare NEW GOLDEN" compares the files of two
+// directories instead, for "make golden-check": all the files in NEW must be
+// in GOLDEN with the same bytes, other than Boost's own archive version
+// number (archive_test_support.h).
+//
 // The objects created here need to stay in sync with
 // golden_archive_test.cc and python/tests/unit/golden_archive_test.py.
 
@@ -19,6 +24,7 @@ int main()
   return 1;
 }
 #else
+#include "archive_test_support.h"
 #include "generic_object_sample.h"
 #include "generic_object_map.h"
 #include "director_example.h"
@@ -31,9 +37,13 @@ int main()
 #include <memory>
 #include <boost/archive/polymorphic_xml_oarchive.hpp>
 #include <boost/archive/polymorphic_binary_oarchive.hpp>
+#include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <locale>
 #include <iostream>
+#include <stdexcept>
+#include <string>
 
 using namespace Skeleton;
 
@@ -126,10 +136,41 @@ template<class T> void write_arrays(const std::string& Type)
   write_array<T, 5>("blitz_" + Type + "_array_5d");
 }
 
+std::string read_file(const std::filesystem::path& Fname)
+{
+  std::ifstream in(Fname, std::ios::binary);
+  if(!in.good())
+    throw std::runtime_error("Trouble reading " + Fname.string());
+  return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+int compare(const std::filesystem::path& New_dir,
+            const std::filesystem::path& Golden_dir)
+{
+  int n = 0;
+  int bad = 0;
+  for(const auto& e : std::filesystem::directory_iterator(New_dir)) {
+    const std::filesystem::path name = e.path().filename();
+    const std::filesystem::path golden = Golden_dir / name;
+    ++n;
+    if(std::filesystem::exists(golden) &&
+       same_archive(read_file(e.path()), read_file(golden)))
+      continue;
+    std::cout << "golden-check: " << name.string() << " differs\n";
+    ++bad;
+  }
+  std::cout << "golden-check: " << n << " files, " << bad << " differ\n";
+  return n > 0 && bad == 0 ? 0 : 1;
+}
+
 int run(int argc, char** argv)
 {
+  if(argc == 4 && std::string(argv[1]) == "--compare")
+    return compare(argv[2], argv[3]);
   if(argc != 2) {
-    std::cerr << "Usage: " << argv[0] << " <output directory>\n";
+    std::cerr << "Usage: " << argv[0] << " <output directory>\n"
+              << "       " << argv[0]
+              << " --compare <new directory> <golden directory>\n";
     return 1;
   }
   if(!have_serialize_supported()) {

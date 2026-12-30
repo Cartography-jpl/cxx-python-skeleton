@@ -1073,7 +1073,8 @@ EXTRA_DIST = README.md bootstrap LICENSE pyproject.toml \
 	@cxxpythonrules@/python/cxx_shelve_test.py.sample \
 	@srclib@/test_all.sh @srclib@/skeleton_nb_opaque.h \
 	@srclib@/observer_nb.h @srclib@/nb_keyword_table.txt \
-	@srclib@/unit_test_support.h @srclib@/global_fixture.h \
+	@srclib@/unit_test_support.h @srclib@/archive_test_support.h \
+	@srclib@/global_fixture.h \
 	@cxxpythonrules@/nanobind/i_to_nanobind.py \
 	@cxxpythonrules@/nanobind/check_binding_names.py \
 	@cxxpythonrules@/nanobind/check_trampolines.py \
@@ -3898,20 +3899,17 @@ golden-archives: golden_archive_generator
 	./golden_archive_generator $(abs_top_srcdir)/@unittestdata@/golden
 
 # Check that the generator writes the committed golden archives byte for
-# byte (it does unless the archive format changed). Skipped with
+# byte, other than Boost's archive version number (it does unless the
+# archive format changed). Skipped with
 # --without-boost-serialization (no archives to write).
 @HAVE_BOOST_SERIALIZATION_TRUE@golden-check: golden_archive_generator
 @HAVE_BOOST_SERIALIZATION_TRUE@	rm -rf golden_check_tmp && $(MKDIR_P) golden_check_tmp
 @HAVE_BOOST_SERIALIZATION_TRUE@	source script/setup_skeleton.sh && \
 @HAVE_BOOST_SERIALIZATION_TRUE@	  $(SANITIZER_CXX_ENV) ./golden_archive_generator golden_check_tmp > /dev/null
-@HAVE_BOOST_SERIALIZATION_TRUE@	@n=0; bad=0; \
-@HAVE_BOOST_SERIALIZATION_TRUE@	for f in golden_check_tmp/*; do \
-@HAVE_BOOST_SERIALIZATION_TRUE@	  test -e "$$f" || continue; n=$$((n+1)); \
-@HAVE_BOOST_SERIALIZATION_TRUE@	  cmp -s "$$f" $(abs_top_srcdir)/@unittestdata@/golden/$$(basename "$$f") || \
-@HAVE_BOOST_SERIALIZATION_TRUE@	    { echo "golden-check: $$(basename "$$f") differs"; bad=$$((bad+1)); }; \
-@HAVE_BOOST_SERIALIZATION_TRUE@	done; \
-@HAVE_BOOST_SERIALIZATION_TRUE@	echo "golden-check: $$n files, $$bad differ"; \
-@HAVE_BOOST_SERIALIZATION_TRUE@	rm -rf golden_check_tmp; test $$bad = 0
+@HAVE_BOOST_SERIALIZATION_TRUE@	@source script/setup_skeleton.sh && \
+@HAVE_BOOST_SERIALIZATION_TRUE@	  $(SANITIZER_CXX_ENV) ./golden_archive_generator --compare \
+@HAVE_BOOST_SERIALIZATION_TRUE@	    golden_check_tmp $(abs_top_srcdir)/@unittestdata@/golden
+@HAVE_BOOST_SERIALIZATION_TRUE@	rm -rf golden_check_tmp
 @HAVE_BOOST_SERIALIZATION_FALSE@golden-check:
 @HAVE_BOOST_SERIALIZATION_FALSE@	@echo "golden-check: skipped, built without boost serialization"
 .PHONY: golden-check golden-archives

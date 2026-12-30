@@ -1,4 +1,5 @@
 #include "unit_test_support.h"
+#include "archive_test_support.h"
 #include "skeleton_serialize_support.h"
 #include "generic_object_sample.h"
 #include "generic_object_map.h"
@@ -21,6 +22,9 @@
 // Check that we can read the archives in unit_test_data/golden. These
 // were written by golden_archive_generator.cc, see the README.md in that
 // directory.
+//
+// "The same bytes" below is without Boost's own archive version number in
+// the header, which a new Boost release may raise (archive_test_support.h).
 
 using namespace Skeleton;
 
@@ -129,6 +133,42 @@ void check_arrays(const std::string& Dir, const std::string& Type, bool Binary)
 }
 }
 
+// The comparison the other cases use ignores Boost's archive version number
+// in the header, and nothing else.
+BOOST_AUTO_TEST_CASE(archive_version_ignored)
+{
+  auto xml = [](const std::string& Version, const std::string& Class_version) {
+    return "<boost_serialization signature=\"serialization::archive\" "
+           "version=\"" +
+           Version + "\">\n<skeleton_object class_id=\"0\" version=\"" +
+           Class_version + "\">\n";
+  };
+  BOOST_CHECK(same_archive(xml("20", "1"), xml("21", "1")));
+  BOOST_CHECK(same_archive(xml("20", "1"), xml("100", "1")));
+  BOOST_CHECK(!same_archive(xml("20", "1"), xml("20", "2")));
+  BOOST_CHECK(!same_archive(xml("20", "1"), xml("21", "2")));
+
+  auto binary = [](char Version, char Data) {
+    std::string r(8, '\0');
+    r[0] = 22;
+    r += "serialization::archive";
+    r += Version;
+    r += '\0';
+    r += Data;
+    return r;
+  };
+  BOOST_CHECK(same_archive(binary(20, 'a'), binary(21, 'a')));
+  BOOST_CHECK(!same_archive(binary(20, 'a'), binary(20, 'b')));
+  BOOST_CHECK(!same_archive("a", "b"));
+
+  // The headers this Boost writes are the ones recognized
+  auto a = std::make_shared<GenericObjectA>(7);
+  std::string s = serialize_write_string(a);
+  BOOST_CHECK(without_archive_version(s) != s);
+  s = serialize_write_binary_string(a);
+  BOOST_CHECK(without_archive_version(s) != s);
+}
+
 BOOST_AUTO_TEST_CASE(generic_objects)
 {
   for(bool binary : {false, true}) {
@@ -185,7 +225,8 @@ BOOST_AUTO_TEST_CASE(array_sample)
                          std::istreambuf_iterator<char>());
       std::string rewritten = binary ? serialize_write_binary_string(obj)
                                      : serialize_write_string(obj);
-      BOOST_CHECK_MESSAGE(rewritten == golden, f << " rewritten differs");
+      BOOST_CHECK_MESSAGE(same_archive(rewritten, golden),
+                          f << " rewritten differs");
     }
   }
 }
@@ -308,7 +349,8 @@ BOOST_AUTO_TEST_CASE(rewrite_identical)
                          std::istreambuf_iterator<char>());
       std::string rewritten = binary ? serialize_write_binary_string(obj)
                                      : serialize_write_string(obj);
-      BOOST_CHECK_MESSAGE(rewritten == golden, f << " rewritten differs");
+      BOOST_CHECK_MESSAGE(same_archive(rewritten, golden),
+                          f << " rewritten differs");
     }
   }
 }
@@ -330,7 +372,7 @@ BOOST_AUTO_TEST_CASE(map_version_0)
                          std::istreambuf_iterator<char>());
       std::string rewritten = binary ? serialize_write_binary_string(obj)
                                      : serialize_write_string(obj);
-      BOOST_CHECK_MESSAGE(rewritten == golden,
+      BOOST_CHECK_MESSAGE(same_archive(rewritten, golden),
                           name << ext << " version 0 rewritten differs");
     }
   }
